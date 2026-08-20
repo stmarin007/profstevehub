@@ -1,0 +1,58 @@
+# ============================================================
+# Collin College Cyber — Root .gitignore
+# NEVER commit these to the PUBLIC repository
+# ============================================================
+
+# ----- BINARY COURSE FILES (stored on website/cloud storage, not git) -----
+# These are uploaded via the ProfSteveHub admin panel to Supabase storage.
+# Git tracks structure and text — not large binary files.
+*.pptx
+*.ppt
+*.pdf
+*.docx
+*.doc
+*.xlsx
+*.xls
+*.eml
+*.msg
+*.imscc
+*.imscc.*
+
+# ----- PRIVATE: Instructor-only content -----
+**/_instructor_only/
+**/answer_keys/
+**/quiz_banks/
+**/grading_rubrics/
+**/lesson_plans/
+**/vendor_instructor_materials/
+**/private_notes/
+**/attendance/
+
+# ----- PRIVATE: Student submissions (FERPA) -----
+**/_submissions/
+
+# ----- Canvas exports (large, Canvas-managed — not for GitHub) -----
+*.imscc
+*.imscc.*
+
+# ----- OS junk -----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ----- Office temp files -----
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# ----- Editor -----
+.vscode/
+.idea/
+*.swp
+
+# ----- Secrets -----
+.env
+.env.local
+.env*.local
+*.pem
+*.key
