@@ -86,30 +86,170 @@ const ITSY_PREREQS = ['Install GNS3 or Packet Tracer before first class; bring l
 // ── Session generators ─────────────────────────────────────────────────────
 function generateCYBR(): Session[] {
   const sessions: Session[] = [];
-  sessions.push({ id:'cy-1',sessionNumber:1,weekNumber:1,date:new Date(2026,7,29),startTime:'1:00 PM',endTime:'5:50 PM',format:'in-person',location:'Collin College — Room TBD',sessionType:'intro',chapters:[],chapterTitles:['Course Introduction & Lab Setup'],topics:CYBR_TOPICS[0],lab:CYBR_LABS[0],prerequisites:CYBR_PREREQS[0],notes:'🎉 First class — bring your laptop!',isFinals:false });
-  for (let i = 0; i < 14; i++) {
-    const date = new Date(2026,7,29); date.setDate(date.getDate() + (i+1)*7);
-    sessions.push({ id:`cy-${i+2}`,sessionNumber:i+2,weekNumber:i+2,date,startTime:'1:00 PM',endTime:'5:50 PM',format:'in-person',location:'Collin College — Room TBD',sessionType:i===13?'lab-heavy':'lecture',chapters:[i+1],chapterTitles:[CYBR_CHAPTERS[i]],topics:CYBR_TOPICS[i+1]||[],lab:CYBR_LABS[i+1]||'',prerequisites:CYBR_PREREQS[i+1]||'',notes:'',isFinals:false });
+
+  // Session 1 — Week 1 — Course Introduction & Chapter 1 combined
+  sessions.push({
+    id: 'cy-1', sessionNumber: 1, weekNumber: 1,
+    date: new Date(2026,7,29), startTime: '1:00 PM', endTime: '5:50 PM',
+    format: 'in-person', location: 'Collin College — Room TBD',
+    sessionType: 'intro',
+    chapters: [1], chapterTitles: ['Course Introduction · Planning & Scoping'],
+    topics: [
+      'Course overview & syllabus walkthrough',
+      'Kali Linux installation & VM setup',
+      'Lab environment verification',
+      'What is penetration testing?',
+      'Industry methodologies (PTES, OWASP)',
+      'Legal & ethical foundations',
+      'Certifications overview (PenTest+)',
+    ],
+    lab: CYBR_LABS[0],
+    prerequisites: CYBR_PREREQS[0],
+    notes: '🎉 First class — bring your laptop! Ch.1 covered this session.',
+    isFinals: false,
+  });
+
+  // Session 2 — Week 2 — Networking 101 Review (no chapter)
+  sessions.push({
+    id: 'cy-2', sessionNumber: 2, weekNumber: 2,
+    date: new Date(2026,7,29 + 7), startTime: '1:00 PM', endTime: '5:50 PM',
+    format: 'in-person', location: 'Collin College — Room TBD',
+    sessionType: 'lecture',
+    chapters: [], chapterTitles: ['Networking 101 Review'],
+    topics: [
+      'OSI model refresher',
+      'TCP/IP fundamentals',
+      'Subnetting & CIDR notation',
+      'Common protocols (DNS, DHCP, HTTP, SSH)',
+      'Network topology & routing basics',
+      'Wireshark quick intro — reading packet captures',
+    ],
+    lab: 'No lab — Review & Q&A session',
+    prerequisites: 'Review Chapter 1 notes from last week',
+    notes: '📖 Foundational review before active content begins',
+    isFinals: false,
+  });
+
+  // Sessions 3–15 — Week 3–15 — Ch.2 through Ch.14
+  for (let i = 0; i < 13; i++) {
+    const date = new Date(2026,7,29); date.setDate(date.getDate() + (i+2)*7);
+    sessions.push({
+      id: `cy-${i+3}`, sessionNumber: i+3, weekNumber: i+3,
+      date, startTime: '1:00 PM', endTime: '5:50 PM',
+      format: 'in-person', location: 'Collin College — Room TBD',
+      sessionType: i === 12 ? 'lab-heavy' : 'lecture',
+      chapters: [i+2], chapterTitles: [CYBR_CHAPTERS[i+1]],
+      topics: CYBR_TOPICS[i+2] || [],
+      lab: CYBR_LABS[i+2] || '',
+      prerequisites: CYBR_PREREQS[i+2] || '',
+      notes: '',
+      isFinals: false,
+    });
   }
-  sessions.push({ id:'cy-16',sessionNumber:16,weekNumber:16,date:new Date(2026,11,12),startTime:'1:00 PM',endTime:'5:50 PM',format:'in-person',location:'Collin College — Room TBD',sessionType:'capstone',chapters:[15],chapterTitles:['Capstone Project — Final Presentations'],topics:['Final project presentations','Peer review & feedback','Course wrap-up & Q&A','Certification guidance'],lab:CYBR_LABS[15],prerequisites:CYBR_PREREQS[15],notes:'🎓 Finals — submit report before class',isFinals:true });
+
+  // Session 16 — Week 16 — Capstone
+  sessions.push({
+    id: 'cy-16', sessionNumber: 16, weekNumber: 16,
+    date: new Date(2026,11,12), startTime: '1:00 PM', endTime: '5:50 PM',
+    format: 'in-person', location: 'Collin College — Room TBD',
+    sessionType: 'capstone',
+    chapters: [15], chapterTitles: ['Capstone Project — Final Presentations'],
+    topics: ['Final project presentations','Peer review & feedback','Course wrap-up & Q&A','Certification guidance'],
+    lab: CYBR_LABS[15], prerequisites: CYBR_PREREQS[15],
+    notes: '🎓 Finals — submit report before class', isFinals: true,
+  });
+
   return sessions;
 }
 
 function generateITSY(): Session[] {
   const weekFormats: Format[] = ['in-person','in-person','virtual','in-person','virtual','in-person','virtual','in-person'];
-  const sessions: Session[] = []; let sesNum = 0; let topicIdx = 0;
+  const sessions: Session[] = [];
+  let sesNum = 0;
+
   for (let week = 0; week < 8; week++) {
     const fmt = weekFormats[week];
     const loc = fmt === 'virtual' ? 'Microsoft Teams (link in email)' : 'Collin College — Room TBD';
     const tue = new Date(2026,7,25); tue.setDate(tue.getDate() + week*7);
     const thu = new Date(tue); thu.setDate(tue.getDate() + 2);
+
     [tue, thu].forEach((date, dayIdx) => {
-      if (topicIdx >= 16) return; sesNum++;
-      const isIntro = sesNum === 1; const isFinals = week === 7 && dayIdx === 1;
-      const chNum = isIntro ? [] : sesNum === 2 ? [1] : [sesNum - 1];
-      const chTitles = isIntro ? ['Course Introduction & Setup'] : sesNum === 2 ? [ITSY_CHAPTERS[0]] : [ITSY_CHAPTERS[sesNum-2]];
-      sessions.push({ id:`ns-${sesNum}`,sessionNumber:sesNum,weekNumber:week+1,date,startTime:'6:00 PM',endTime:'8:50 PM',format:fmt,location:loc,sessionType:isIntro?'intro':isFinals?'exam':'lecture',chapters:chNum,chapterTitles:chTitles,topics:ITSY_TOPICS[topicIdx]||[],lab:ITSY_LABS[topicIdx]||'',prerequisites:ITSY_PREREQS[topicIdx]||'',notes:isIntro?'🎉 First class — check hybrid schedule!':week===7?'🎓 Finals week':fmt==='virtual'?'💻 Virtual class — join via Teams':'',isFinals });
-      topicIdx++;
+      sesNum++;
+      const isFinals = week === 7 && dayIdx === 1;
+      const baseNote = isFinals ? '🎓 Finals week' : fmt === 'virtual' ? '💻 Virtual class — join via Teams' : '';
+
+      // ── Session 1: Week 1 Tue — Course Introduction & Setup (unchanged) ──
+      if (sesNum === 1) {
+        sessions.push({
+          id: 'ns-1', sessionNumber: 1, weekNumber: 1, date, startTime: '6:00 PM', endTime: '8:50 PM',
+          format: fmt, location: loc, sessionType: 'intro',
+          chapters: [], chapterTitles: ['Course Introduction & Setup'],
+          topics: ITSY_TOPICS[0],
+          lab: ITSY_LABS[0],
+          prerequisites: ITSY_PREREQS[0],
+          notes: '🎉 First class — check hybrid schedule!',
+          isFinals: false,
+        });
+
+      // ── Session 2: Week 1 Thu — Networking 101 Review ──
+      } else if (sesNum === 2) {
+        sessions.push({
+          id: 'ns-2', sessionNumber: 2, weekNumber: 1, date, startTime: '6:00 PM', endTime: '8:50 PM',
+          format: fmt, location: loc, sessionType: 'lecture',
+          chapters: [], chapterTitles: ['Networking 101 Review'],
+          topics: [
+            'OSI model refresher',
+            'TCP/IP fundamentals',
+            'Subnetting & CIDR notation',
+            'Common protocols (DNS, DHCP, HTTP)',
+            'Network topology & routing basics',
+            'Intro to firewall concepts',
+          ],
+          lab: 'No lab — Review & Q&A session',
+          prerequisites: 'Review course syllabus from Tuesday',
+          notes: '📖 Foundational networking review before firewall content',
+          isFinals: false,
+        });
+
+      // ── Session 3: Week 2 Tue — Ch.1 + Ch.2 combined ──
+      } else if (sesNum === 3) {
+        sessions.push({
+          id: 'ns-3', sessionNumber: 3, weekNumber: 2, date, startTime: '6:00 PM', endTime: '8:50 PM',
+          format: fmt, location: loc, sessionType: 'lecture',
+          chapters: [1, 2], chapterTitles: [`${ITSY_CHAPTERS[0]} + ${ITSY_CHAPTERS[1]}`],
+          topics: [
+            // Ch.1
+            'CIA triad fundamentals', 'Threat landscape overview',
+            'Security frameworks (NIST, ISO 27001)',
+            // Ch.2
+            'Firewall types & architectures', 'Stateful vs stateless inspection',
+            'Firewall rule design principles',
+          ],
+          lab: ITSY_LABS[1],
+          prerequisites: ITSY_PREREQS[1],
+          notes: '📚 Ch.1 + Ch.2 covered in one session',
+          isFinals: false,
+        });
+
+      // ── Sessions 4–16: Ch.3 onwards — same formula shifted by 1 ──
+      } else {
+        // sesNum 4 → topicIdx 3 (Ch.3), sesNum 5 → topicIdx 4 (Ch.4), …
+        const topicIdx = sesNum - 1;   // 0-based index into ITSY_TOPICS
+        const chNum = sesNum - 1;      // Ch.3 for sesNum=4, Ch.4 for sesNum=5, …
+        sessions.push({
+          id: `ns-${sesNum}`, sessionNumber: sesNum, weekNumber: week + 1,
+          date, startTime: '6:00 PM', endTime: '8:50 PM',
+          format: fmt, location: loc,
+          sessionType: isFinals ? 'exam' : 'lecture',
+          chapters: isFinals ? [] : [chNum],
+          chapterTitles: isFinals ? ['Final Exam & Project Presentations'] : [ITSY_CHAPTERS[chNum - 1]],
+          topics: ITSY_TOPICS[topicIdx] || [],
+          lab: ITSY_LABS[topicIdx] || '',
+          prerequisites: ITSY_PREREQS[topicIdx] || '',
+          notes: baseNote,
+          isFinals,
+        });
+      }
     });
   }
   return sessions;
