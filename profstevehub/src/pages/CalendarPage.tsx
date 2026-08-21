@@ -61,27 +61,93 @@ const CYBR_LABS = ['No lab — Environment setup session','Lab 1 — Kali Linux 
 const CYBR_PREREQS = ['Install VirtualBox/VMware + download Kali ISO before class','Read Chapter 1 before class','Read Chapter 2; bring your RoE template draft','Read Chapter 3 before class','Read Chapter 4; Nmap installed & tested','Read Chapter 5; Nessus trial activated','Read Chapter 6 before class','Read Chapter 7; Burp Suite Community installed','Read Chapter 8 before class','Read Chapter 9; wireless adapter available','Read Chapter 10 before class','Read Chapter 11 before class','Read Chapter 12 before class','Read Chapter 13; Python 3 installed','Read Chapter 14; draft report outline ready','Submit final capstone report before class'];
 
 // ── ITSY 2301 data ─────────────────────────────────────────────────────────
-const ITSY_CHAPTERS = ['Introduction to Network Security','Firewalls','Packet Filtering','Network Address Translation (NAT)','Proxy Servers','Bastion Hosts & Screened Subnets','Virtual Private Networks (VPNs)','Encryption & Authentication','Intrusion Detection Systems (IDS)','Public Key Infrastructure (PKI)','Network Monitoring & Analysis','Incident Response','Security Policies & Procedures','Emerging Threats & Trends'];
+// Chapters from: Networking Security, Firewalls, and VPNs 4th Ed. (Jones & Bartlett)
+const ITSY_CHAPTERS = [
+  'Cybersecurity Primer',
+  'Common Network Topologies and Infrastructure',
+  'Planning Network Security',
+  'Firewall Fundamentals',
+  'Firewall Implementation',
+  'Firewall Configuration',
+  'Advanced Threats and Intrusion Detection',
+  'Advanced Network Monitoring, Incident Response, and Forensics',
+  'VPN Fundamentals',
+  'VPN Deployment Considerations and Enhancements',
+  'VPN Configuration and Management',
+  'Assessing Network Security Risks and Guidelines',
+  'Troubleshooting the Entire Network',
+  'Training Staff, Regulatory Considerations, and Compliance',
+];
 const ITSY_TOPICS: string[][] = [
+  // [0] Session 1 — Course Introduction
   ['Course overview & syllabus','Hybrid schedule walkthrough (in-person vs virtual weeks)','Lab tool setup (GNS3 / Packet Tracer)','Textbook access & expectations'],
-  ['CIA triad fundamentals','Threat landscape overview','Security frameworks (NIST, ISO 27001)','Network security principles'],
-  ['Firewall types & architectures','Stateful vs stateless inspection','Firewall rule design principles','Next-Gen Firewall features'],
-  ['Packet filtering rules deep dive','ACL construction & syntax','Filtering at OSI layers','Common misconfigurations'],
-  ['NAT fundamentals','PAT vs Static NAT','NAT traversal challenges','NAT in enterprise networks'],
-  ['Forward vs reverse proxies','Web proxy configurations','Content filtering & DLP','Squid proxy setup'],
-  ['DMZ architecture design','Bastion host hardening','Screened subnet topology','Dual firewall models'],
-  ['VPN protocol comparison (IPSec, SSL/TLS, WireGuard)','Site-to-site vs remote access VPN','Split tunneling risks','VPN security best practices'],
-  ['Symmetric & asymmetric encryption','Digital signatures & certificates','Authentication protocols (RADIUS, TACACS+)','MFA fundamentals'],
-  ['IDS vs IPS','Signature vs anomaly detection','Alert tuning & false positives','Snort IDS hands-on'],
-  ['PKI components & trust chains','Certificate lifecycle management','CA hierarchy design','TLS/SSL certificate management'],
-  ['Network traffic analysis fundamentals','SIEM architecture & use cases','Log management & retention','Splunk/ELK basics'],
-  ['IR lifecycle (Preparation → Recovery)','Containment strategies','Evidence handling & chain of custody','Post-incident review'],
-  ['Security policy development framework','Risk assessment methodologies','Compliance frameworks (PCI-DSS, HIPAA)','Policy enforcement mechanisms'],
-  ['Zero Trust architecture','AI & ML in cybersecurity','Emerging attack vectors','Future of network security'],
+  // [1] Ch.1 — Cybersecurity Primer
+  ['CIA triad (Confidentiality, Integrity, Availability)','Types of threats & threat actors','Common attack methods & vectors','Security frameworks overview (NIST, ISO 27001)','Risk management fundamentals'],
+  // [2] Ch.2 — Common Network Topologies and Infrastructure
+  ['LAN, WAN, MAN, and cloud topologies','Network devices: routers, switches, firewalls','OSI model & TCP/IP stack review','Key protocols: DNS, DHCP, HTTP, SSH, SNMP','Network infrastructure design principles'],
+  // [3] Ch.3 — Planning Network Security
+  ['Security policy development process','Threat modeling & risk assessment','Defense-in-depth strategies','Network security architecture planning','Business continuity & disaster recovery basics'],
+  // [4] Ch.4 — Firewall Fundamentals
+  ['Firewall types: packet filtering, stateful, proxy, NGFW','How firewalls process traffic','DMZ architecture & placement strategies','Inbound vs outbound traffic control','Firewall rule logic & default-deny principle'],
+  // [5] Ch.5 — Firewall Implementation
+  ['Firewall deployment planning & placement','Hardware vs software firewalls','Dual-firewall & screened subnet topology','Bastion host configuration','Testing & validating firewall rules'],
+  // [6] Ch.6 — Firewall Configuration
+  ['ACL design & rule ordering','NAT & PAT configuration','Logging, alerting & audit trails','High availability & failover configuration','Firewall hardening checklist'],
+  // [7] Ch.7 — Advanced Threats and Intrusion Detection
+  ['Advanced Persistent Threats (APTs)','Zero-day exploits & defense strategies','IDS vs IPS: detection approaches','Signature vs anomaly-based detection','Snort IDS rule creation & tuning'],
+  // [8] Ch.8 — Advanced Network Monitoring, Incident Response, and Forensics
+  ['Network traffic analysis with Wireshark','SIEM architecture & use cases','Incident response lifecycle (Prep → Recovery)','Digital forensics fundamentals','Evidence handling & chain of custody'],
+  // [9] Ch.9 — VPN Fundamentals
+  ['VPN concepts & use cases','Tunneling protocols: IPSec, SSL/TLS, WireGuard','Site-to-site vs remote access VPN','VPN encryption & authentication','VPN security risks & best practices'],
+  // [10] Ch.10 — VPN Deployment Considerations and Enhancements
+  ['VPN gateway selection & placement','PKI & digital certificates for VPN auth','Split tunneling risks & policy','VPN scalability & high availability','Enterprise VPN deployment scenarios'],
+  // [11] Ch.11 — VPN Configuration and Management
+  ['OpenVPN & IPSec hands-on configuration','VPN client provisioning & setup','Monitoring VPN connections & logs','Troubleshooting VPN connectivity issues','VPN policy management & auditing'],
+  // [12] Ch.12 — Assessing Network Security Risks and Guidelines
+  ['Risk assessment methodologies','Vulnerability scanning & assessment tools','Penetration testing fundamentals','Compliance frameworks: PCI-DSS, HIPAA, NIST','Security audit procedures & documentation'],
+  // [13] Ch.13 — Troubleshooting the Entire Network
+  ['Systematic troubleshooting methodology','Common firewall & VPN failure scenarios','Protocol analyzers & network diagnostic tools','Resolving connectivity & performance problems','Escalation procedures & documentation'],
+  // [14] Ch.14 — Training Staff, Regulatory Considerations, and Compliance
+  ['Security awareness training programs','Social engineering prevention','Regulatory requirements: HIPAA, PCI-DSS, GDPR','Compliance documentation & reporting','Building a security-aware organizational culture'],
+  // [15] Finals
   [],
 ];
-const ITSY_LABS = ['No lab — Environment setup session','Lab 1 — Security posture baseline assessment','Lab 2 — Firewall rule configuration exercise','Lab 3 — ACL implementation in Packet Tracer','Lab 4 — NAT lab in GNS3/Packet Tracer','Lab 5 — Squid proxy setup & traffic filtering','Lab 6 — DMZ design & dual-firewall topology','Lab 7 — OpenVPN site-to-site configuration','Lab 8 — Certificate authority & TLS lab','Lab 9 — Snort IDS rule creation & alerting','Lab 10 — PKI certificate signing & chain verification','Lab 11 — Wireshark traffic analysis exercise','Lab 12 — IR tabletop scenario exercise','Lab 13 — Security policy drafting workshop','Lab 14 — Threat modeling & Zero Trust exercise','No lab — Final exam & project presentations'];
-const ITSY_PREREQS = ['Install GNS3 or Packet Tracer before first class; bring laptop','Read Chapter 1; review OSI model basics','Read Chapter 2; firewall vendor docs reviewed','Read Chapter 3; ACL syntax familiarized','Read Chapter 4; Packet Tracer lab file downloaded','Read Chapter 5; Squid proxy docs reviewed','Read Chapter 6; draw your DMZ design beforehand','Read Chapter 7; OpenVPN client installed','Read Chapter 8; review public-key cryptography basics','Read Chapter 9; Snort installed locally','Read Chapter 10; CA certificate structure reviewed','Read Chapter 11; SIEM overview video watched','Read Chapter 12; IR plan template reviewed','Read Chapter 13; draft security policy outline ready','Read Chapter 14; threat model artifact ready','Submit final project before class; review all notes'];
+const ITSY_LABS = [
+  'No lab — Environment setup session',
+  'Lab 1 — Cybersecurity threat mapping & CIA triad exercise',
+  'Lab 2 — Network topology diagramming in draw.io/Packet Tracer',
+  'Lab 3 — Security policy gap analysis workshop',
+  'Lab 4 — Firewall traffic flow & rule logic analysis',
+  'Lab 5 — Packet Tracer: dual-firewall DMZ implementation',
+  'Lab 6 — ACL configuration & NAT lab in GNS3',
+  'Lab 7 — Snort IDS rule creation & alert tuning',
+  'Lab 8 — Wireshark traffic capture & IR tabletop scenario',
+  'Lab 9 — OpenVPN remote access setup',
+  'Lab 10 — Site-to-site IPSec VPN configuration',
+  'Lab 11 — VPN troubleshooting & log analysis',
+  'Lab 12 — Vulnerability assessment with Nessus/OpenVAS',
+  'Lab 13 — Full network troubleshooting challenge',
+  'Lab 14 — Compliance checklist & security policy audit',
+  'No lab — Final exam & project presentations',
+];
+const ITSY_PREREQS = [
+  'Install GNS3 or Packet Tracer before first class; bring laptop',
+  'Read Chapter 1; review CIA triad & common attack types',
+  'Read Chapter 2; review OSI model & TCP/IP layers',
+  'Read Chapter 3; draft a basic security policy outline',
+  'Read Chapter 4; review firewall types & DMZ concepts',
+  'Read Chapter 5; Packet Tracer lab file downloaded',
+  'Read Chapter 6; GNS3 topology file ready',
+  'Read Chapter 7; Snort installed locally',
+  'Read Chapter 8; Wireshark installed; review IR lifecycle',
+  'Read Chapter 9; review IPSec & SSL/TLS fundamentals',
+  'Read Chapter 10; PKI & certificate concepts reviewed',
+  'Read Chapter 11; OpenVPN client installed',
+  'Read Chapter 12; Nessus trial or OpenVAS installed',
+  'Read Chapter 13; review all prior lab configurations',
+  'Read Chapter 14; compliance framework overview completed',
+  'Submit final project before class; review all notes',
+];
 
 // ── Session generators ─────────────────────────────────────────────────────
 function generateCYBR(): Session[] {
@@ -218,12 +284,14 @@ function generateITSY(): Session[] {
           format: fmt, location: loc, sessionType: 'lecture',
           chapters: [1, 2], chapterTitles: [`${ITSY_CHAPTERS[0]} + ${ITSY_CHAPTERS[1]}`],
           topics: [
-            // Ch.1
-            'CIA triad fundamentals', 'Threat landscape overview',
-            'Security frameworks (NIST, ISO 27001)',
-            // Ch.2
-            'Firewall types & architectures', 'Stateful vs stateless inspection',
-            'Firewall rule design principles',
+            // Ch.1 — Cybersecurity Primer
+            'CIA triad (Confidentiality, Integrity, Availability)',
+            'Types of threats & threat actors',
+            'Common attack methods & vectors',
+            // Ch.2 — Common Network Topologies and Infrastructure
+            'LAN, WAN, MAN, and cloud topologies',
+            'Network devices: routers, switches, firewalls',
+            'OSI model & TCP/IP stack review',
           ],
           lab: ITSY_LABS[1],
           prerequisites: ITSY_PREREQS[1],
