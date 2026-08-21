@@ -18,6 +18,8 @@ interface AuthState {
   instructorView: InstructorView;
 
   login: (asInstructor?: boolean) => void;
+  // Demo: log in as any specific user (used by the demo persona selector)
+  loginAs: (user: User) => void;
   // Student picks a course from the selector
   pickSection: (section: CourseSection) => void;
   // Student wants to go back to the course selector to switch
@@ -59,6 +61,16 @@ export const useAuthStore = create<AuthState>((set) => ({
         needsCoursePick: true,
         instructorView: 'all',
       });
+    }
+  },
+
+  // Demo persona login — works for any user object
+  loginAs: (user) => {
+    const enrolled = ALL.filter((s) => user.enrolledSections.includes(s.sectionId));
+    if (user.role === 'instructor') {
+      set({ user, activeSection: null, availableSections: enrolled, isAuthenticated: true, needsCoursePick: false, instructorView: 'all' });
+    } else {
+      set({ user, activeSection: null, availableSections: enrolled, isAuthenticated: true, needsCoursePick: true, instructorView: 'all' });
     }
   },
 
