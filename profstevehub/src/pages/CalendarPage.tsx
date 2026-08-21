@@ -1,10 +1,16 @@
-import { useState, useMemo } from 'react';
-import { CalendarDays, MapPin, Clock, BookOpen, FlaskConical, Pencil, X, Check, ChevronDown, ChevronUp, Wifi, Users } from 'lucide-react';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import {
+  CalendarDays, MapPin, Clock, BookOpen, FlaskConical,
+  Pencil, X, Check, ChevronDown, ChevronUp,
+  Wifi, Users, GraduationCap, Star, ChevronLeft, ChevronRight,
+  Copy, Table2, LayoutGrid, CheckCheck,
+} from 'lucide-react';
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
 
-// ── Types ─────────────────────────────────────────────────────────────────
-type Format = 'in-person' | 'virtual' | 'hybrid';
+// ── Types ──────────────────────────────────────────────────────────────────
+type Format = 'in-person' | 'virtual' | 'online';
+type CalView = 'week' | 'month';
 
 interface Session {
   id: string;
@@ -15,6 +21,7 @@ interface Session {
   endTime: string;
   format: Format;
   location: string;
+  sessionType: 'intro' | 'lecture' | 'lab-heavy' | 'exam' | 'capstone';
   chapters: number[];
   chapterTitles: string[];
   topics: string[];
@@ -24,347 +31,436 @@ interface Session {
   isFinals: boolean;
 }
 
-// ── Course data ────────────────────────────────────────────────────────────
+// ── CYBR 4310 data ─────────────────────────────────────────────────────────
 const CYBR_CHAPTERS = [
-  'Introduction to Penetration Testing',
-  'Planning & Scoping',
-  'Passive Reconnaissance',
-  'Active Reconnaissance',
-  'Vulnerability Scanning',
-  'Credential Attacks',
-  'Web Application Attacks',
-  'Network Attacks',
-  'Wireless Attacks',
-  'Application & Cloud Attacks',
-  'Post-Exploitation & Lateral Movement',
-  'Specialized Systems',
-  'Scripting & Code Analysis',
-  'Reporting & Communication',
-  'Capstone Project',
+  'Introduction to Penetration Testing','Planning & Scoping','Passive Reconnaissance',
+  'Active Reconnaissance','Vulnerability Scanning','Credential Attacks',
+  'Web Application Attacks','Network Attacks','Wireless Attacks',
+  'Application & Cloud Attacks','Post-Exploitation & Lateral Movement',
+  'Specialized Systems','Scripting & Code Analysis','Reporting & Communication','Capstone Project',
 ];
-
-const ITSY_CHAPTERS = [
-  'Introduction to Network Security',
-  'Firewalls',
-  'Packet Filtering',
-  'Network Address Translation (NAT)',
-  'Proxy Servers',
-  'Bastion Hosts & Screened Subnets',
-  'Virtual Private Networks (VPNs)',
-  'Encryption & Authentication',
-  'Intrusion Detection Systems (IDS)',
-  'Public Key Infrastructure (PKI)',
-  'Network Monitoring & Analysis',
-  'Incident Response',
-  'Security Policies & Procedures',
-  'Emerging Threats & Trends',
-];
-
 const CYBR_TOPICS: string[][] = [
-  ['What is pen testing?', 'Methodologies overview', 'Legal & ethical foundations'],
-  ['Engagement scoping', 'Rules of engagement', 'Threat modeling basics'],
-  ['OSINT techniques', 'Maltego & Recon-ng', 'Passive footprinting'],
-  ['Active scanning with Nmap', 'Service enumeration', 'Banner grabbing'],
-  ['Vulnerability scanners (Nessus, OpenVAS)', 'CVE & CVSS scoring', 'False positive analysis'],
-  ['Password attacks', 'Hash cracking with Hashcat/John', 'Credential stuffing'],
-  ['OWASP Top 10', 'SQL injection & XSS', 'Burp Suite basics'],
-  ['Man-in-the-middle attacks', 'Packet sniffing', 'ARP poisoning'],
-  ['WPA2 cracking', 'Evil twin attacks', 'Wireless scanning tools'],
-  ['API vulnerabilities', 'Cloud misconfigurations', 'Container security'],
-  ['Pivoting & tunneling', 'Persistence mechanisms', 'Lateral movement with Metasploit'],
-  ['IoT & OT security', 'SCADA vulnerabilities', 'Mobile attack surface'],
-  ['Bash & Python scripting', 'Custom exploit development', 'Code review basics'],
-  ['Pentest report writing', 'Executive vs technical summaries', 'Remediation recommendations'],
-  ['Capstone review', 'Final project presentations', 'Course wrap-up'],
+  ['Course overview & syllabus walkthrough','Kali Linux installation & VM setup','Lab environment verification','Introduction to the pentesting mindset'],
+  ['What is penetration testing?','Industry methodologies (PTES, OWASP)','Legal & ethical foundations','Certifications overview (PenTest+)'],
+  ['Engagement scoping process','Rules of Engagement (RoE)','Threat modeling basics','Deliverables & timelines'],
+  ['OSINT techniques & tools','Maltego & Recon-ng walkthrough','Passive footprinting','Social media & public records'],
+  ['Active scanning with Nmap','Service enumeration deep dive','Banner grabbing','NSE scripts'],
+  ['Nessus & OpenVAS overview','CVE & CVSS scoring','Interpreting scan results','False positive analysis'],
+  ['Password attack types','Hash cracking with Hashcat & John','Credential stuffing & spraying','Pass-the-hash technique'],
+  ['OWASP Top 10 walkthrough','SQL injection & XSS','Burp Suite basics','Authentication bypass'],
+  ['Man-in-the-middle attacks','Packet sniffing with Wireshark','ARP poisoning','SSL stripping'],
+  ['WPA2 cracking methodology','Evil twin attacks','Wireless scanning tools','WPS vulnerabilities'],
+  ['API vulnerabilities','Cloud misconfigurations (AWS/Azure)','Container security basics','Serverless attack surfaces'],
+  ['Pivoting & tunneling','Persistence mechanisms','Lateral movement with Metasploit','Living off the land (LOL)'],
+  ['IoT & OT security concepts','SCADA vulnerabilities','Mobile attack surface','Embedded device testing'],
+  ['Bash & Python scripting for pentesters','Custom exploit development basics','Code review for vulns','Automation tools'],
+  ['Pentest report structure','Executive vs technical summary','Remediation recommendations','Presenting findings professionally'],
+  [],
 ];
+const CYBR_LABS = ['No lab — Environment setup session','Lab 1 — Kali Linux environment deep-dive','Lab 2 — Scope document & RoE exercise','Lab 3 — Passive OSINT with Maltego','Lab 4 — Nmap scanning & enumeration','Lab 5 — Vulnerability scanning with Nessus','Lab 6 — Password cracking with Hashcat','Lab 7 — Web app testing with Burp Suite','Lab 8 — Network sniffing with Wireshark','Lab 9 — Wireless capture & WPA2 cracking','Lab 10 — Cloud misconfiguration hunting','Lab 11 — Metasploit & post-exploitation','Lab 12 — IoT vulnerability analysis','Lab 13 — Custom Python exploit script','Lab 14 — Draft pentest report review','No lab — Capstone presentations'];
+const CYBR_PREREQS = ['Install VirtualBox/VMware + download Kali ISO before class','Read Chapter 1 before class','Read Chapter 2; bring your RoE template draft','Read Chapter 3 before class','Read Chapter 4; Nmap installed & tested','Read Chapter 5; Nessus trial activated','Read Chapter 6 before class','Read Chapter 7; Burp Suite Community installed','Read Chapter 8 before class','Read Chapter 9; wireless adapter available','Read Chapter 10 before class','Read Chapter 11 before class','Read Chapter 12 before class','Read Chapter 13; Python 3 installed','Read Chapter 14; draft report outline ready','Submit final capstone report before class'];
 
+// ── ITSY 2301 data ─────────────────────────────────────────────────────────
+const ITSY_CHAPTERS = ['Introduction to Network Security','Firewalls','Packet Filtering','Network Address Translation (NAT)','Proxy Servers','Bastion Hosts & Screened Subnets','Virtual Private Networks (VPNs)','Encryption & Authentication','Intrusion Detection Systems (IDS)','Public Key Infrastructure (PKI)','Network Monitoring & Analysis','Incident Response','Security Policies & Procedures','Emerging Threats & Trends'];
 const ITSY_TOPICS: string[][] = [
-  ['CIA triad', 'Threat landscape overview', 'Security frameworks'],
-  ['Firewall types & architectures', 'Stateful vs stateless inspection', 'Firewall rule design'],
-  ['Packet filtering rules', 'ACLs', 'Filtering at OSI layers'],
-  ['NAT fundamentals', 'PAT vs NAT', 'NAT traversal challenges'],
-  ['Forward vs reverse proxies', 'Web proxy configurations', 'Content filtering'],
-  ['DMZ architecture', 'Bastion host hardening', 'Screened subnet design'],
-  ['VPN protocols (IPSec, SSL/TLS)', 'Site-to-site vs remote access', 'Split tunneling'],
-  ['Symmetric & asymmetric encryption', 'Digital certificates', 'Authentication protocols'],
-  ['IDS vs IPS', 'Signature vs anomaly detection', 'Alert tuning'],
-  ['PKI components', 'Certificate lifecycle', 'CA trust chains'],
-  ['Network traffic analysis', 'SIEM basics', 'Log management'],
-  ['Incident response lifecycle', 'Containment strategies', 'Evidence handling'],
-  ['Security policy development', 'Risk management', 'Compliance frameworks'],
-  ['Zero Trust architecture', 'AI in cybersecurity', 'Emerging threat vectors'],
+  ['Course overview & syllabus','Hybrid schedule walkthrough (in-person vs virtual weeks)','Lab tool setup (GNS3 / Packet Tracer)','Textbook access & expectations'],
+  ['CIA triad fundamentals','Threat landscape overview','Security frameworks (NIST, ISO 27001)','Network security principles'],
+  ['Firewall types & architectures','Stateful vs stateless inspection','Firewall rule design principles','Next-Gen Firewall features'],
+  ['Packet filtering rules deep dive','ACL construction & syntax','Filtering at OSI layers','Common misconfigurations'],
+  ['NAT fundamentals','PAT vs Static NAT','NAT traversal challenges','NAT in enterprise networks'],
+  ['Forward vs reverse proxies','Web proxy configurations','Content filtering & DLP','Squid proxy setup'],
+  ['DMZ architecture design','Bastion host hardening','Screened subnet topology','Dual firewall models'],
+  ['VPN protocol comparison (IPSec, SSL/TLS, WireGuard)','Site-to-site vs remote access VPN','Split tunneling risks','VPN security best practices'],
+  ['Symmetric & asymmetric encryption','Digital signatures & certificates','Authentication protocols (RADIUS, TACACS+)','MFA fundamentals'],
+  ['IDS vs IPS','Signature vs anomaly detection','Alert tuning & false positives','Snort IDS hands-on'],
+  ['PKI components & trust chains','Certificate lifecycle management','CA hierarchy design','TLS/SSL certificate management'],
+  ['Network traffic analysis fundamentals','SIEM architecture & use cases','Log management & retention','Splunk/ELK basics'],
+  ['IR lifecycle (Preparation → Recovery)','Containment strategies','Evidence handling & chain of custody','Post-incident review'],
+  ['Security policy development framework','Risk assessment methodologies','Compliance frameworks (PCI-DSS, HIPAA)','Policy enforcement mechanisms'],
+  ['Zero Trust architecture','AI & ML in cybersecurity','Emerging attack vectors','Future of network security'],
+  [],
 ];
-
-const CYBR_LABS = [
-  'Lab 1 — Kali Linux environment setup',
-  'Lab 2 — Scope document & ROE exercise',
-  'Lab 3 — Passive OSINT with Maltego',
-  'Lab 4 — Nmap deep dive & enumeration',
-  'Lab 5 — Vulnerability scanning with Nessus',
-  'Lab 6 — Password cracking with Hashcat',
-  'Lab 7 — Web app testing with Burp Suite',
-  'Lab 8 — Network sniffing with Wireshark',
-  'Lab 9 — Wireless capture & WPA2 cracking',
-  'Lab 10 — Cloud misconfig hunting',
-  'Lab 11 — Metasploit & post-exploitation',
-  'Lab 12 — IoT vulnerability analysis',
-  'Lab 13 — Custom Python exploit script',
-  'Lab 14 — Draft pentest report review',
-  'No lab — Capstone presentations',
-];
-
-const ITSY_LABS = [
-  'Lab 1 — Security posture assessment',
-  'Lab 2 — Firewall rule configuration',
-  'Lab 3 — ACL implementation exercise',
-  'Lab 4 — NAT lab in GNS3/Packet Tracer',
-  'Lab 5 — Squid proxy setup',
-  'Lab 6 — DMZ design exercise',
-  'Lab 7 — OpenVPN site-to-site setup',
-  'Lab 8 — Certificate authority lab',
-  'Lab 9 — Snort IDS configuration',
-  'Lab 10 — PKI certificate signing',
-  'Lab 11 — Wireshark traffic analysis',
-  'Lab 12 — IR tabletop exercise',
-  'Lab 13 — Security policy drafting',
-  'Lab 14 — Threat modeling exercise',
-];
+const ITSY_LABS = ['No lab — Environment setup session','Lab 1 — Security posture baseline assessment','Lab 2 — Firewall rule configuration exercise','Lab 3 — ACL implementation in Packet Tracer','Lab 4 — NAT lab in GNS3/Packet Tracer','Lab 5 — Squid proxy setup & traffic filtering','Lab 6 — DMZ design & dual-firewall topology','Lab 7 — OpenVPN site-to-site configuration','Lab 8 — Certificate authority & TLS lab','Lab 9 — Snort IDS rule creation & alerting','Lab 10 — PKI certificate signing & chain verification','Lab 11 — Wireshark traffic analysis exercise','Lab 12 — IR tabletop scenario exercise','Lab 13 — Security policy drafting workshop','Lab 14 — Threat modeling & Zero Trust exercise','No lab — Final exam & project presentations'];
+const ITSY_PREREQS = ['Install GNS3 or Packet Tracer before first class; bring laptop','Read Chapter 1; review OSI model basics','Read Chapter 2; firewall vendor docs reviewed','Read Chapter 3; ACL syntax familiarized','Read Chapter 4; Packet Tracer lab file downloaded','Read Chapter 5; Squid proxy docs reviewed','Read Chapter 6; draw your DMZ design beforehand','Read Chapter 7; OpenVPN client installed','Read Chapter 8; review public-key cryptography basics','Read Chapter 9; Snort installed locally','Read Chapter 10; CA certificate structure reviewed','Read Chapter 11; SIEM overview video watched','Read Chapter 12; IR plan template reviewed','Read Chapter 13; draft security policy outline ready','Read Chapter 14; threat model artifact ready','Submit final project before class; review all notes'];
 
 // ── Session generators ─────────────────────────────────────────────────────
 function generateCYBR(): Session[] {
-  // Saturdays Aug 29 – Dec 12, 2026
-  const start = new Date(2026, 7, 29); // Aug 29
   const sessions: Session[] = [];
-  for (let i = 0; i < 15; i++) {
-    const date = new Date(start);
-    date.setDate(start.getDate() + i * 7);
-    const chapIdx = i; // one chapter per week
-    sessions.push({
-      id: `cy-${i + 1}`,
-      sessionNumber: i + 1,
-      weekNumber: i + 1,
-      date,
-      startTime: '1:00 PM',
-      endTime: '5:50 PM',
-      format: 'in-person',
-      location: 'Collin College — Room TBD',
-      chapters: [chapIdx + 1],
-      chapterTitles: [CYBR_CHAPTERS[chapIdx]],
-      topics: CYBR_TOPICS[chapIdx] || [],
-      lab: CYBR_LABS[chapIdx] || '',
-      prerequisites: i === 0 ? 'Install Kali Linux before first class' : `Read Chapter ${chapIdx + 1} before class`,
-      notes: '',
-      isFinals: i === 14,
-    });
+  sessions.push({ id:'cy-1',sessionNumber:1,weekNumber:1,date:new Date(2026,7,29),startTime:'1:00 PM',endTime:'5:50 PM',format:'in-person',location:'Collin College — Room TBD',sessionType:'intro',chapters:[],chapterTitles:['Course Introduction & Lab Setup'],topics:CYBR_TOPICS[0],lab:CYBR_LABS[0],prerequisites:CYBR_PREREQS[0],notes:'🎉 First class — bring your laptop!',isFinals:false });
+  for (let i = 0; i < 14; i++) {
+    const date = new Date(2026,7,29); date.setDate(date.getDate() + (i+1)*7);
+    sessions.push({ id:`cy-${i+2}`,sessionNumber:i+2,weekNumber:i+2,date,startTime:'1:00 PM',endTime:'5:50 PM',format:'in-person',location:'Collin College — Room TBD',sessionType:i===13?'lab-heavy':'lecture',chapters:[i+1],chapterTitles:[CYBR_CHAPTERS[i]],topics:CYBR_TOPICS[i+1]||[],lab:CYBR_LABS[i+1]||'',prerequisites:CYBR_PREREQS[i+1]||'',notes:'',isFinals:false });
   }
-  // Week 16 — capstone + final
-  const finalDate = new Date(2026, 11, 12); // Dec 12
-  sessions.push({
-    id: 'cy-16',
-    sessionNumber: 16,
-    weekNumber: 16,
-    date: finalDate,
-    startTime: '1:00 PM',
-    endTime: '5:50 PM',
-    format: 'in-person',
-    location: 'Collin College — Room TBD',
-    chapters: [15],
-    chapterTitles: ['Capstone Project — Final Presentations'],
-    topics: ['Final project presentations', 'Peer review', 'Course wrap-up & Q&A'],
-    lab: 'No lab — Capstone presentations',
-    prerequisites: 'Submit final report before class',
-    notes: '🎓 Finals week',
-    isFinals: true,
-  });
+  sessions.push({ id:'cy-16',sessionNumber:16,weekNumber:16,date:new Date(2026,11,12),startTime:'1:00 PM',endTime:'5:50 PM',format:'in-person',location:'Collin College — Room TBD',sessionType:'capstone',chapters:[15],chapterTitles:['Capstone Project — Final Presentations'],topics:['Final project presentations','Peer review & feedback','Course wrap-up & Q&A','Certification guidance'],lab:CYBR_LABS[15],prerequisites:CYBR_PREREQS[15],notes:'🎓 Finals — submit report before class',isFinals:true });
   return sessions;
 }
 
 function generateITSY(): Session[] {
-  // Tue+Thu Aug 25 – Oct 15, 2026
-  // hybrid pattern by week: 1=in-person, 2=in-person, 3=virtual, 4=in-person, 5=virtual, 6=in-person, 7=virtual, 8=in-person
-  const weekFormats: Format[] = ['in-person', 'in-person', 'virtual', 'in-person', 'virtual', 'in-person', 'virtual', 'in-person'];
-  const sessions: Session[] = [];
-  let sessionNum = 0;
-  let chapIdx = 0;
+  const weekFormats: Format[] = ['in-person','in-person','virtual','in-person','virtual','in-person','virtual','in-person'];
+  const sessions: Session[] = []; let sesNum = 0; let topicIdx = 0;
   for (let week = 0; week < 8; week++) {
     const fmt = weekFormats[week];
-    const loc = fmt === 'virtual' ? 'Microsoft Teams' : 'Collin College — Room TBD';
-    // Tuesday
-    const tue = new Date(2026, 7, 25); // Aug 25 = Tuesday
-    tue.setDate(tue.getDate() + week * 7);
-    // Thursday
-    const thu = new Date(tue);
-    thu.setDate(tue.getDate() + 2);
-
+    const loc = fmt === 'virtual' ? 'Microsoft Teams (link in email)' : 'Collin College — Room TBD';
+    const tue = new Date(2026,7,25); tue.setDate(tue.getDate() + week*7);
+    const thu = new Date(tue); thu.setDate(tue.getDate() + 2);
     [tue, thu].forEach((date, dayIdx) => {
-      if (chapIdx >= ITSY_CHAPTERS.length) return;
-      sessionNum++;
-      sessions.push({
-        id: `ns-${sessionNum}`,
-        sessionNumber: sessionNum,
-        weekNumber: week + 1,
-        date,
-        startTime: '6:00 PM',
-        endTime: '8:50 PM',
-        format: fmt,
-        location: loc,
-        chapters: [chapIdx + 1],
-        chapterTitles: [ITSY_CHAPTERS[chapIdx]],
-        topics: ITSY_TOPICS[chapIdx] || [],
-        lab: ITSY_LABS[chapIdx] || '',
-        prerequisites: chapIdx === 0 ? 'Review networking fundamentals before class' : `Read Chapter ${chapIdx + 1} before class`,
-        notes: week === 7 ? '🎓 Finals week' : '',
-        isFinals: week === 7 && dayIdx === 1,
-      });
-      chapIdx++;
+      if (topicIdx >= 16) return; sesNum++;
+      const isIntro = sesNum === 1; const isFinals = week === 7 && dayIdx === 1;
+      const chNum = isIntro ? [] : sesNum === 2 ? [1] : [sesNum - 1];
+      const chTitles = isIntro ? ['Course Introduction & Setup'] : sesNum === 2 ? [ITSY_CHAPTERS[0]] : [ITSY_CHAPTERS[sesNum-2]];
+      sessions.push({ id:`ns-${sesNum}`,sessionNumber:sesNum,weekNumber:week+1,date,startTime:'6:00 PM',endTime:'8:50 PM',format:fmt,location:loc,sessionType:isIntro?'intro':isFinals?'exam':'lecture',chapters:chNum,chapterTitles:chTitles,topics:ITSY_TOPICS[topicIdx]||[],lab:ITSY_LABS[topicIdx]||'',prerequisites:ITSY_PREREQS[topicIdx]||'',notes:isIntro?'🎉 First class — check hybrid schedule!':week===7?'🎓 Finals week':fmt==='virtual'?'💻 Virtual class — join via Teams':'',isFinals });
+      topicIdx++;
     });
   }
   return sessions;
 }
 
-// ── UI helpers ─────────────────────────────────────────────────────────────
-const FORMAT_CONFIG: Record<Format, { label: string; cls: string; icon: React.ReactNode }> = {
-  'in-person': {
-    label: 'In-Person',
-    cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-    icon: <Users className="w-3 h-3" />,
-  },
-  'virtual': {
-    label: 'Virtual (Teams)',
-    cls: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-    icon: <Wifi className="w-3 h-3" />,
-  },
-  'hybrid': {
-    label: 'Hybrid',
-    cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    icon: <Users className="w-3 h-3" />,
-  },
+// ── Format config ──────────────────────────────────────────────────────────
+const FMT: Record<Format, { label: string; bg: string; text: string; border: string; eventBg: string; eventText: string; icon: React.ReactNode }> = {
+  'in-person': { label:'In-Person', bg:'bg-emerald-500/10', text:'text-emerald-300', border:'border-emerald-500/30', eventBg:'bg-emerald-600', eventText:'text-white', icon:<Users className="w-3 h-3"/> },
+  'virtual':   { label:'Virtual',   bg:'bg-blue-500/10',    text:'text-blue-300',    border:'border-blue-500/30',    eventBg:'bg-blue-600',    eventText:'text-white', icon:<Wifi className="w-3 h-3"/> },
+  'online':    { label:'Online',    bg:'bg-purple-500/10',  text:'text-purple-300',  border:'border-purple-500/30',  eventBg:'bg-purple-600',  eventText:'text-white', icon:<Wifi className="w-3 h-3"/> },
 };
 
-function fmtDate(d: Date) {
-  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+const SESSION_ICON: Record<Session['sessionType'], React.ReactNode> = {
+  intro:       <Star className="w-3.5 h-3.5 text-yellow-400"/>,
+  lecture:     <BookOpen className="w-3.5 h-3.5 text-blue-400"/>,
+  'lab-heavy': <FlaskConical className="w-3.5 h-3.5 text-cyan-400"/>,
+  exam:        <GraduationCap className="w-3.5 h-3.5 text-purple-400"/>,
+  capstone:    <GraduationCap className="w-3.5 h-3.5 text-amber-400"/>,
+};
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function parseTimeMins(t: string): number {
+  const [time, period] = t.split(' ');
+  const [h, m] = time.split(':').map(Number);
+  let hr = h;
+  if (period === 'PM' && h !== 12) hr += 12;
+  if (period === 'AM' && h === 12) hr = 0;
+  return hr * 60 + m;
+}
+function fmtDate(d: Date) { return d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }); }
+function sameDay(a: Date, b: Date) { return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+function isUpcoming(d: Date) { const t=new Date(); t.setHours(0,0,0,0); const s=new Date(d); s.setHours(0,0,0,0); return s>=t; }
+function isPast(d: Date) { return !isUpcoming(d); }
+function getWeekStart(date: Date): Date { const d=new Date(date); d.setDate(d.getDate()-d.getDay()); d.setHours(0,0,0,0); return d; }
+function addDays(d: Date, n: number): Date { const r=new Date(d); r.setDate(r.getDate()+n); return r; }
+const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// ── Week Calendar View ─────────────────────────────────────────────────────
+const GRID_START_H = 7;   // 7 AM
+const GRID_END_H   = 22;  // 10 PM
+const TOTAL_HOURS  = GRID_END_H - GRID_START_H; // 15
+const ROW_H        = 60;  // px per hour
+const HOURS_RANGE  = Array.from({ length: TOTAL_HOURS }, (_, i) => i + GRID_START_H);
+const TIME_COL_W   = 56;  // px
+
+function formatHour(h: number): string {
+  if (h === 0) return '12 AM';
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return '12 PM';
+  return `${h - 12} PM`;
 }
 
-function isUpcoming(d: Date) {
+interface WeekViewProps { sessions: Session[]; onSessionClick: (id: string) => void; courseKey: 'cy4310' | 'itsy2301'; }
+
+function WeekCalendarView({ sessions, onSessionClick, courseKey }: WeekViewProps) {
+  const today = useMemo(() => { const d=new Date(); d.setHours(0,0,0,0); return d; }, []);
+  const [weekStart, setWeekStart] = useState<Date>(() => {
+    // Default to the week containing the first upcoming session, or today
+    const next = sessions.find(s => isUpcoming(s.date));
+    return getWeekStart(next?.date ?? today);
+  });
+  const [view, setView] = useState<CalView>('week');
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // Scroll to current time or first event on mount
+  useEffect(() => {
+    if (gridRef.current) {
+      const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
+      const scrollTop = Math.max(0, ((nowMins/60 - GRID_START_H) * ROW_H) - 100);
+      gridRef.current.scrollTop = scrollTop;
+    }
+  }, []);
+
+  const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+
+  const weekLabel = useMemo(() => {
+    const end = weekDays[6];
+    if (weekStart.getMonth() === end.getMonth())
+      return `${MONTHS[weekStart.getMonth()]} ${weekStart.getDate()}–${end.getDate()}, ${weekStart.getFullYear()}`;
+    return `${MONTHS[weekStart.getMonth()].slice(0,3)} ${weekStart.getDate()} – ${MONTHS[end.getMonth()].slice(0,3)} ${end.getDate()}, ${weekStart.getFullYear()}`;
+  }, [weekStart, weekDays]);
+
+  // Current time position
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const sessionDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  return sessionDay >= today;
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const nowTop = ((nowMins / 60 - GRID_START_H) * ROW_H);
+
+  // Sessions for this week
+  const weekSessions = useMemo(() =>
+    sessions.filter(s => weekDays.some(d => sameDay(d, s.date))),
+    [sessions, weekDays]
+  );
+
+  // Month view data
+  const [monthDate, setMonthDate] = useState(() => new Date(weekStart.getFullYear(), weekStart.getMonth(), 1));
+  const monthDays = useMemo(() => {
+    const firstDay = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1).getDay();
+    const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
+    return { firstDay, daysInMonth };
+  }, [monthDate]);
+
+  const goToday = () => { setWeekStart(getWeekStart(today)); setMonthDate(new Date(today.getFullYear(), today.getMonth(), 1)); };
+
+  // Capture as non-narrowed string for JSX comparisons
+  const activeView: string = view;
+
+  // ── Week View ──
+  if (view === 'week') {
+    return (
+      <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+        {/* Toolbar */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700 bg-slate-800/80">
+          <div className="flex items-center gap-2">
+            <button onClick={goToday} className="px-3 py-1.5 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg border border-slate-600 transition-colors">
+              Today
+            </button>
+            <button onClick={() => setWeekStart(d => addDays(d, -7))} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-700 rounded-lg transition-colors">
+              <ChevronLeft className="w-4 h-4"/>
+            </button>
+            <button onClick={() => setWeekStart(d => addDays(d, 7))} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-700 rounded-lg transition-colors">
+              <ChevronRight className="w-4 h-4"/>
+            </button>
+            <span className="text-sm font-semibold text-slate-100 ml-1">{weekLabel}</span>
+          </div>
+          <div className="flex items-center gap-1 bg-slate-900 rounded-lg p-1 border border-slate-700">
+            <button onClick={() => setView('week')} className={cn('px-3 py-1 text-xs font-semibold rounded-md transition-colors', activeView==='week' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200')}>Week</button>
+            <button onClick={() => setView('month')} className={cn('px-3 py-1 text-xs font-semibold rounded-md transition-colors', activeView==='month' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200')}>Month</button>
+          </div>
+        </div>
+
+        {/* Day column headers */}
+        <div className="flex border-b border-slate-700" style={{ paddingLeft: TIME_COL_W }}>
+          {weekDays.map((day, i) => {
+            const isToday = sameDay(day, today);
+            const hasSessions = sessions.some(s => sameDay(s.date, day));
+            return (
+              <div key={i} className={cn('flex-1 py-2.5 text-center border-l border-slate-700/50 min-w-0', isToday && 'bg-blue-500/5')}>
+                <p className={cn('text-xs font-medium', isToday ? 'text-blue-400' : 'text-slate-500')}>{DAYS_SHORT[i]}</p>
+                <div className={cn(
+                  'w-8 h-8 mx-auto mt-0.5 rounded-full flex items-center justify-center text-sm font-bold',
+                  isToday ? 'bg-blue-600 text-white' : hasSessions ? 'text-slate-100' : 'text-slate-500',
+                )}>
+                  {day.getDate()}
+                </div>
+                {hasSessions && (
+                  <div className="flex justify-center mt-0.5">
+                    <span className={cn('w-1.5 h-1.5 rounded-full', courseKey==='cy4310' ? 'bg-blue-400' : 'bg-cyan-400')} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Time grid */}
+        <div ref={gridRef} className="overflow-y-auto" style={{ maxHeight: 420 }}>
+          <div className="relative flex" style={{ height: TOTAL_HOURS * ROW_H }}>
+            {/* Time labels */}
+            <div className="shrink-0 relative" style={{ width: TIME_COL_W }}>
+              {HOURS_RANGE.map(h => (
+                <div key={h} className="absolute right-3 text-xs text-slate-600 font-medium" style={{ top: (h - GRID_START_H) * ROW_H - 8 }}>
+                  {formatHour(h)}
+                </div>
+              ))}
+            </div>
+
+            {/* Day columns */}
+            {weekDays.map((day, colIdx) => {
+              const isToday = sameDay(day, today);
+              const daySessions = weekSessions.filter(s => sameDay(s.date, day));
+              return (
+                <div key={colIdx} className={cn('flex-1 relative border-l border-slate-700/40 min-w-0', isToday && 'bg-blue-500/3')}
+                  style={{ minWidth: 0 }}>
+                  {/* Hour lines */}
+                  {HOURS_RANGE.map(h => (
+                    <div key={h} className="absolute left-0 right-0 border-t border-slate-700/30"
+                      style={{ top: (h - GRID_START_H) * ROW_H }} />
+                  ))}
+
+                  {/* Half-hour lines */}
+                  {HOURS_RANGE.map(h => (
+                    <div key={`${h}-half`} className="absolute left-0 right-0 border-t border-slate-700/15"
+                      style={{ top: (h - GRID_START_H) * ROW_H + ROW_H/2 }} />
+                  ))}
+
+                  {/* Now line */}
+                  {isToday && nowTop >= 0 && nowTop <= TOTAL_HOURS * ROW_H && (
+                    <div className="absolute left-0 right-0 z-20 flex items-center" style={{ top: nowTop }}>
+                      <div className="w-2 h-2 rounded-full bg-blue-500 -ml-1 shrink-0" />
+                      <div className="flex-1 h-px bg-blue-500" />
+                    </div>
+                  )}
+
+                  {/* Session event blocks */}
+                  {daySessions.map(s => {
+                    const startMins = parseTimeMins(s.startTime);
+                    const endMins   = parseTimeMins(s.endTime);
+                    const top    = (startMins / 60 - GRID_START_H) * ROW_H;
+                    const height = ((endMins - startMins) / 60) * ROW_H;
+                    const fmtCfg = FMT[s.format];
+                    const eventColor = s.sessionType === 'intro' ? 'bg-yellow-600' : s.sessionType === 'capstone' ? 'bg-amber-600' : fmtCfg.eventBg;
+
+                    return (
+                      <button key={s.id}
+                        onClick={() => onSessionClick(s.id)}
+                        className={cn('absolute left-1 right-1 rounded-lg px-2 py-1.5 text-left overflow-hidden hover:brightness-110 transition-all cursor-pointer shadow-lg z-10', eventColor)}
+                        style={{ top, height }}>
+                        <p className="text-xs font-bold text-white leading-tight truncate">
+                          {s.sessionType === 'intro' ? '⭐ Intro' : s.chapters.length ? `Ch. ${s.chapters[0]}` : ''} {s.chapterTitles[0]}
+                        </p>
+                        <p className="text-xs text-white/70 truncate mt-0.5">{s.startTime} – {s.endTime}</p>
+                        {s.format === 'virtual' && <p className="text-xs text-white/60 truncate">💻 Virtual</p>}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Month View ──
+  const { firstDay, daysInMonth } = monthDays;
+  const monthLabel = `${MONTHS[monthDate.getMonth()]} ${monthDate.getFullYear()}`;
+  const blanks = Array.from({ length: firstDay });
+  const dayCells = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700">
+        <div className="flex items-center gap-2">
+          <button onClick={goToday} className="px-3 py-1.5 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg border border-slate-600 transition-colors">Today</button>
+          <button onClick={() => setMonthDate(d => new Date(d.getFullYear(), d.getMonth()-1, 1))} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-700 rounded-lg transition-colors"><ChevronLeft className="w-4 h-4"/></button>
+          <button onClick={() => setMonthDate(d => new Date(d.getFullYear(), d.getMonth()+1, 1))} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-700 rounded-lg transition-colors"><ChevronRight className="w-4 h-4"/></button>
+          <span className="text-sm font-semibold text-slate-100 ml-1">{monthLabel}</span>
+        </div>
+        <div className="flex items-center gap-1 bg-slate-900 rounded-lg p-1 border border-slate-700">
+          <button onClick={() => setView('week')} className={cn('px-3 py-1 text-xs font-semibold rounded-md transition-colors', activeView==='week' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200')}>Week</button>
+          <button onClick={() => setView('month')} className={cn('px-3 py-1 text-xs font-semibold rounded-md transition-colors', activeView==='month' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200')}>Month</button>
+        </div>
+      </div>
+
+      {/* Day-of-week headers */}
+      <div className="grid grid-cols-7 border-b border-slate-700">
+        {DAYS_SHORT.map(d => (
+          <div key={d} className="py-2 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">{d}</div>
+        ))}
+      </div>
+
+      {/* Month grid */}
+      <div className="grid grid-cols-7">
+        {blanks.map((_, i) => <div key={`b${i}`} className="h-20 border-b border-r border-slate-700/40 bg-slate-800/50" />)}
+        {dayCells.map(day => {
+          const cellDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), day);
+          const isToday = sameDay(cellDate, today);
+          const daySessions = sessions.filter(s => sameDay(s.date, cellDate));
+          return (
+            <div key={day} className={cn('h-20 border-b border-r border-slate-700/40 p-1.5 min-w-0 relative', isToday && 'bg-blue-500/8')}>
+              <span className={cn('inline-flex w-6 h-6 items-center justify-center rounded-full text-xs font-bold', isToday ? 'bg-blue-600 text-white' : 'text-slate-400')}>
+                {day}
+              </span>
+              <div className="mt-0.5 space-y-0.5">
+                {daySessions.slice(0,2).map(s => {
+                  const c = s.sessionType==='intro' ? 'bg-yellow-600' : s.sessionType==='capstone' ? 'bg-amber-600' : FMT[s.format].eventBg;
+                  return (
+                    <button key={s.id} onClick={() => onSessionClick(s.id)}
+                      className={cn('w-full text-left text-xs text-white px-1 py-0.5 rounded truncate font-medium', c)}>
+                      {s.chapterTitles[0]}
+                    </button>
+                  );
+                })}
+                {daySessions.length > 2 && <p className="text-xs text-slate-500 px-1">+{daySessions.length-2} more</p>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
-function isPast(d: Date) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const sessionDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  return sessionDay < today;
-}
+// ── Session List Card ──────────────────────────────────────────────────────
+interface CardProps { session: Session; isNext: boolean; isInstructor: boolean; onEdit: (s: Session)=>void; highlighted: boolean; }
 
-// ── Session Card ───────────────────────────────────────────────────────────
-interface CardProps {
-  session: Session;
-  isNext: boolean;
-  isInstructor: boolean;
-  onEdit: (s: Session) => void;
-}
+function SessionCard({ session: s, isNext, isInstructor, onEdit, highlighted }: CardProps) {
+  const [expanded, setExpanded] = useState(isNext || highlighted);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (highlighted && ref.current) { ref.current.scrollIntoView({ behavior:'smooth', block:'center' }); } }, [highlighted]);
 
-function SessionCard({ session: s, isNext, isInstructor, onEdit }: CardProps) {
-  const [expanded, setExpanded] = useState(isNext);
-  const fmt = FORMAT_CONFIG[s.format];
+  const fmt = FMT[s.format];
   const past = isPast(s.date);
 
   return (
-    <div className={cn(
-      'rounded-2xl border transition-all',
-      isNext ? 'border-blue-500/50 bg-blue-500/5 shadow-lg shadow-blue-500/10' : 'border-slate-700 bg-slate-800',
-      past && 'opacity-55',
+    <div ref={ref} className={cn(
+      'rounded-2xl border transition-all duration-300',
+      highlighted && 'border-yellow-400/60 ring-2 ring-yellow-400/20 shadow-lg shadow-yellow-400/10',
+      isNext && !highlighted && 'border-blue-500/60 ring-1 ring-blue-500/20 shadow-lg shadow-blue-500/10',
+      !isNext && !highlighted && !past && 'border-slate-700 hover:border-slate-600',
+      past && 'border-slate-700/50 opacity-50',
     )}>
-      {/* Header row */}
-      <button
-        onClick={() => setExpanded((e) => !e)}
-        className="w-full flex items-center gap-3 p-4 text-left"
-      >
-        {/* Session number bubble */}
-        <div className={cn(
-          'w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border',
-          isNext ? 'bg-blue-600 border-blue-500 text-white' : past ? 'bg-slate-700 border-slate-600 text-slate-400' : 'bg-slate-700 border-slate-600 text-slate-200',
-        )}>
-          {s.sessionNumber}
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm font-semibold text-slate-100 truncate">
-              {s.chapters.map((n, i) => `Ch. ${n}: ${s.chapterTitles[i]}`).join(' + ')}
-            </p>
-            {isNext && <span className="text-xs font-bold text-blue-400 bg-blue-500/20 border border-blue-500/30 px-1.5 py-0.5 rounded-full shrink-0">Next Class</span>}
-            {s.isFinals && <span className="text-xs font-bold text-purple-400 bg-purple-500/20 border border-purple-500/30 px-1.5 py-0.5 rounded-full shrink-0">🎓 Finals</span>}
+      <button onClick={() => setExpanded(e => !e)} className="w-full text-left">
+        <div className="flex items-stretch">
+          <div className={cn('w-1 rounded-l-2xl shrink-0',
+            s.sessionType==='intro' ? 'bg-yellow-400' :
+            s.sessionType==='capstone' ? 'bg-amber-500' :
+            s.sessionType==='exam' ? 'bg-purple-500' :
+            s.format==='virtual' ? 'bg-blue-500' : 'bg-emerald-500',
+          )}/>
+          <div className="flex-1 flex items-center gap-4 px-4 py-3.5">
+            <div className={cn('w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shrink-0 border-2',
+              isNext ? 'bg-blue-600 border-blue-400 text-white' : past ? 'bg-slate-800 border-slate-600 text-slate-500' : 'bg-slate-800 border-slate-600 text-slate-300',
+            )}>{s.sessionNumber}</div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                {SESSION_ICON[s.sessionType]}
+                <p className={cn('text-sm font-semibold truncate', past ? 'text-slate-400' : 'text-slate-100')}>{s.chapterTitles.join(' + ')}</p>
+                {isNext && <span className="text-xs font-bold text-blue-300 bg-blue-500/20 border border-blue-500/30 px-1.5 py-0.5 rounded-full shrink-0">Next Class</span>}
+                {s.isFinals && <span className="text-xs font-bold text-amber-300 bg-amber-500/20 border border-amber-500/30 px-1.5 py-0.5 rounded-full shrink-0">🎓 Finals</span>}
+              </div>
+              <div className="flex items-center gap-3 mt-1 flex-wrap">
+                <span className="text-xs text-slate-400 flex items-center gap-1"><CalendarDays className="w-3 h-3"/>{fmtDate(s.date)}</span>
+                <span className="text-xs text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3"/>{s.startTime} – {s.endTime}</span>
+                <span className={cn('text-xs font-medium flex items-center gap-1 px-2 py-0.5 rounded-full border', fmt.bg, fmt.text, fmt.border)}>{fmt.icon}{fmt.label}</span>
+                {s.chapters.length > 0 && <span className="text-xs text-slate-500">Ch. {s.chapters[0]}</span>}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isInstructor && <button onClick={e=>{e.stopPropagation();onEdit(s);}} className="p-1.5 rounded-lg text-slate-600 hover:text-blue-400 hover:bg-blue-500/10 transition-colors"><Pencil className="w-3.5 h-3.5"/></button>}
+              <div className="text-slate-500">{expanded ? <ChevronUp className="w-4 h-4"/> : <ChevronDown className="w-4 h-4"/>}</div>
+            </div>
           </div>
-          <div className="flex items-center gap-3 mt-1 flex-wrap">
-            <span className="text-xs text-slate-400 flex items-center gap-1">
-              <CalendarDays className="w-3 h-3" />{fmtDate(s.date)}
-            </span>
-            <span className="text-xs text-slate-400 flex items-center gap-1">
-              <Clock className="w-3 h-3" />{s.startTime} – {s.endTime}
-            </span>
-            <span className={cn('text-xs font-medium flex items-center gap-1 px-1.5 py-0.5 rounded-full border', fmt.cls)}>
-              {fmt.icon}{fmt.label}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {isInstructor && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onEdit(s); }}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-400 hover:bg-blue-500/10 transition-colors"
-              title="Edit session"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {expanded ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
         </div>
       </button>
-
-      {/* Expanded detail */}
       {expanded && (
-        <div className="px-4 pb-4 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-700/50">
-          <div className="pt-3">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Topics Covered</p>
-            <ul className="space-y-1">
-              {s.topics.map((t, i) => (
-                <li key={i} className="text-xs text-slate-300 flex items-start gap-1.5">
-                  <span className="text-blue-500 mt-0.5 shrink-0">•</span>{t}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="pt-3 space-y-3">
+        <div className="border-t border-slate-700/50 px-5 pb-4 pt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+          {s.topics.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Lab</p>
-              <p className="text-xs text-slate-300 flex items-center gap-1.5">
-                <FlaskConical className="w-3.5 h-3.5 text-cyan-400 shrink-0" />{s.lab}
-              </p>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Topics Covered</p>
+              <ul className="space-y-1">{s.topics.map((t,i)=><li key={i} className="text-xs text-slate-300 flex items-start gap-2"><span className="text-blue-400 mt-0.5 shrink-0">›</span>{t}</li>)}</ul>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Prerequisites</p>
-              <p className="text-xs text-slate-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />{s.prerequisites}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Location</p>
-              <p className="text-xs text-slate-300 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />{s.location}
-              </p>
-            </div>
-            {s.notes && (
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Notes</p>
-                <p className="text-xs text-amber-300">{s.notes}</p>
-              </div>
-            )}
+          )}
+          <div className="space-y-3">
+            {s.lab && <div><p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Lab Activity</p><p className="text-xs text-slate-300 flex items-center gap-1.5"><FlaskConical className="w-3.5 h-3.5 text-cyan-400 shrink-0"/>{s.lab}</p></div>}
+            {s.prerequisites && <div><p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Prerequisites</p><p className="text-xs text-slate-300 flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0"/>{s.prerequisites}</p></div>}
+            <div><p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Location</p><p className="text-xs text-slate-300 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0"/>{s.location}</p></div>
+            {s.notes && <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5">{s.notes}</p>}
           </div>
         </div>
       )}
@@ -373,82 +469,209 @@ function SessionCard({ session: s, isNext, isInstructor, onEdit }: CardProps) {
 }
 
 // ── Edit Modal ─────────────────────────────────────────────────────────────
-interface EditModalProps {
-  session: Session;
-  onSave: (patch: Partial<Session>) => void;
-  onCancel: () => void;
-}
-
-function EditModal({ session: s, onSave, onCancel }: EditModalProps) {
+function EditModal({ session: s, onSave, onCancel }: { session: Session; onSave: (p:Partial<Session>)=>void; onCancel:()=>void }) {
   const [chapterTitles, setChapterTitles] = useState(s.chapterTitles.join('\n'));
   const [topics, setTopics] = useState(s.topics.join('\n'));
   const [lab, setLab] = useState(s.lab);
   const [prerequisites, setPrerequisites] = useState(s.prerequisites);
   const [format, setFormat] = useState<Format>(s.format);
   const [notes, setNotes] = useState(s.notes);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onCancel}/>
+      <div className="relative bg-slate-900 border border-blue-500/30 rounded-2xl p-5 w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <p className="font-semibold text-slate-100">Edit Session #{s.sessionNumber}</p>
+          <button onClick={onCancel} className="text-slate-400 hover:text-slate-200"><X className="w-5 h-5"/></button>
+        </div>
+        <div className="space-y-3">
+          <div><label className="block text-xs font-medium text-slate-400 mb-1">Chapter / Title <span className="text-slate-600">(one per line)</span></label><textarea rows={2} value={chapterTitles} onChange={e=>setChapterTitles(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500 resize-none"/></div>
+          <div><label className="block text-xs font-medium text-slate-400 mb-1">Topics <span className="text-slate-600">(one per line)</span></label><textarea rows={4} value={topics} onChange={e=>setTopics(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500 resize-none"/></div>
+          <div><label className="block text-xs font-medium text-slate-400 mb-1">Lab</label><input type="text" value={lab} onChange={e=>setLab(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500"/></div>
+          <div><label className="block text-xs font-medium text-slate-400 mb-1">Prerequisites</label><input type="text" value={prerequisites} onChange={e=>setPrerequisites(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500"/></div>
+          <div><label className="block text-xs font-medium text-slate-400 mb-1">Format</label><select value={format} onChange={e=>setFormat(e.target.value as Format)} className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500"><option value="in-person">In-Person</option><option value="virtual">Virtual (Teams)</option><option value="online">Online (Async)</option></select></div>
+          <div><label className="block text-xs font-medium text-slate-400 mb-1">Notes</label><input type="text" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional note" className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500"/></div>
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={onCancel} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm">Cancel</button>
+          <button onClick={()=>onSave({chapterTitles:chapterTitles.split('\n').filter(Boolean),topics:topics.split('\n').filter(Boolean),lab,prerequisites,format,notes})} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold"><Check className="w-4 h-4"/>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-  const handleSave = () => {
-    onSave({
-      chapterTitles: chapterTitles.split('\n').filter(Boolean),
-      topics: topics.split('\n').filter(Boolean),
-      lab, prerequisites, format, notes,
+// ── Copy helper ────────────────────────────────────────────────────────────
+function buildCopyText(sessions: Session[], courseCode: string, courseTitle: string): string {
+  const header = `${courseCode} — ${courseTitle}\nCourse Calendar\n${'─'.repeat(80)}\n\n`;
+  const colHeaders = ['Session', 'Week', 'Date', 'Time', 'Format', 'Chapter', 'Topic', 'Topics Covered', 'Lab Activity', 'Prerequisites'].join('\t');
+  const rows = sessions.map(s =>
+    [
+      `Session ${s.sessionNumber}`,
+      `Week ${s.weekNumber}`,
+      fmtDate(s.date),
+      `${s.startTime}–${s.endTime}`,
+      FMT[s.format].label,
+      s.chapters.length ? `Ch. ${s.chapters[0]}` : 'Intro',
+      s.chapterTitles.join(', '),
+      s.topics.join('; '),
+      s.lab || '—',
+      s.prerequisites || '—',
+    ].join('\t')
+  ).join('\n');
+  return header + colHeaders + '\n' + rows;
+}
+
+// ── Table View ──────────────────────────────────────────────────────────────
+interface TableViewProps {
+  sessions: Session[];
+  courseCode: string;
+  courseTitle: string;
+}
+
+function TableView({ sessions, courseCode, courseTitle }: TableViewProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    const text = buildCopyText(sessions, courseCode, courseTitle);
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onCancel} />
-      <div className="relative bg-slate-900 border border-blue-500/30 rounded-2xl p-5 w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <p className="font-semibold text-slate-100">Edit Session #{s.sessionNumber}</p>
-          <button onClick={onCancel} className="text-slate-400 hover:text-slate-200"><X className="w-5 h-5" /></button>
-        </div>
-
-        <div className="space-y-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Chapter Title(s) <span className="text-slate-600">(one per line)</span></label>
-            <textarea rows={2} value={chapterTitles} onChange={(e) => setChapterTitles(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500 resize-none" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Topics <span className="text-slate-600">(one per line)</span></label>
-            <textarea rows={3} value={topics} onChange={(e) => setTopics(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500 resize-none" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Lab</label>
-            <input type="text" value={lab} onChange={(e) => setLab(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Prerequisites</label>
-            <input type="text" value={prerequisites} onChange={(e) => setPrerequisites(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Format</label>
-            <select value={format} onChange={(e) => setFormat(e.target.value as Format)}
-              className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500">
-              <option value="in-person">In-Person</option>
-              <option value="virtual">Virtual (Teams)</option>
-              <option value="hybrid">Hybrid</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Notes</label>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional note shown to students"
-              className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500" />
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-1">
-          <button onClick={onCancel} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm">Cancel</button>
-          <button onClick={handleSave} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">
-            <Check className="w-4 h-4" /> Save Changes
-          </button>
-        </div>
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <p className="text-sm text-slate-400">
+          Syllabus-style view — <span className="text-slate-500">copy and paste into any document</span>
+        </p>
+        <button
+          onClick={handleCopy}
+          className={cn(
+            'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all',
+            copied
+              ? 'bg-emerald-600 border-emerald-500 text-white'
+              : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:border-slate-500',
+          )}
+        >
+          {copied ? <CheckCheck className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          {copied ? 'Copied!' : 'Copy Table'}
+        </button>
       </div>
+
+      {/* Table */}
+      <div className="overflow-x-auto rounded-xl border border-slate-700">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="bg-slate-800 border-b border-slate-700">
+              <th className="text-left px-4 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap w-36">When</th>
+              <th className="text-left px-4 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap w-44">Topic</th>
+              <th className="text-left px-4 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">Topics Covered</th>
+              <th className="text-left px-4 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap w-44">Lab Activity</th>
+              <th className="text-left px-4 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap w-52">Prerequisites</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((s) => {
+              const fmt = FMT[s.format];
+              const past = isPast(s.date);
+              const isIntroSession = s.sessionType === 'intro';
+              // Alternate background by WEEK so all sessions in the same week share a color
+              const rowBg = s.weekNumber % 2 !== 0 ? 'bg-slate-800/50' : 'bg-blue-950/40';
+
+              return (
+                <tr
+                  key={s.id}
+                  className={cn(
+                    'border-b border-slate-700/50 align-top transition-colors hover:brightness-110',
+                    rowBg,
+                    past && 'opacity-50',
+                  )}
+                >
+                  {/* When — left accent stripe shows week band color */}
+                  <td className={cn(
+                    'px-4 py-3 border-l-2',
+                    s.weekNumber % 2 !== 0 ? 'border-l-slate-500' : 'border-l-blue-500/60',
+                  )}>
+                    <p className={cn(
+                      'text-xs font-bold leading-tight',
+                      isIntroSession ? 'text-yellow-400' : s.sessionType === 'capstone' ? 'text-amber-400' : 'text-slate-200',
+                    )}>
+                      {isIntroSession ? '⭐ Intro' : `Session ${s.sessionNumber}`}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Wk {s.weekNumber} · {fmtDate(s.date)}</p>
+                    <p className="text-[11px] text-slate-500">{s.startTime}–{s.endTime}</p>
+                    <span className={cn(
+                      'mt-1.5 inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded border',
+                      fmt.bg, fmt.text, fmt.border,
+                    )}>
+                      {fmt.icon}{fmt.label}
+                    </span>
+                  </td>
+
+                  {/* Topic */}
+                  <td className="px-4 py-3">
+                    {s.chapters.length > 0 && (
+                      <p className="text-[11px] font-semibold text-slate-500 mb-0.5">Ch. {s.chapters[0]}</p>
+                    )}
+                    <p className="text-xs font-semibold text-slate-100 leading-snug">{s.chapterTitles.join(' + ')}</p>
+                    {s.notes && (
+                      <p className="text-[11px] text-amber-400 mt-1">{s.notes}</p>
+                    )}
+                  </td>
+
+                  {/* Topics Covered */}
+                  <td className="px-4 py-3">
+                    {s.topics.length > 0 ? (
+                      <ul className="space-y-0.5">
+                        {s.topics.map((t, ti) => (
+                          <li key={ti} className="text-[11px] text-slate-300 flex items-start gap-1.5">
+                            <span className="text-slate-600 mt-0.5 shrink-0">›</span>
+                            <span>{t}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span className="text-[11px] text-slate-600">—</span>
+                    )}
+                  </td>
+
+                  {/* Lab Activity */}
+                  <td className="px-4 py-3">
+                    {s.lab && s.lab !== 'No lab — Environment setup session' && s.lab !== 'No lab — Final exam & project presentations' && s.lab !== 'No lab — Capstone presentations' ? (
+                      <p className="text-[11px] text-cyan-400 flex items-start gap-1">
+                        <FlaskConical className="w-3 h-3 shrink-0 mt-0.5" />
+                        <span>{s.lab}</span>
+                      </p>
+                    ) : (
+                      <span className="text-[11px] text-slate-600">{s.lab?.includes('No lab') ? 'No lab' : '—'}</span>
+                    )}
+                  </td>
+
+                  {/* Prerequisites */}
+                  <td className="px-4 py-3">
+                    {s.prerequisites ? (
+                      <p className="text-[11px] text-slate-400 flex items-start gap-1">
+                        <BookOpen className="w-3 h-3 shrink-0 mt-0.5 text-amber-500" />
+                        <span>{s.prerequisites}</span>
+                      </p>
+                    ) : (
+                      <span className="text-[11px] text-slate-600">—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Copy hint */}
+      <p className="text-xs text-slate-600 text-center">
+        Tip: The copied text is tab-separated — it pastes directly into Word, Google Docs, or Excel as a formatted table.
+      </p>
     </div>
   );
 }
@@ -457,160 +680,236 @@ function EditModal({ session: s, onSave, onCancel }: EditModalProps) {
 type CourseKey = 'cy4310' | 'itsy2301';
 
 export default function CalendarPage() {
-  const { user, activeSection } = useAuthStore();
+  const { user, activeSection, instructorView } = useAuthStore();
   const isInstructor = user?.role === 'instructor';
 
-  // Default tab: show the student's active course, or CYBR for instructor
-  const defaultCourse: CourseKey = activeSection?.courseCode === 'ITSY 2301' ? 'itsy2301' : 'cy4310';
-  const [activeCourse, setActiveCourse] = useState<CourseKey>(defaultCourse);
+  // ── Derive active course reactively (no local useState) ──────────────────
+  // Students: always derived from activeSection (changes when they switch courses in sidebar)
+  // Instructor: derived from instructorView store value (changed via InstructorCourseTabs in Layout)
+  const activeCourse: CourseKey = (() => {
+    if (isInstructor) {
+      // Instructor: map sectionId → course key, default 'all' → show both (use cy4310 grid first)
+      if (instructorView === 'sec-ns1-f26') return 'itsy2301';
+      return 'cy4310'; // 'all' or 'sec-cy1-f26'
+    }
+    return activeSection?.courseCode === 'ITSY 2301' ? 'itsy2301' : 'cy4310';
+  })();
 
-  const cybrSessions = useMemo(() => generateCYBR(), []);
-  const itsySessions = useMemo(() => generateITSY(), []);
+  // Show both courses in the grid when instructor is in 'all' mode
+  const showBothForInstructor = isInstructor && instructorView === 'all';
 
+  const cybrBase = useMemo(() => generateCYBR(), []);
+  const itysBase = useMemo(() => generateITSY(), []);
   const [cybrEdits, setCybrEdits] = useState<Record<string, Partial<Session>>>({});
   const [itysEdits, setItysEdits] = useState<Record<string, Partial<Session>>>({});
-
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [calendarViewMode, setCalendarViewMode] = useState<'visual' | 'table'>('visual');
 
-  const rawSessions = activeCourse === 'cy4310' ? cybrSessions : itsySessions;
-  const edits = activeCourse === 'cy4310' ? cybrEdits : itysEdits;
+  const cybrSessions: Session[] = cybrBase.map(s => ({ ...s, ...(cybrEdits[s.id] ?? {}) }));
+  const itsySessions: Session[] = itysBase.map(s => ({ ...s, ...(itysEdits[s.id] ?? {}) }));
+
+  // Sessions to show: instructor 'all' = both, otherwise selected course only
+  const sessions: Session[] = showBothForInstructor
+    ? [...cybrSessions, ...itsySessions]
+    : activeCourse === 'cy4310' ? cybrSessions : itsySessions;
+
+  // Edits setter for the active course
   const setEdits = activeCourse === 'cy4310' ? setCybrEdits : setItysEdits;
 
-  const sessions: Session[] = rawSessions.map((s) => ({ ...s, ...(edits[s.id] ?? {}) }));
-
-  // Find next upcoming session
-  const nextSession = sessions.find((s) => isUpcoming(s.date));
-  const pastCount = sessions.filter((s) => isPast(s.date)).length;
-  const upcomingCount = sessions.filter((s) => isUpcoming(s.date)).length;
-  const inPersonCount = sessions.filter((s) => s.format === 'in-person').length;
-  const virtualCount = sessions.filter((s) => s.format === 'virtual').length;
+  const nextSession = sessions.find(s => isUpcoming(s.date));
+  const pastCount = sessions.filter(s => isPast(s.date)).length;
+  const upcomingCount = sessions.filter(s => isUpcoming(s.date)).length;
+  const inPersonCount = sessions.filter(s => s.format === 'in-person').length;
+  const virtualCount = sessions.filter(s => s.format === 'virtual').length;
+  const progressPct = Math.round((pastCount / sessions.length) * 100);
 
   const courseInfo = activeCourse === 'cy4310'
-    ? { code: 'CYBR 4310', crn: '16827', title: 'Penetration Testing', fmt: 'face-to-face' as const, days: 'Saturdays', time: '1:00 PM – 5:50 PM', start: 'Aug 29, 2026', end: 'Dec 12, 2026', weeks: 16 }
-    : { code: 'ITSY 2301', crn: '16826', title: 'Firewalls and Network Security', fmt: 'hybrid' as const, days: 'Tuesdays & Thursdays', time: '6:00 PM – 8:50 PM', start: 'Aug 25, 2026', end: 'Oct 15, 2026', weeks: 8 };
+    ? { code:'CYBR 4310', crn:'16827', title:'Penetration Testing', fmt:'Face-to-Face', days:'Saturdays', time:'1:00 PM – 5:50 PM', start:'Aug 29, 2026', end:'Dec 12, 2026', weeks:16, color:'text-blue-400', accentBg:'bg-blue-500/10', accentBorder:'border-blue-500/20' }
+    : { code:'ITSY 2301', crn:'16826', title:'Firewalls and Network Security', fmt:'Hybrid', days:'Tuesdays & Thursdays', time:'6:00 PM – 8:50 PM', start:'Aug 25, 2026', end:'Oct 15, 2026', weeks:8, color:'text-cyan-400', accentBg:'bg-cyan-500/10', accentBorder:'border-cyan-500/20' };
 
-  const fmtBadge = FORMAT_CONFIG[activeCourse === 'cy4310' ? 'in-person' : 'hybrid'];
-
-  // Group sessions by week
   const byWeek: Record<number, Session[]> = {};
-  sessions.forEach((s) => {
-    if (!byWeek[s.weekNumber]) byWeek[s.weekNumber] = [];
-    byWeek[s.weekNumber].push(s);
-  });
+  sessions.forEach(s => { if (!byWeek[s.weekNumber]) byWeek[s.weekNumber] = []; byWeek[s.weekNumber].push(s); });
 
-  const editingSession = editingId ? sessions.find((s) => s.id === editingId) : null;
+  const editingSession = editingId ? sessions.find(s => s.id === editingId) : null;
+  const handleSessionClick = (id: string) => {
+    setHighlightedId(id);
+    setTimeout(() => setHighlightedId(null), 3000);
+  };
+
+  // Calendar grid course key: when showing both, still use cy4310 as the reference key
+  const gridCourseKey: CourseKey = activeCourse;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-          <CalendarDays className="w-6 h-6 text-blue-400" />
-          Class Calendar
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">Full session schedule with topics, labs, and attendance details.</p>
-      </div>
-
-      {/* Course tabs */}
-      <div className="flex gap-2 flex-wrap">
-        {(['cy4310', 'itsy2301'] as CourseKey[]).map((key) => {
-          const label = key === 'cy4310' ? 'CYBR 4310 — Penetration Testing' : 'ITSY 2301 — Firewalls & Network Security';
-          // For students, only show their enrolled courses
-          if (!isInstructor && activeSection?.courseCode === 'CYBR 4310' && key === 'itsy2301') return null;
-          if (!isInstructor && activeSection?.courseCode === 'ITSY 2301' && key === 'cy4310') return null;
-          return (
-            <button key={key} onClick={() => setActiveCourse(key)}
-              className={cn('px-4 py-2 rounded-xl text-sm font-medium border transition-colors',
-                activeCourse === key
-                  ? 'bg-blue-600 border-blue-500 text-white'
-                  : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-blue-500/50'
-              )}>
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Course info banner */}
-      <div className="bg-slate-800 rounded-2xl border border-slate-700 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="text-xs font-bold text-blue-400 bg-blue-500/20 border border-blue-500/30 px-2 py-0.5 rounded-full">{courseInfo.code}</span>
-              <span className={cn('text-xs font-medium flex items-center gap-1 px-1.5 py-0.5 rounded-full border', fmtBadge.cls)}>
-                {fmtBadge.icon}{fmtBadge.label}
+      {/* Page header */}
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
+            <CalendarDays className="w-6 h-6 text-blue-400"/>Class Calendar
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            {calendarViewMode === 'visual'
+              ? 'Click any event in the calendar to jump to its details below.'
+              : 'Syllabus-style table view — copy and paste into any document.'}
+            {!isInstructor && activeSection && (
+              <span className={cn('ml-2 font-semibold', activeCourse === 'cy4310' ? 'text-blue-400' : 'text-cyan-400')}>
+                · {activeSection.courseCode} — {activeSection.title}
               </span>
-              <span className="text-xs text-slate-500">CRN {courseInfo.crn}</span>
-            </div>
-            <h2 className="text-lg font-bold text-slate-100">{courseInfo.title}</h2>
-            <div className="flex flex-wrap gap-4 mt-2 text-xs text-slate-400">
-              <span className="flex items-center gap-1.5"><CalendarDays className="w-3.5 h-3.5" />{courseInfo.days}</span>
-              <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{courseInfo.time}</span>
-              <span>{courseInfo.start} – {courseInfo.end} · {courseInfo.weeks} weeks</span>
-            </div>
-          </div>
-          {/* Legend */}
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span className="flex items-center gap-1 bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded-lg border border-emerald-500/20">
-              <Users className="w-3 h-3" /> In-Person
-            </span>
-            <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 px-2 py-1 rounded-lg border border-blue-500/20">
-              <Wifi className="w-3 h-3" /> Virtual
-            </span>
-          </div>
+            )}
+          </p>
         </div>
 
-        {/* Stats row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-700">
-          {[
-            { label: 'Total Sessions', value: sessions.length },
-            { label: 'Completed',      value: pastCount },
-            { label: 'Remaining',      value: upcomingCount },
-            { label: activeCourse === 'itsy2301' ? 'Virtual Sessions' : 'In-Person Sessions',
-              value: activeCourse === 'itsy2301' ? virtualCount : inPersonCount },
-          ].map((stat) => (
-            <div key={stat.label} className="bg-slate-900 rounded-xl p-3 text-center">
-              <p className="text-xl font-bold text-slate-100">{stat.value}</p>
-              <p className="text-xs text-slate-500 mt-0.5">{stat.label}</p>
-            </div>
-          ))}
+        {/* View toggle + instructor hint */}
+        <div className="flex items-center gap-3 flex-wrap">
+          {isInstructor && calendarViewMode === 'visual' && (
+            <p className="text-xs text-slate-500 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+              ✏️ Click the pencil icon on any session to edit
+            </p>
+          )}
+          {/* Visual / Table toggle */}
+          <div className="flex items-center gap-1 bg-slate-900 rounded-xl p-1 border border-slate-700">
+            <button
+              onClick={() => setCalendarViewMode('visual')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
+                calendarViewMode === 'visual'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200',
+              )}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Calendar
+            </button>
+            <button
+              onClick={() => setCalendarViewMode('table')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
+                calendarViewMode === 'table'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200',
+              )}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              Table
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Session list */}
-      <div className="space-y-6">
-        {Object.entries(byWeek).map(([weekNum, weekSessions]) => (
-          <div key={weekNum}>
-            <div className="flex items-center gap-3 mb-3">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Week {weekNum}</p>
-              <div className="flex-1 h-px bg-slate-700" />
+      {/* Instructor 'all' mode banner */}
+      {showBothForInstructor && (
+        <div className="flex items-center gap-3 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3">
+          <span className="w-2 h-2 rounded-full bg-blue-400 shrink-0" />
+          <span className="text-xs text-slate-300 font-medium">Showing all courses combined — use the toggle above to filter by course</span>
+        </div>
+      )}
+
+      {/* ── View: Calendar (default) or Table ── */}
+      {calendarViewMode === 'table' ? (
+        <TableView
+          sessions={sessions}
+          courseCode={showBothForInstructor ? 'All Courses' : courseInfo.code}
+          courseTitle={showBothForInstructor ? 'CYBR 4310 + ITSY 2301' : courseInfo.title}
+        />
+      ) : (
+        <>
+          {/* Outlook-style Week/Month Calendar */}
+          <WeekCalendarView sessions={sessions} onSessionClick={handleSessionClick} courseKey={gridCourseKey} />
+
+      {/* Course info banner — shown when viewing a single course */}
+      {!showBothForInstructor && (
+        <div className={cn('rounded-2xl border p-5', courseInfo.accentBg, courseInfo.accentBorder)}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <span className={cn('text-xs font-black px-2.5 py-1 rounded-lg border', courseInfo.accentBg, courseInfo.accentBorder, courseInfo.color)}>{courseInfo.code}</span>
+                <span className="text-xs text-slate-500 font-mono">CRN {courseInfo.crn}</span>
+                <span className={cn('text-xs px-2 py-0.5 rounded-full border', courseInfo.fmt === 'Hybrid' ? 'bg-amber-500/10 text-amber-300 border-amber-500/20' : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20')}>{courseInfo.fmt}</span>
+              </div>
+              <h2 className="text-xl font-bold text-slate-100">{courseInfo.title}</h2>
+              <div className="flex flex-wrap gap-4 mt-2 text-xs text-slate-400">
+                <span className="flex items-center gap-1.5"><CalendarDays className="w-3.5 h-3.5"/>{courseInfo.days}</span>
+                <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5"/>{courseInfo.time}</span>
+                <span>{courseInfo.start} → {courseInfo.end} · {courseInfo.weeks} weeks</span>
+              </div>
             </div>
-            <div className="space-y-3">
-              {weekSessions.map((s) => (
-                <SessionCard
-                  key={s.id}
-                  session={s}
-                  isNext={nextSession?.id === s.id}
-                  isInstructor={isInstructor}
-                  onEdit={(sess) => setEditingId(sess.id)}
-                />
+            <div className="flex flex-wrap gap-2">
+              {(['in-person','virtual'] as Format[]).map(f => (
+                <span key={f} className={cn('text-xs flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-medium', FMT[f].bg, FMT[f].text, FMT[f].border)}>{FMT[f].icon}{FMT[f].label}</span>
               ))}
             </div>
           </div>
-        ))}
-      </div>
+          <div className="mt-4 pt-4 border-t border-slate-700/50">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs text-slate-400 font-medium">Course Progress</span>
+              <span className="text-xs font-bold text-slate-300">{pastCount} / {sessions.length} sessions</span>
+            </div>
+            <div className="h-2 bg-slate-700 rounded-full overflow-hidden mb-3">
+              <div className="h-full bg-gradient-to-r from-blue-600 to-cyan-500 rounded-full transition-all duration-500" style={{ width: `${progressPct}%` }}/>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label:'Total Sessions', value:sessions.length, color:'text-slate-100' },
+                { label:'Completed', value:pastCount, color:'text-emerald-400' },
+                { label:'Remaining', value:upcomingCount, color:'text-blue-400' },
+                { label:activeCourse === 'itsy2301' ? 'Virtual Sessions' : 'In-Person', value:activeCourse === 'itsy2301' ? virtualCount : inPersonCount, color:activeCourse === 'itsy2301' ? 'text-blue-300' : 'text-emerald-300' },
+              ].map(s => (
+                <div key={s.label} className="bg-slate-800/60 rounded-xl p-2.5 text-center">
+                  <p className={cn('text-lg font-black', s.color)}>{s.value}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{s.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
-      {/* Edit modal */}
+      {/* Session list */}
+      <div>
+        <h2 className="text-base font-bold text-slate-300 mb-4 flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-slate-500"/>
+          {showBothForInstructor ? 'All Sessions (Both Courses)' : 'All Sessions'}
+        </h2>
+        <div className="space-y-8">
+          {Object.entries(byWeek).map(([weekNum, weekSessions]) => {
+            const allPast = weekSessions.every(s => isPast(s.date));
+            const hasNext = weekSessions.some(s => nextSession?.id === s.id);
+            return (
+              <div key={weekNum}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn('text-xs font-bold px-3 py-1 rounded-full border shrink-0',
+                    hasNext ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' :
+                    allPast ? 'bg-slate-800 text-slate-500 border-slate-700' :
+                    'bg-slate-800 text-slate-400 border-slate-700',
+                  )}>
+                    Week {weekNum}{hasNext && ' · Current'}{allPast && ' · Done ✓'}
+                  </div>
+                  <div className="flex-1 h-px bg-slate-700/60"/>
+                  <span className="text-xs text-slate-600 shrink-0">{weekSessions.map(s => fmtDate(s.date)).join(' · ')}</span>
+                </div>
+                <div className="space-y-2">
+                  {weekSessions.map(s => (
+                    <SessionCard key={s.id} session={s}
+                      isNext={nextSession?.id === s.id}
+                      isInstructor={isInstructor}
+                      highlighted={highlightedId === s.id}
+                      onEdit={sess => setEditingId(sess.id)}/>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+        </>
+      )}
+
       {editingSession && (
-        <EditModal
-          session={editingSession}
-          onCancel={() => setEditingId(null)}
-          onSave={(patch) => {
-            setEdits((prev) => ({ ...prev, [editingSession.id]: { ...(prev[editingSession.id] ?? {}), ...patch } }));
-            setEditingId(null);
-          }}
-        />
+        <EditModal session={editingSession} onCancel={() => setEditingId(null)}
+          onSave={patch => { setEdits(prev => ({ ...prev, [editingSession.id]: { ...(prev[editingSession.id] ?? {}), ...patch } })); setEditingId(null); }}/>
       )}
     </div>
   );
 }
+

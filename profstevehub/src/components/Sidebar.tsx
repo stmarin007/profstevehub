@@ -2,12 +2,12 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   House, Calendar, BookOpen, FlaskConical,
   ClipboardList, FolderOpen, HelpCircle, ShieldCheck,
-  LogOut, Menu, X, Shield, Star, Search, CalendarDays, ChevronDown
+  LogOut, Menu, X, Shield, Star, Search, CalendarDays,
+  ChevronRight,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
-import { ALL_SECTIONS } from '../mock-data';
 
 const NAV_ITEMS = [
   { to: '/home',         icon: House,         label: 'Home' },
@@ -22,17 +22,29 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void }) {
-  const { user, activeSection, availableSections, pickSection, logout } = useAuthStore();
+  const { user, activeSection, availableSections, returnToCoursePicker, logout } = useAuthStore();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
+  const isInstructor = user?.role === 'instructor';
+
   const navItems = [
     ...NAV_ITEMS,
-    ...(user?.role === 'instructor' ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
+    ...(isInstructor ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
   ];
 
   const handleLogout = () => { logout(); navigate('/'); };
+
+  // Student: click active course name → go back to course selector
+  const handleCourseSwitchClick = () => {
+    if (!isInstructor && availableSections.length > 1) {
+      returnToCoursePicker();
+      navigate('/select-course');
+    }
+  };
+
+  const isCYBR = activeSection?.courseCode === 'CYBR 4310';
 
   return (
     <>
@@ -42,36 +54,52 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
         onMouseLeave={() => setExpanded(false)}
         className={cn(
           'hidden md:flex flex-col fixed left-0 top-6 bottom-0 bg-slate-900 border-r border-slate-800 z-40 transition-all duration-200 overflow-hidden',
-          expanded ? 'w-56' : 'w-16'
+          expanded ? 'w-60' : 'w-16'
         )}
       >
-        {/* Logo */}
+        {/* Logo area */}
         <div className="flex items-center gap-3 px-3.5 py-4 border-b border-slate-800 min-h-[64px]">
           <div className="shrink-0 bg-blue-600 p-1.5 rounded-lg">
             <Shield className="w-5 h-5 text-white" />
           </div>
+
           {expanded && (
             <div className="overflow-hidden flex-1 min-w-0">
               <p className="text-slate-100 font-bold text-sm leading-tight whitespace-nowrap">ProfSteve Hub</p>
-              {/* Course switcher */}
-              {availableSections.length > 1 ? (
-                <div className="relative mt-0.5">
-                  <select
-                    value={activeSection?.sectionId ?? ''}
-                    onChange={(e) => {
-                      const s = ALL_SECTIONS.find(x => x.sectionId === e.target.value);
-                      if (s) pickSection(s);
-                    }}
-                    className="w-full appearance-none bg-transparent text-slate-400 text-xs pr-4 cursor-pointer focus:outline-none truncate"
-                  >
-                    {availableSections.map((s) => (
-                      <option key={s.sectionId} value={s.sectionId}>{s.courseCode} — {s.title}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-0 top-0.5 w-3 h-3 text-slate-500 pointer-events-none" />
-                </div>
-              ) : (
-                <p className="text-slate-500 text-xs whitespace-nowrap truncate">{activeSection?.courseCode}</p>
+
+              {/* Student: show active course — clickable if multiple courses */}
+              {!isInstructor && activeSection && (
+                <button
+                  onClick={handleCourseSwitchClick}
+                  disabled={availableSections.length <= 1}
+                  className={cn(
+                    'flex flex-col mt-0.5 max-w-full text-left group',
+                    availableSections.length > 1
+                      ? 'cursor-pointer hover:text-slate-100'
+                      : 'cursor-default',
+                  )}
+                  title={availableSections.length > 1 ? 'Click to switch course' : undefined}
+                >
+                  <div className="flex items-center gap-1 min-w-0">
+                    <span className={cn(
+                      'text-xs font-bold shrink-0 transition-colors',
+                      isCYBR ? 'text-blue-400' : 'text-cyan-400',
+                    )}>
+                      {activeSection.courseCode}
+                    </span>
+                    {availableSections.length > 1 && (
+                      <ChevronRight className="w-3 h-3 text-slate-600 group-hover:text-slate-400 shrink-0 transition-colors" />
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate leading-tight">
+                    {activeSection.title}
+                  </p>
+                </button>
+              )}
+
+              {/* Instructor: no course selector — tabs are shown per-page */}
+              {isInstructor && (
+                <p className="text-slate-500 text-xs mt-0.5">All Courses</p>
               )}
             </div>
           )}
@@ -169,11 +197,32 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
               <div>
                 <p className="text-xs text-slate-500">Signed in as</p>
                 <p className="text-xs font-mono text-cyan-400">{user?.username}</p>
+                {!isInstructor && activeSection && (
+                  <div className="mt-0.5">
+                    <p className={cn('text-xs font-bold', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
+                      {activeSection.courseCode}
+                    </p>
+                    <p className="text-[11px] text-slate-500 leading-tight">{activeSection.title}</p>
+                  </div>
+                )}
               </div>
               <button onClick={() => setMobileOpen(false)}>
                 <X className="w-5 h-5 text-slate-400" />
               </button>
             </div>
+
+            {/* Mobile course switch button */}
+            {!isInstructor && availableSections.length > 1 && (
+              <button
+                onClick={() => { setMobileOpen(false); handleCourseSwitchClick(); }}
+                className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-slate-300 hover:bg-slate-800 border border-slate-700 mb-2"
+              >
+                <Shield className="w-5 h-5 text-blue-400" />
+                <span className="font-medium">Switch Course</span>
+                <ChevronRight className="w-4 h-4 ml-auto text-slate-500" />
+              </button>
+            )}
+
             {navItems.slice(5).map(({ to, icon: Icon, label }) => (
               <NavLink
                 key={to}

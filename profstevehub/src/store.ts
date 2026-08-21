@@ -2,18 +2,28 @@ import { create } from 'zustand';
 import type { User, CourseSection } from './mock-data';
 import { MOCK_USER, MOCK_INSTRUCTOR, MOCK_SECTION, MOCK_SECTION_NS } from './mock-data';
 
+// 'all' = instructor sees all courses; a sectionId = filtered to that course
+export type InstructorView = 'all' | string;
+
 interface AuthState {
   user: User | null;
-  // activeSection is what the student is currently viewing
+  // Students: the course they selected from the course picker
   activeSection: CourseSection | null;
-  // allSections the user is enrolled in (for course picker)
+  // All sections this user is enrolled in (students) or teaching (instructor)
   availableSections: CourseSection[];
   isAuthenticated: boolean;
-  // After login, if student has multiple courses they see the picker first
+  // true = show the course selector landing page (students after login)
   needsCoursePick: boolean;
+  // Instructor-only: which course to view, or 'all' for combined view
+  instructorView: InstructorView;
 
   login: (asInstructor?: boolean) => void;
+  // Student picks a course from the selector
   pickSection: (section: CourseSection) => void;
+  // Student wants to go back to the course selector to switch
+  returnToCoursePicker: () => void;
+  // Instructor toggles between courses or all
+  setInstructorView: (v: InstructorView) => void;
   logout: () => void;
 }
 
@@ -25,22 +35,38 @@ export const useAuthStore = create<AuthState>((set) => ({
   availableSections: [],
   isAuthenticated: false,
   needsCoursePick: false,
+  instructorView: 'all',
 
   login: (asInstructor = false) => {
-    const user = asInstructor ? MOCK_INSTRUCTOR : MOCK_USER;
-    const available = ALL.filter((s) => user.enrolledSections.includes(s.sectionId));
-    // Instructors land on first course; students with multiple courses see picker
-    const needsPick = !asInstructor && available.length > 1;
-    set({
-      user,
-      availableSections: available,
-      activeSection: needsPick ? null : available[0] ?? null,
-      isAuthenticated: true,
-      needsCoursePick: needsPick,
-    });
+    if (asInstructor) {
+      // Instructors always see all courses — no course picker
+      set({
+        user: MOCK_INSTRUCTOR,
+        activeSection: null,
+        availableSections: ALL,
+        isAuthenticated: true,
+        needsCoursePick: false,
+        instructorView: 'all',
+      });
+    } else {
+      // Students always land on the course picker first (even with 1 course)
+      const enrolled = ALL.filter((s) => MOCK_USER.enrolledSections.includes(s.sectionId));
+      set({
+        user: MOCK_USER,
+        activeSection: null,
+        availableSections: enrolled,
+        isAuthenticated: true,
+        needsCoursePick: true,
+        instructorView: 'all',
+      });
+    }
   },
 
   pickSection: (section) => set({ activeSection: section, needsCoursePick: false }),
+
+  returnToCoursePicker: () => set({ activeSection: null, needsCoursePick: true }),
+
+  setInstructorView: (v) => set({ instructorView: v }),
 
   logout: () => set({
     user: null,
@@ -48,5 +74,6 @@ export const useAuthStore = create<AuthState>((set) => ({
     availableSections: [],
     isAuthenticated: false,
     needsCoursePick: false,
+    instructorView: 'all',
   }),
 }));

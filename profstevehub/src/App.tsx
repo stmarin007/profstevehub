@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
+import CourseSelectorPage from './pages/CourseSelectorPage';
 import HomePage from './pages/HomePage';
 import SchedulePage from './pages/SchedulePage';
 import LearnPage from './pages/LearnPage';
@@ -13,30 +14,59 @@ import AdminPage from './pages/AdminPage';
 import ExtraPointsPage from './pages/ExtraPointsPage';
 import CalendarPage from './pages/CalendarPage';
 
+/**
+ * Guards authenticated routes.
+ * Students who haven't picked a course yet are redirected to the course selector.
+ * Unauthenticated users are sent to login.
+ */
 function ProtectedRoute({ children, requireInstructor = false }: { children: React.ReactNode; requireInstructor?: boolean }) {
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, needsCoursePick, user } = useAuthStore();
+
   if (!isAuthenticated) return <Navigate to="/" replace />;
+  if (needsCoursePick) return <Navigate to="/select-course" replace />;
   if (requireInstructor && user?.role !== 'instructor') return <Navigate to="/home" replace />;
+
   return <Layout>{children}</Layout>;
 }
 
 export default function App() {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, needsCoursePick } = useAuthStore();
 
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={isAuthenticated ? <Navigate to="/home" replace /> : <LoginPage />} />
-        <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
-        <Route path="/schedule" element={<ProtectedRoute><SchedulePage /></ProtectedRoute>} />
-        <Route path="/learn" element={<ProtectedRoute><LearnPage /></ProtectedRoute>} />
-        <Route path="/labs" element={<ProtectedRoute><LabsPage /></ProtectedRoute>} />
-        <Route path="/assignments" element={<ProtectedRoute><AssignmentsPage /></ProtectedRoute>} />
-        <Route path="/resources"     element={<ProtectedRoute><ResourcesPage /></ProtectedRoute>} />
-        <Route path="/extra-points"  element={<ProtectedRoute><ExtraPointsPage /></ProtectedRoute>} />
-        <Route path="/calendar"      element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
-        <Route path="/help"          element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
-        <Route path="/admin" element={<ProtectedRoute requireInstructor><AdminPage /></ProtectedRoute>} />
+        {/* Public: login */}
+        <Route
+          path="/"
+          element={
+            !isAuthenticated ? <LoginPage /> :
+            needsCoursePick ? <Navigate to="/select-course" replace /> :
+            <Navigate to="/home" replace />
+          }
+        />
+
+        {/* Course selector — authenticated students who haven't picked yet */}
+        <Route
+          path="/select-course"
+          element={
+            !isAuthenticated ? <Navigate to="/" replace /> :
+            <CourseSelectorPage />
+          }
+        />
+
+        {/* Protected app routes */}
+        <Route path="/home"         element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+        <Route path="/schedule"     element={<ProtectedRoute><SchedulePage /></ProtectedRoute>} />
+        <Route path="/learn"        element={<ProtectedRoute><LearnPage /></ProtectedRoute>} />
+        <Route path="/labs"         element={<ProtectedRoute><LabsPage /></ProtectedRoute>} />
+        <Route path="/assignments"  element={<ProtectedRoute><AssignmentsPage /></ProtectedRoute>} />
+        <Route path="/resources"    element={<ProtectedRoute><ResourcesPage /></ProtectedRoute>} />
+        <Route path="/extra-points" element={<ProtectedRoute><ExtraPointsPage /></ProtectedRoute>} />
+        <Route path="/calendar"     element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
+        <Route path="/help"         element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
+        <Route path="/admin"        element={<ProtectedRoute requireInstructor><AdminPage /></ProtectedRoute>} />
+
+        {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
