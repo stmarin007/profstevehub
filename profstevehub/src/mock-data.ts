@@ -62,7 +62,15 @@ export interface Announcement {
 
 // ─── Mock Data ───────────────────────────────────────────────────────────────
 
-// ── Instructor ────────────────────────────────────────────────────────────────
+export const MOCK_USER: User = {
+  userId: 'usr-001',
+  username: 'psh-cy1-017',
+  firstName: 'Alex',
+  lastName: 'Rivera',
+  role: 'student',
+  enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'],
+};
+
 export const MOCK_INSTRUCTOR: User = {
   userId: 'usr-000',
   username: 'psh-inst-001',
@@ -72,67 +80,12 @@ export const MOCK_INSTRUCTOR: User = {
   enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'],
 };
 
-// ── Demo Student Personas (used for demo login selector) ─────────────────────
-// Both courses
-export const MOCK_USER: User = {
-  userId: 'usr-001',
-  username: 'psh-cy1-017',
-  firstName: 'Alex',
-  lastName: 'Rivera',
-  role: 'student',
-  enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'],   // enrolled in both
-};
-
-const STUDENT_JORDAN: User = {
-  userId: 'usr-002',
-  username: 'psh-cy1-001',
-  firstName: 'Jordan',
-  lastName: 'Lee',
-  role: 'student',
-  enrolledSections: ['sec-cy1-f26'],                   // CYBR only — Elite Defender
-};
-
-const STUDENT_RILEY: User = {
-  userId: 'usr-003',
-  username: 'psh-ns1-005',
-  firstName: 'Riley',
-  lastName: 'Torres',
-  role: 'student',
-  enrolledSections: ['sec-ns1-f26'],                   // ITSY only — strong progress
-};
-
-const STUDENT_MORGAN: User = {
-  userId: 'usr-004',
-  username: 'psh-cy1-009',
-  firstName: 'Morgan',
-  lastName: 'Chen',
-  role: 'student',
-  enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'],   // both courses — new student, 0 pts
-};
-
-// All demo-able personas exported for the login selector
-export const DEMO_PERSONAS = [
-  MOCK_INSTRUCTOR,
-  MOCK_USER,
-  STUDENT_JORDAN,
-  STUDENT_RILEY,
-  STUDENT_MORGAN,
-] as const;
-
-// ── Full roster (for admin/instructor views) ──────────────────────────────────
 export const MOCK_STUDENTS: Array<User & { enrolledAt: string; lastLogin: string; status: 'active' | 'disabled' }> = [
-  { userId: 'usr-001', username: 'psh-cy1-017', firstName: 'Alex',    lastName: 'Rivera',   role: 'student', enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'], enrolledAt: 'Aug 18, 2026', lastLogin: '1 hour ago',    status: 'active'   },
-  { userId: 'usr-002', username: 'psh-cy1-001', firstName: 'Jordan',  lastName: 'Lee',      role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 17, 2026', lastLogin: '30 min ago',   status: 'active'   },
-  { userId: 'usr-003', username: 'psh-ns1-005', firstName: 'Riley',   lastName: 'Torres',   role: 'student', enrolledSections: ['sec-ns1-f26'],                enrolledAt: 'Aug 19, 2026', lastLogin: '2 hours ago',  status: 'active'   },
-  { userId: 'usr-004', username: 'psh-cy1-009', firstName: 'Morgan',  lastName: 'Chen',     role: 'student', enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'], enrolledAt: 'Aug 21, 2026', lastLogin: 'Just now',     status: 'active'   },
-  { userId: 'usr-005', username: 'psh-cy1-003', firstName: 'Taylor',  lastName: 'Nguyen',   role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 20, 2026', lastLogin: 'Yesterday',    status: 'active'   },
-  { userId: 'usr-006', username: 'psh-cy1-012', firstName: 'Casey',   lastName: 'Patel',    role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 18, 2026', lastLogin: '3 hours ago',  status: 'active'   },
-  { userId: 'usr-007', username: 'psh-ns1-002', firstName: 'Sam',     lastName: 'Johnson',  role: 'student', enrolledSections: ['sec-ns1-f26'],                enrolledAt: 'Aug 19, 2026', lastLogin: '4 hours ago',  status: 'active'   },
-  { userId: 'usr-008', username: 'psh-cy1-021', firstName: 'Drew',    lastName: 'Martinez', role: 'student', enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'], enrolledAt: 'Aug 20, 2026', lastLogin: '2 days ago',   status: 'active'   },
-  { userId: 'usr-009', username: 'psh-cy1-014', firstName: 'Quinn',   lastName: 'Adams',    role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 21, 2026', lastLogin: '1 day ago',    status: 'active'   },
-  { userId: 'usr-010', username: 'psh-ns1-008', firstName: 'Avery',   lastName: 'Brooks',   role: 'student', enrolledSections: ['sec-ns1-f26'],                enrolledAt: 'Aug 18, 2026', lastLogin: '5 hours ago',  status: 'active'   },
-  { userId: 'usr-011', username: 'psh-cy1-006', firstName: 'Peyton',  lastName: 'Ward',     role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 19, 2026', lastLogin: '6 hours ago',  status: 'disabled' },
-  { userId: 'usr-012', username: 'psh-ns1-011', firstName: 'Skyler',  lastName: 'Ross',     role: 'student', enrolledSections: ['sec-ns1-f26'],                enrolledAt: 'Aug 20, 2026', lastLogin: '3 days ago',   status: 'active'   },
+  { userId: 'usr-001', username: 'psh-cy1-017', firstName: 'Alex',   lastName: 'Rivera', role: 'student', enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'], enrolledAt: 'Aug 18, 2026', lastLogin: '1 hour ago',  status: 'active' },
+  { userId: 'usr-002', username: 'psh-cy1-003', firstName: 'Jordan', lastName: 'Kim',    role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 19, 2026', lastLogin: '3 hours ago', status: 'active' },
+  { userId: 'usr-003', username: 'psh-cy1-021', firstName: 'Taylor', lastName: 'Nguyen', role: 'student', enrolledSections: ['sec-cy1-f26', 'sec-ns1-f26'], enrolledAt: 'Aug 20, 2026', lastLogin: 'Yesterday',   status: 'active' },
+  { userId: 'usr-004', username: 'psh-cy1-009', firstName: 'Morgan', lastName: 'Chen',   role: 'student', enrolledSections: ['sec-ns1-f26'],                enrolledAt: 'Aug 18, 2026', lastLogin: '5 days ago',  status: 'disabled' },
+  { userId: 'usr-005', username: 'psh-cy1-014', firstName: 'Casey',  lastName: 'Patel',  role: 'student', enrolledSections: ['sec-cy1-f26'],                enrolledAt: 'Aug 21, 2026', lastLogin: 'Just now',    status: 'active' },
 ];
 
 export const MOCK_SECTION: CourseSection = {
@@ -201,10 +154,11 @@ export const MOCK_MODULES: Module[] = [
   { moduleId: 'n6', sectionId: NS, number: 6, title: 'Incident Response & Policy',    phase: 'reflect',  description: 'IR lifecycle, security policies, compliance frameworks, and emerging threats.', lessonCount: 4, completed: 0, locked: true },
 ];
 
+
 export interface PointEvent {
   id: string;
-  sectionId: string;
-  studentUsername: string;
+  sectionId: string;       // which course section this belongs to
+  studentUsername: string; // which student earned it (pseudonymous)
   category: 'kahoot' | 'participation' | 'question' | 'bonus' | 'challenge';
   label: string;
   points: number;
@@ -228,60 +182,14 @@ export const POINT_CATEGORIES: Record<PointEvent['category'], { label: string; c
 };
 
 export const MOCK_POINT_EVENTS: PointEvent[] = [
-  // ── Alex Rivera (psh-cy1-017) — CYBR: 38 pts, ITSY: 22 pts ─────────────────
-  { id: 'p1',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'kahoot',        label: 'Kahoot! — Module 1 Review',           points: 5,  awardedAt: d(-1, 19),     note: '2nd place!' },
-  { id: 'p2',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'participation', label: 'Active participation — Class #3',      points: 3,  awardedAt: d(-3, 19) },
-  { id: 'p3',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'question',      label: 'Best answer: TCP handshake question',  points: 2,  awardedAt: d(-3, 19),     note: 'Excellent explanation' },
-  { id: 'p4',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'kahoot',        label: 'Kahoot! — Networking 101',             points: 10, awardedAt: d(-8, 18, 45), note: '1st place 🏆' },
-  { id: 'p5',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'participation', label: 'Active participation — Class #2',      points: 3,  awardedAt: d(-10, 19) },
-  { id: 'p6',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'bonus',         label: 'Early submission bonus — Lab 1.1',     points: 5,  awardedAt: d(-12, 10) },
-  { id: 'p7',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'question',      label: 'Answered: What is a CVE?',             points: 2,  awardedAt: d(-14, 18, 50) },
-  { id: 'p8',  sectionId: CY, studentUsername: 'psh-cy1-017', category: 'challenge',     label: 'Weekly challenge — Cipher decode',     points: 8,  awardedAt: d(-16, 20),    note: 'First to solve it!' },
-  { id: 'p9',  sectionId: NS, studentUsername: 'psh-cy1-017', category: 'participation', label: 'Great discussion — Firewall rules',    points: 3,  awardedAt: d(-2, 20) },
-  { id: 'p10', sectionId: NS, studentUsername: 'psh-cy1-017', category: 'kahoot',        label: 'Kahoot! — Ch. 1 Fundamentals',         points: 7,  awardedAt: d(-4, 19),     note: '1st place 🏆' },
-  { id: 'p11', sectionId: NS, studentUsername: 'psh-cy1-017', category: 'question',      label: 'Explained stateful vs stateless',       points: 4,  awardedAt: d(-6, 20),     note: 'Perfect answer!' },
-  { id: 'p12', sectionId: NS, studentUsername: 'psh-cy1-017', category: 'bonus',         label: 'Early lab submission — Lab 2',         points: 5,  awardedAt: d(-9, 10) },
-  { id: 'p13', sectionId: NS, studentUsername: 'psh-cy1-017', category: 'participation', label: 'Active participation — Class #1',      points: 3,  awardedAt: d(-11, 19) },
-
-  // ── Jordan Lee (psh-cy1-001) — CYBR: 100 pts (Elite Defender!) ──────────────
-  { id: 'j1',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'challenge',     label: 'CTF Challenge — Week 1',               points: 15, awardedAt: d(-14, 20),    note: 'Perfect score 🏆' },
-  { id: 'j2',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'kahoot',        label: 'Kahoot! — Networking 101',             points: 10, awardedAt: d(-8, 18) },
-  { id: 'j3',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'challenge',     label: 'Weekly challenge — Cipher decode',     points: 15, awardedAt: d(-16, 20),    note: 'First again!' },
-  { id: 'j4',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'bonus',         label: 'Perfect quiz score — Quiz 1',          points: 10, awardedAt: d(-6, 15) },
-  { id: 'j5',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'question',      label: 'Explained ARP poisoning live',         points: 5,  awardedAt: d(-3, 19),     note: 'Impressed the class' },
-  { id: 'j6',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'kahoot',        label: 'Kahoot! — Module 1 Review',            points: 10, awardedAt: d(-1, 19),     note: '1st place 🏆' },
-  { id: 'j7',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'participation', label: 'Active participation — Class #1',      points: 5,  awardedAt: d(-10, 19) },
-  { id: 'j8',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'bonus',         label: 'Extra research presentation',          points: 10, awardedAt: d(-12, 10),    note: 'Presented Metasploit demo' },
-  { id: 'j9',  sectionId: CY, studentUsername: 'psh-cy1-001', category: 'participation', label: 'Active participation — Class #2',      points: 5,  awardedAt: d(-5, 19) },
-  { id: 'j10', sectionId: CY, studentUsername: 'psh-cy1-001', category: 'bonus',         label: 'Early submission — all Lab 1',         points: 5,  awardedAt: d(-11, 10) },
-  { id: 'j11', sectionId: CY, studentUsername: 'psh-cy1-001', category: 'question',      label: 'Answered: What is a zero-day?',        points: 5,  awardedAt: d(-2, 18) },
-  { id: 'j12', sectionId: CY, studentUsername: 'psh-cy1-001', category: 'challenge',     label: 'Bonus: Custom Nmap script',            points: 5,  awardedAt: d(-7, 20),     note: 'Great initiative!' },
-
-  // ── Riley Torres (psh-ns1-005) — ITSY: 72 pts (Sharp Hacker) ───────────────
-  { id: 'r1',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'kahoot',        label: 'Kahoot! — Ch. 1 Fundamentals',         points: 10, awardedAt: d(-4, 19),     note: '1st place 🏆' },
-  { id: 'r2',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'participation', label: 'Active participation — Class #1',      points: 5,  awardedAt: d(-11, 19) },
-  { id: 'r3',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'question',      label: 'Explained NAT traversal clearly',       points: 4,  awardedAt: d(-2, 20),     note: 'Best explanation of the night' },
-  { id: 'r4',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'challenge',     label: 'Firewall design challenge',             points: 12, awardedAt: d(-7, 20),     note: 'Only student to solve it' },
-  { id: 'r5',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'bonus',         label: 'Extra reading — IDS/IPS deep dive',    points: 5,  awardedAt: d(-9, 10) },
-  { id: 'r6',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'participation', label: 'Active participation — Class #2',      points: 5,  awardedAt: d(-5, 20) },
-  { id: 'r7',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'kahoot',        label: 'Kahoot! — Ch. 2 Packet Filtering',     points: 8,  awardedAt: d(-2, 18) },
-  { id: 'r8',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'question',      label: 'Answered: Difference ACL vs Firewall',  points: 5,  awardedAt: d(-6, 20) },
-  { id: 'r9',  sectionId: NS, studentUsername: 'psh-ns1-005', category: 'bonus',         label: 'Early lab submission — Lab 1 & 2',     points: 8,  awardedAt: d(-10, 10),    note: 'Submitted 3 days early' },
-  { id: 'r10', sectionId: NS, studentUsername: 'psh-ns1-005', category: 'participation', label: 'Active participation — Class #3',      points: 5,  awardedAt: d(-1, 19) },
-  { id: 'r11', sectionId: NS, studentUsername: 'psh-ns1-005', category: 'question',      label: 'VPN tunnel explanation — spot on!',    points: 5,  awardedAt: d(-3, 20) },
-
-  // ── Morgan Chen (psh-cy1-009) — new student, 0 pts (just enrolled) ──────────
-  // No point events yet — demonstrates the fresh student experience
-
-  // ── Other roster students (shown in instructor view) ─────────────────────────
-  { id: 'o1',  sectionId: CY, studentUsername: 'psh-cy1-003', category: 'participation', label: 'Active participation — Class #1',      points: 3,  awardedAt: d(-10, 19) },
-  { id: 'o2',  sectionId: CY, studentUsername: 'psh-cy1-003', category: 'kahoot',        label: 'Kahoot! — Networking 101',             points: 5,  awardedAt: d(-8, 18) },
-  { id: 'o3',  sectionId: CY, studentUsername: 'psh-cy1-012', category: 'kahoot',        label: 'Kahoot! — Module 1 Review',            points: 3,  awardedAt: d(-1, 19) },
-  { id: 'o4',  sectionId: CY, studentUsername: 'psh-cy1-012', category: 'question',      label: 'Answered: What is enumeration?',       points: 2,  awardedAt: d(-3, 19) },
-  { id: 'o5',  sectionId: NS, studentUsername: 'psh-ns1-002', category: 'participation', label: 'Active participation — Class #2',      points: 3,  awardedAt: d(-5, 20) },
-  { id: 'o6',  sectionId: NS, studentUsername: 'psh-ns1-002', category: 'bonus',         label: 'Early submission — Lab 1',             points: 5,  awardedAt: d(-9, 10) },
-  { id: 'o7',  sectionId: NS, studentUsername: 'psh-ns1-008', category: 'participation', label: 'Active participation — Class #1',      points: 3,  awardedAt: d(-11, 19) },
-  { id: 'o8',  sectionId: NS, studentUsername: 'psh-ns1-008', category: 'kahoot',        label: 'Kahoot! — Ch. 1 Fundamentals',         points: 5,  awardedAt: d(-4, 19) },
+  { id: 'p1', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'kahoot',        label: 'Kahoot! — Module 1 Review',           points: 5,  awardedAt: d(-1, 19), note: '2nd place!' },
+  { id: 'p2', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'participation', label: 'Active participation — Class #3',      points: 3,  awardedAt: d(-3, 19) },
+  { id: 'p3', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'question',      label: 'Best answer: TCP handshake question',  points: 2,  awardedAt: d(-3, 19), note: 'Excellent explanation' },
+  { id: 'p4', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'kahoot',        label: 'Kahoot! — Networking 101',             points: 10, awardedAt: d(-8, 18, 45), note: '1st place 🏆' },
+  { id: 'p5', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'participation', label: 'Active participation — Class #2',      points: 3,  awardedAt: d(-10, 19) },
+  { id: 'p6', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'bonus',         label: 'Early submission bonus — Lab 1.1',     points: 5,  awardedAt: d(-12, 10) },
+  { id: 'p7', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'question',      label: 'Answered: What is a CVE?',             points: 2,  awardedAt: d(-14, 18, 50) },
+  { id: 'p8', sectionId: 'sec-cy1-f26', studentUsername: 'psh-cy1-017', category: 'challenge',     label: 'Weekly challenge — Cipher decode',     points: 8,  awardedAt: d(-16, 20), note: 'First to solve it!' },
 ];
 
 export const MOCK_MILESTONES: PointMilestone[] = [
@@ -302,3 +210,4 @@ export const MOCK_ANNOUNCEMENTS: Announcement[] = [
   { id: 'b1', sectionId: NS, title: 'Week 3 class is VIRTUAL (Teams)', body: 'Reminder: Week 3 (Sep 8 Tue + Sep 10 Thu) is fully virtual. Join via the Microsoft Teams link in your email. No in-person attendance required.', importance: 'warning', publishAt: d(-1) },
   { id: 'b2', sectionId: NS, title: 'Welcome to ITSY 2301 — Fall 2026!', body: 'Welcome! This is an 8-week hybrid course. Please review the hybrid schedule carefully — some weeks are in-person and some are virtual via Teams. Textbook access required by Week 1.', importance: 'info', publishAt: d(-5) },
 ];
+
