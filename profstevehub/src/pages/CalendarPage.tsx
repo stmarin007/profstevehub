@@ -32,33 +32,93 @@ interface Session {
 }
 
 // ── CYBR 4310 data ─────────────────────────────────────────────────────────
+// Chapters from: CompTIA PenTest+ (PT0-003) textbook
 const CYBR_CHAPTERS = [
-  'Introduction to Penetration Testing','Planning & Scoping','Passive Reconnaissance',
-  'Active Reconnaissance','Vulnerability Scanning','Credential Attacks',
-  'Web Application Attacks','Network Attacks','Wireless Attacks',
-  'Application & Cloud Attacks','Post-Exploitation & Lateral Movement',
-  'Specialized Systems','Scripting & Code Analysis','Reporting & Communication','Capstone Project',
+  'Introduction to Penetration Testing',            // Ch.1  — used in Session 1 (intro)
+  'Setting Up a Penetration-Testing Lab',           // Ch.2  — Session 3
+  'Engagement Management',                          // Ch.3  — Session 4
+  'Reporting and Communication',                    // Ch.4  — Session 5
+  'Reconnaissance and Enumeration',                 // Ch.5  — Session 6
+  'Performing Vulnerability Scanning',              // Ch.6  — Session 7
+  'Exploitation Methods and Tools',                 // Ch.7  — Session 8
+  'Network Attacks and Attack Vectors',             // Ch.8  — Session 9
+  'Wireless and Specialized Systems Attack Vectors and Attacks', // Ch.9 — Session 10
+  'Application-Based Attack Vectors and Attacks',   // Ch.10 — Session 11
+  'Host Attack Vectors and Cloud Technologies Attacks', // Ch.11 — Session 12
+  'Social Engineering and Physical Attacks',        // Ch.12 — Session 13
+  'Writing and Understanding Code',                 // Ch.13 — Session 14
+  'The Final Penetration-Testing Project',          // Ch.14 — Session 15
 ];
 const CYBR_TOPICS: string[][] = [
+  // [0] Session 1 — Course Introduction (partial; rest hardcoded in generator)
   ['Course overview & syllabus walkthrough','Kali Linux installation & VM setup','Lab environment verification','Introduction to the pentesting mindset'],
-  ['What is penetration testing?','Industry methodologies (PTES, OWASP)','Legal & ethical foundations','Certifications overview (PenTest+)'],
-  ['Engagement scoping process','Rules of Engagement (RoE)','Threat modeling basics','Deliverables & timelines'],
-  ['OSINT techniques & tools','Maltego & Recon-ng walkthrough','Passive footprinting','Social media & public records'],
-  ['Active scanning with Nmap','Service enumeration deep dive','Banner grabbing','NSE scripts'],
-  ['Nessus & OpenVAS overview','CVE & CVSS scoring','Interpreting scan results','False positive analysis'],
-  ['Password attack types','Hash cracking with Hashcat & John','Credential stuffing & spraying','Pass-the-hash technique'],
-  ['OWASP Top 10 walkthrough','SQL injection & XSS','Burp Suite basics','Authentication bypass'],
-  ['Man-in-the-middle attacks','Packet sniffing with Wireshark','ARP poisoning','SSL stripping'],
-  ['WPA2 cracking methodology','Evil twin attacks','Wireless scanning tools','WPS vulnerabilities'],
-  ['API vulnerabilities','Cloud misconfigurations (AWS/Azure)','Container security basics','Serverless attack surfaces'],
-  ['Pivoting & tunneling','Persistence mechanisms','Lateral movement with Metasploit','Living off the land (LOL)'],
-  ['IoT & OT security concepts','SCADA vulnerabilities','Mobile attack surface','Embedded device testing'],
-  ['Bash & Python scripting for pentesters','Custom exploit development basics','Code review for vulns','Automation tools'],
-  ['Pentest report structure','Executive vs technical summary','Remediation recommendations','Presenting findings professionally'],
+  // [1] Ch.1 — Introduction to Penetration Testing (merged into Session 1)
+  ['What is penetration testing?','Types of pentesters (white/gray/black box)','Pentest methodology overview (PTES, OWASP)','Legal & ethical foundations','Certifications overview (PenTest+, CEH, OSCP)'],
+  // [2] Ch.2 — Setting Up a Penetration-Testing Lab (Session 3)
+  ['Virtualization platforms: VirtualBox & VMware','Kali Linux configuration & updates','Target VMs: Metasploitable, DVWA, VulnHub','Network isolation & lab architecture','Essential tools setup & verification'],
+  // [3] Ch.3 — Engagement Management (Session 4)
+  ['Scope definition & Statement of Work','Rules of Engagement (RoE) document','Communication protocols with client','Permission & authorization requirements','Legal documentation & contracts'],
+  // [4] Ch.4 — Reporting and Communication (Session 5)
+  ['Pentest report structure','Executive vs technical summary','Findings documentation & CVSS severity ratings','Remediation recommendations','Presenting findings professionally'],
+  // [5] Ch.5 — Reconnaissance and Enumeration (Session 6)
+  ['OSINT techniques & passive footprinting','Maltego & Recon-ng walkthrough','Active scanning with Nmap','Service enumeration & banner grabbing','DNS, WHOIS & social media intel gathering'],
+  // [6] Ch.6 — Performing Vulnerability Scanning (Session 7)
+  ['Vulnerability scanner workflow','Nessus & OpenVAS configuration','CVE & CVSS scoring','Interpreting scan results','Distinguishing vulnerabilities from false positives'],
+  // [7] Ch.7 — Exploitation Methods and Tools (Session 8)
+  ['Metasploit Framework overview','Selecting & configuring exploits','Payload types: bind, reverse, Meterpreter','Manual exploitation techniques','Basic post-exploitation & session handling'],
+  // [8] Ch.8 — Network Attacks and Attack Vectors (Session 9)
+  ['Man-in-the-middle attacks','ARP poisoning & DNS spoofing','Packet sniffing with Wireshark','Pass-the-hash & credential relay attacks','Network protocol weaknesses & defenses'],
+  // [9] Ch.9 — Wireless and Specialized Systems (Session 10)
+  ['WPA2 cracking methodology','Evil twin & deauth attacks','Wireless scanning tools (Aircrack-ng)','IoT & OT security attack vectors','SCADA & embedded device vulnerabilities'],
+  // [10] Ch.10 — Application-Based Attack Vectors (Session 11)
+  ['OWASP Top 10 walkthrough','SQL injection & XSS hands-on','Burp Suite for web app testing','Authentication bypass techniques','API vulnerability testing & enumeration'],
+  // [11] Ch.11 — Host Attack Vectors and Cloud Technologies (Session 12)
+  ['Privilege escalation: Windows & Linux','Lateral movement techniques','Cloud misconfigurations (AWS/Azure)','Container security & Docker attack vectors','Persistence mechanisms & living off the land (LOL)'],
+  // [12] Ch.12 — Social Engineering and Physical Attacks (Session 13)
+  ['Phishing campaign design & execution','Pretexting & vishing techniques','Physical penetration concepts','Badge cloning & tailgating tactics','USB drop attacks & organizational defense'],
+  // [13] Ch.13 — Writing and Understanding Code (Session 14)
+  ['Bash & Python scripting for pentesters','Reading & understanding exploit code','Custom payload development basics','Automating reconnaissance tasks','Code review for common vulnerabilities'],
+  // [14] Ch.14 — The Final Penetration-Testing Project (Session 15)
+  ['Full-scope engagement simulation planning','Enumeration → exploitation → post-exploitation flow','Team collaboration on assessments','Preparing the final report','Lessons learned & remediation walkthrough'],
+  // [15] Capstone presentations
   [],
 ];
-const CYBR_LABS = ['No lab — Environment setup session','Lab 1 — Kali Linux environment deep-dive','Lab 2 — Scope document & RoE exercise','Lab 3 — Passive OSINT with Maltego','Lab 4 — Nmap scanning & enumeration','Lab 5 — Vulnerability scanning with Nessus','Lab 6 — Password cracking with Hashcat','Lab 7 — Web app testing with Burp Suite','Lab 8 — Network sniffing with Wireshark','Lab 9 — Wireless capture & WPA2 cracking','Lab 10 — Cloud misconfiguration hunting','Lab 11 — Metasploit & post-exploitation','Lab 12 — IoT vulnerability analysis','Lab 13 — Custom Python exploit script','Lab 14 — Draft pentest report review','No lab — Capstone presentations'];
-const CYBR_PREREQS = ['Install VirtualBox/VMware + download Kali ISO before class','Read Chapter 1 before class','Read Chapter 2; bring your RoE template draft','Read Chapter 3 before class','Read Chapter 4; Nmap installed & tested','Read Chapter 5; Nessus trial activated','Read Chapter 6 before class','Read Chapter 7; Burp Suite Community installed','Read Chapter 8 before class','Read Chapter 9; wireless adapter available','Read Chapter 10 before class','Read Chapter 11 before class','Read Chapter 12 before class','Read Chapter 13; Python 3 installed','Read Chapter 14; draft report outline ready','Submit final capstone report before class'];
+const CYBR_LABS = [
+  'No lab — Environment setup & Ch.1 intro session',
+  'No lab — Networking 101 Review session',
+  'Lab 2 — Kali Linux full setup & tool verification',
+  'Lab 3 — Scope document & Rules of Engagement drafting',
+  'Lab 4 — Draft pentest report section exercise',
+  'Lab 5 — Passive OSINT with Maltego & active scan with Nmap',
+  'Lab 6 — Vulnerability scanning with Nessus/OpenVAS',
+  'Lab 7 — Exploitation with Metasploit on Metasploitable',
+  'Lab 8 — Network sniffing & ARP poisoning with Wireshark',
+  'Lab 9 — Wireless capture & WPA2 cracking with Aircrack-ng',
+  'Lab 10 — Web app testing with Burp Suite (DVWA)',
+  'Lab 11 — Cloud misconfiguration hunting (AWS/Azure sandbox)',
+  'Lab 12 — Social engineering simulation & phishing email analysis',
+  'Lab 13 — Custom Python recon & exploit automation script',
+  'Lab 14 — Full engagement: enum → exploit → report draft',
+  'No lab — Capstone presentations',
+];
+const CYBR_PREREQS = [
+  'Install VirtualBox/VMware + download Kali ISO before class',
+  'Review Chapter 1 notes; bring questions',
+  'Read Chapter 2; VirtualBox + Kali ISO downloaded before class',
+  'Read Chapter 3; prepare a mock scope & RoE template',
+  'Read Chapter 4; review CVSS scoring basics',
+  'Read Chapter 5; Maltego Community Edition installed',
+  'Read Chapter 6; Nessus trial activated or OpenVAS installed',
+  'Read Chapter 7; Metasploit installed & Metasploitable VM ready',
+  'Read Chapter 8; Wireshark installed & tested',
+  'Read Chapter 9; wireless adapter available; Aircrack-ng installed',
+  'Read Chapter 10; Burp Suite Community installed; DVWA VM ready',
+  'Read Chapter 11; AWS Free Tier or Azure trial account ready',
+  'Read Chapter 12; review social engineering case studies',
+  'Read Chapter 13; Python 3 installed & basics reviewed',
+  'Read Chapter 14; all previous labs completed; final report outline ready',
+  'Submit final capstone report before class',
+];
 
 // ── ITSY 2301 data ─────────────────────────────────────────────────────────
 // Chapters from: Networking Security, Firewalls, and VPNs 4th Ed. (Jones & Bartlett)
@@ -159,15 +219,16 @@ function generateCYBR(): Session[] {
     date: new Date(2026,7,29), startTime: '1:00 PM', endTime: '5:50 PM',
     format: 'in-person', location: 'Collin College — Room TBD',
     sessionType: 'intro',
-    chapters: [1], chapterTitles: ['Course Introduction · Planning & Scoping'],
+    chapters: [1], chapterTitles: ['Course Introduction & Lab Setup · Introduction to Penetration Testing'],
     topics: [
       'Course overview & syllabus walkthrough',
       'Kali Linux installation & VM setup',
       'Lab environment verification',
       'What is penetration testing?',
-      'Industry methodologies (PTES, OWASP)',
+      'Types of pentesters (white/gray/black box)',
+      'Pentest methodology overview (PTES, OWASP)',
       'Legal & ethical foundations',
-      'Certifications overview (PenTest+)',
+      'Certifications overview (PenTest+, CEH, OSCP)',
     ],
     lab: CYBR_LABS[0],
     prerequisites: CYBR_PREREQS[0],
