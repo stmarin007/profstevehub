@@ -699,7 +699,7 @@ function SessionCard({ session: s, isNext, isInstructor, onEdit, highlighted }: 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 {SESSION_ICON[s.sessionType]}
-                <p className={cn('text-sm font-semibold truncate', past ? 'text-slate-400' : 'text-slate-100')}>{s.chapterTitles.join(' + ')}</p>
+                <p className={cn('text-sm font-semibold leading-snug break-words', past ? 'text-slate-400' : 'text-slate-100')}>{s.chapterTitles.join(' + ')}</p>
                 {isNext && <span className="text-xs font-bold text-blue-300 bg-blue-500/20 border border-blue-500/30 px-1.5 py-0.5 rounded-full shrink-0">Next Class</span>}
                 {s.isFinals && <span className="text-xs font-bold text-amber-300 bg-amber-500/20 border border-amber-500/30 px-1.5 py-0.5 rounded-full shrink-0">🎓 Finals</span>}
               </div>
