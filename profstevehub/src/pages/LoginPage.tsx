@@ -192,20 +192,22 @@ export default function LoginPage() {
               </>
             )}
 
-            {/* Preview helpers */}
-            <div className="border border-amber-500/30 bg-amber-500/5 rounded-xl p-4 mt-2">
-              <p className="text-xs text-amber-400 font-semibold mb-3 text-center">⚡ Preview Quick Access</p>
-              <div className="flex gap-2">
-                <button onClick={() => handleLogin(false)}
-                  className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded-lg py-2 transition-colors">
-                  👤 Student View <span className="text-slate-500">(2 courses)</span>
-                </button>
-                <button onClick={() => handleLogin(true)}
-                  className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded-lg py-2 transition-colors">
-                  🛡️ Instructor View
-                </button>
+            {/* Preview helpers — dev only, hidden in production builds */}
+            {import.meta.env.DEV && (
+              <div className="border border-amber-500/30 bg-amber-500/5 rounded-xl p-4 mt-2">
+                <p className="text-xs text-amber-400 font-semibold mb-3 text-center">⚡ Preview Quick Access</p>
+                <div className="flex gap-2">
+                  <button onClick={() => handleLogin(false)}
+                    className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded-lg py-2 transition-colors">
+                    👤 Student View <span className="text-slate-500">(2 courses)</span>
+                  </button>
+                  <button onClick={() => handleLogin(true)}
+                    className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded-lg py-2 transition-colors">
+                    🛡️ Instructor View
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
