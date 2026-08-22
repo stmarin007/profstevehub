@@ -47,3 +47,10 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #3b82f6;
 }
+
+/* Hide scrollbar visually but keep it functional (for tab bars on mobile) */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* iOS safe area bottom padding for bottom nav */
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

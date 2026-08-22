@@ -163,8 +163,21 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
       </aside>
 
       {/* ── Mobile Bottom Nav ── */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-40 flex">
-        {navItems.slice(0, 5).map(({ to, icon: Icon, label }) => (
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-40 flex safe-bottom">
+        {(isInstructor
+          ? [
+              { to: '/home',         icon: House,       label: 'Home' },
+              { to: '/schedule',     icon: Calendar,    label: 'Schedule' },
+              { to: '/extra-points', icon: Star,        label: 'Points' },
+              { to: '/admin',        icon: ShieldCheck, label: 'Admin' },
+            ]
+          : [
+              { to: '/home',         icon: House,        label: 'Home' },
+              { to: '/schedule',     icon: Calendar,     label: 'Schedule' },
+              { to: '/extra-points', icon: Star,         label: 'Points' },
+              { to: '/calendar',     icon: CalendarDays, label: 'Calendar' },
+            ]
+        ).map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}

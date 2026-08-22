@@ -350,11 +350,11 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 flex-wrap">
+      {/* Tabs — horizontally scrollable on mobile */}
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
         {TABS.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={cn('text-sm font-medium px-3 py-2 rounded-lg transition-colors',
+            className={cn('shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors',
               activeTab === tab.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700')}>
             {tab.label}
           </button>

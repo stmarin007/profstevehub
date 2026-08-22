@@ -47,7 +47,7 @@ export default function InstructorCourseTabs() {
             )}
           >
             {s.courseCode}
-            <span className="ml-1.5 font-normal opacity-70">— {s.title}</span>
+            <span className="hidden sm:inline ml-1.5 font-normal opacity-70">— {s.title}</span>
           </button>
         );
       })}
