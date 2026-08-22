@@ -1,61 +1,154 @@
-import { useState } from 'react';
-import { Plus, Trash2, Megaphone } from 'lucide-react';
-import { useAnnouncementStore } from '../../stores';
-import { useAuthStore } from '../../store';
-import type { Announcement } from '../../mock-data';
+import { useState, useEffect } from 'react';
+import { Plus, Trash2, Megaphone, RefreshCw } from 'lucide-react';
 import { formatDate } from '../../lib';
 
-const IMPORTANCE_OPTS: { value: Announcement['importance']; label: string; color: string }[] = [
-  { value: 'info',    label: '💬 Info',    color: 'text-blue-300' },
-  { value: 'warning', label: '⚠️ Warning', color: 'text-amber-300' },
-  { value: 'critical',label: '🚨 Critical', color: 'text-red-300' },
+const SECTION_OPTIONS = [
+  { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
+  { sectionId: 'sec-ns1-f26', label: 'ITSY 2301' },
 ];
 
+const IMPORTANCE_OPTS = [
+  { value: 'info',     label: '💬 Info',     color: 'text-blue-300' },
+  { value: 'warning',  label: '⚠️ Warning',  color: 'text-amber-300' },
+  { value: 'critical', label: '🚨 Critical', color: 'text-red-300' },
+];
+
+interface ApiAnnouncement {
+  id: string;
+  sectionId: string;
+  title: string;
+  body: string;
+  importance: string;
+  publishAt: string;
+}
+
 export default function AnnouncementEditor() {
-  const { activeSection } = useAuthStore();
-  const { items, add, remove } = useAnnouncementStore();
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState<Partial<Announcement>>({ title: '', body: '', importance: 'info', publishAt: new Date().toISOString().slice(0, 16) });
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [announcements, setAnnouncements] = useState<ApiAnnouncement[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [adding, setAdding]       = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deleteId, setDeleteId]   = useState<string | null>(null);
+  const [deleting, setDeleting]   = useState<string | null>(null);
+  const [filterSection, setFilterSection] = useState('all');
 
-  const sectionId = activeSection?.sectionId ?? '';
-  const sectionItems = items.filter((i) => i.sectionId === sectionId);
+  const [form, setForm] = useState({
+    courseId:   SECTION_OPTIONS[0].sectionId,
+    title:      '',
+    body:       '',
+    importance: 'info',
+    publishAt:  new Date().toISOString().slice(0, 16),
+  });
 
-  const handleAdd = () => {
-    if (!form.title?.trim() || !form.body?.trim()) return;
-    add({ sectionId, title: form.title.trim(), body: form.body.trim(), importance: form.importance!, publishAt: new Date(form.publishAt!).toISOString() });
-    setForm({ title: '', body: '', importance: 'info', publishAt: new Date().toISOString().slice(0, 16) });
-    setAdding(false);
-  };
+  async function load() {
+    setLoading(true);
+    try {
+      const r = await fetch('/api/instructor/announcements');
+      if (r.ok) setAnnouncements(await r.json());
+    } finally { setLoading(false); }
+  }
 
+  useEffect(() => { load(); }, []);
+
+  async function handleAdd() {
+    if (!form.title.trim() || !form.body.trim()) return;
+    setSubmitting(true);
+    try {
+      const r = await fetch('/api/instructor/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseId:   form.courseId,
+          title:      form.title.trim(),
+          body:       form.body.trim(),
+          importance: form.importance,
+          publishAt:  new Date(form.publishAt).toISOString(),
+        }),
+      });
+      if (r.ok) {
+        const created: ApiAnnouncement = await r.json();
+        setAnnouncements((prev) => [created, ...prev]);
+        setForm({ courseId: SECTION_OPTIONS[0].sectionId, title: '', body: '', importance: 'info', publishAt: new Date().toISOString().slice(0, 16) });
+        setAdding(false);
+      }
+    } finally { setSubmitting(false); }
+  }
+
+  async function handleDelete(ann: ApiAnnouncement) {
+    setDeleting(ann.id);
+    try {
+      await fetch('/api/instructor/announcements', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: ann.sectionId, announcementId: ann.id }),
+      });
+      setAnnouncements((prev) => prev.filter((a) => a.id !== ann.id));
+    } finally {
+      setDeleting(null);
+      setDeleteId(null);
+    }
+  }
+
+  const displayed = filterSection === 'all'
+    ? announcements
+    : announcements.filter((a) => a.sectionId === filterSection);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h3 className="font-semibold text-slate-100">Announcements</h3>
-          <p className="text-xs text-slate-400 mt-0.5">{sectionItems.length} active · Shown on student Home page</p>
+          <p className="text-xs text-slate-400 mt-0.5">{displayed.length} active · Shown on student Home page</p>
         </div>
-        {!adding && (
-          <button onClick={() => setAdding(true)} className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
-            <Plus className="w-4 h-4" /> New Announcement
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Course filter */}
+          <div className="flex gap-1.5">
+            {[{ sectionId: 'all', label: 'All' }, ...SECTION_OPTIONS].map((s) => (
+              <button key={s.sectionId} onClick={() => setFilterSection(s.sectionId)}
+                className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+                  filterSection === s.sectionId
+                    ? 'bg-purple-600 border-purple-500 text-white'
+                    : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+                }`}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <button onClick={load} className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-        )}
+          {!adding && (
+            <button onClick={() => setAdding(true)}
+              className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
+              <Plus className="w-4 h-4" /> New Announcement
+            </button>
+          )}
+        </div>
       </div>
 
+      {/* Add form */}
       {adding && (
         <div className="bg-slate-900 rounded-xl border border-purple-500/30 p-5 space-y-4">
+          <p className="text-sm font-semibold text-purple-400 flex items-center gap-2">
+            <Megaphone className="w-4 h-4" /> New Announcement
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Course</label>
+              <select value={form.courseId} onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
+                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500">
+                {SECTION_OPTIONS.map((s) => <option key={s.sectionId} value={s.sectionId}>{s.label}</option>)}
+              </select>
+            </div>
+            <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Importance</label>
-              <select value={form.importance} onChange={(e) => setForm((f) => ({ ...f, importance: e.target.value as Announcement['importance'] }))}
+              <select value={form.importance} onChange={(e) => setForm((f) => ({ ...f, importance: e.target.value }))}
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500">
                 {IMPORTANCE_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Publish Date</label>
-              <input type="datetime-local" value={(form.publishAt as string)?.slice(0, 16)}
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Publish Date/Time</label>
+              <input type="datetime-local" value={form.publishAt}
                 onChange={(e) => setForm((f) => ({ ...f, publishAt: e.target.value }))}
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500" />
             </div>
@@ -73,40 +166,58 @@ export default function AnnouncementEditor() {
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <button onClick={() => setAdding(false)} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm">Cancel</button>
-            <button onClick={handleAdd} disabled={!form.title?.trim() || !form.body?.trim()}
+            <button onClick={() => setAdding(false)}
+              className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm">Cancel</button>
+            <button onClick={handleAdd} disabled={submitting || !form.title.trim() || !form.body.trim()}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-sm font-semibold">
-              <Megaphone className="w-4 h-4" /> Publish
+              <Megaphone className="w-4 h-4" /> {submitting ? 'Publishing…' : 'Publish'}
             </button>
           </div>
         </div>
       )}
 
+      {/* List */}
       <div className="space-y-2">
-        {sectionItems.map((ann) => (
-          <div key={ann.id} className={`flex items-start gap-3 p-3.5 rounded-xl border ${deleteId === ann.id ? 'border-red-500/40 bg-red-500/5' : 'bg-slate-900 border-slate-700'}`}>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className={`text-xs font-bold ${IMPORTANCE_OPTS.find(o => o.value === ann.importance)?.color}`}>
-                  {IMPORTANCE_OPTS.find(o => o.value === ann.importance)?.label}
-                </span>
-                <span className="text-xs text-slate-500">{formatDate(ann.publishAt)}</span>
-              </div>
-              <p className="text-sm font-medium text-slate-100">{ann.title}</p>
-              <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{ann.body}</p>
-            </div>
-            {deleteId === ann.id ? (
-              <div className="flex items-center gap-1 shrink-0">
-                <button onClick={() => { remove(ann.id); setDeleteId(null); }} className="text-xs bg-red-600 hover:bg-red-500 text-white px-2 py-1 rounded-lg">Delete</button>
-                <button onClick={() => setDeleteId(null)} className="text-xs bg-slate-700 text-slate-200 px-2 py-1 rounded-lg">No</button>
-              </div>
-            ) : (
-              <button onClick={() => setDeleteId(ann.id)} className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0">
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
+        {loading ? (
+          <div className="flex items-center justify-center py-8 text-slate-500">
+            <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading…
           </div>
-        ))}
+        ) : displayed.length === 0 ? (
+          <p className="text-center text-slate-500 text-sm py-8">No announcements yet.</p>
+        ) : displayed.map((ann) => {
+          const imp = IMPORTANCE_OPTS.find((o) => o.value === ann.importance);
+          const section = SECTION_OPTIONS.find((s) => s.sectionId === ann.sectionId);
+          return (
+            <div key={ann.id} className={`flex items-start gap-3 p-3.5 rounded-xl border ${
+              deleteId === ann.id ? 'border-red-500/40 bg-red-500/5' : 'bg-slate-900 border-slate-700'
+            }`}>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                  <span className={`text-xs font-bold ${imp?.color ?? 'text-slate-400'}`}>{imp?.label ?? ann.importance}</span>
+                  <span className="text-xs text-slate-600">{section?.label ?? ann.sectionId}</span>
+                  <span className="text-xs text-slate-500">{formatDate(ann.publishAt)}</span>
+                </div>
+                <p className="text-sm font-medium text-slate-100">{ann.title}</p>
+                <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{ann.body}</p>
+              </div>
+              {deleteId === ann.id ? (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button onClick={() => handleDelete(ann)} disabled={deleting === ann.id}
+                    className="text-xs bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-2 py-1 rounded-lg">
+                    {deleting === ann.id ? '…' : 'Delete'}
+                  </button>
+                  <button onClick={() => setDeleteId(null)}
+                    className="text-xs bg-slate-700 text-slate-200 px-2 py-1 rounded-lg">No</button>
+                </div>
+              ) : (
+                <button onClick={() => setDeleteId(ann.id)}
+                  className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

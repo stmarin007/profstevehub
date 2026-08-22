@@ -1,7 +1,7 @@
+import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store';
-import { useScheduleStore, useAnnouncementStore } from '../stores';
 import { formatDate, formatTime, isToday, daysUntil } from '../lib';
-import { Calendar, Bell, Clock, AlertTriangle } from 'lucide-react';
+import { Calendar, Bell, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 
 function greeting() {
   const h = new Date().getHours();
@@ -11,33 +11,98 @@ function greeting() {
 }
 
 const typeColors: Record<string, string> = {
-  class: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  lab: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
-  assignment: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-  assessment: 'bg-red-500/20 text-red-300 border-red-500/30',
+  class:          'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  lab:            'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+  assignment:     'bg-amber-500/20 text-amber-300 border-amber-500/30',
+  assessment:     'bg-red-500/20 text-red-300 border-red-500/30',
   'office-hours': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-  milestone: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  milestone:      'bg-purple-500/20 text-purple-300 border-purple-500/30',
 };
+
+interface ScheduleItem {
+  itemId: string;
+  sectionId: string;
+  type: string;
+  title: string;
+  startsAt: string;
+  dueAt?: string;
+  estimatedMinutes?: number;
+}
+
+interface Announcement {
+  id: string;
+  sectionId: string;
+  title: string;
+  body: string;
+  importance: string;
+  publishAt: string;
+}
 
 export default function HomePage() {
   const { user, activeSection } = useAuthStore();
+  const isInstructor = user?.role === 'instructor';
   const sectionId = activeSection?.sectionId ?? '';
-  const { items: allSchedule } = useScheduleStore();
-  const { items: allAnnouncements } = useAnnouncementStore();
-  const scheduleItems = allSchedule.filter((s) => s.sectionId === sectionId);
-  const announcements = allAnnouncements.filter((a) => a.sectionId === sectionId);
+
+  const [scheduleItems, setScheduleItems] = useState<ScheduleItem[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loadingSched, setLoadingSched]   = useState(true);
+  const [loadingAnn, setLoadingAnn]       = useState(true);
+
+  async function loadSchedule() {
+    setLoadingSched(true);
+    try {
+      const url = isInstructor
+        ? `/api/instructor/schedule${sectionId ? `?courseId=${sectionId}` : ''}`
+        : '/api/student/schedule';
+      const r = await fetch(url);
+      if (r.ok) {
+        const all: ScheduleItem[] = await r.json();
+        setScheduleItems(isInstructor && sectionId ? all.filter((i) => i.sectionId === sectionId) : all);
+      }
+    } finally { setLoadingSched(false); }
+  }
+
+  async function loadAnnouncements() {
+    setLoadingAnn(true);
+    try {
+      const url = isInstructor
+        ? `/api/instructor/announcements${sectionId ? `?courseId=${sectionId}` : ''}`
+        : '/api/student/announcements';
+      const r = await fetch(url);
+      if (r.ok) {
+        const all: Announcement[] = await r.json();
+        setAnnouncements(isInstructor && sectionId ? all.filter((a) => a.sectionId === sectionId) : all);
+      }
+    } finally { setLoadingAnn(false); }
+  }
+
+  useEffect(() => {
+    loadSchedule();
+    loadAnnouncements();
+  }, [sectionId]);
+
   const todayItems = scheduleItems.filter((s) => isToday(s.startsAt));
-  const dueSoon = scheduleItems.filter((s) => s.dueAt && daysUntil(s.dueAt) >= 0 && daysUntil(s.dueAt) <= 7);
+  const dueSoon    = scheduleItems.filter((s) => s.dueAt && daysUntil(s.dueAt) >= 0 && daysUntil(s.dueAt) <= 7);
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-100">{greeting()}, <span className="text-cyan-400">{user?.firstName} {user?.lastName}</span></h1>
-        <div className="flex items-center gap-2 mt-1">
-          <span className="text-xs bg-blue-600/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full font-medium">{activeSection?.courseCode}</span>
-          <span className="text-slate-400 text-sm">{activeSection?.title} — {activeSection?.term}</span>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-100">
+            {greeting()}, <span className="text-cyan-400">{user?.firstName} {user?.lastName}</span>
+          </h1>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-xs bg-blue-600/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full font-medium">
+              {activeSection?.courseCode}
+            </span>
+            <span className="text-slate-400 text-sm">{activeSection?.title} — {activeSection?.term}</span>
+          </div>
         </div>
+        <button onClick={() => { loadSchedule(); loadAnnouncements(); }}
+          className="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
+          <RefreshCw className={`w-4 h-4 ${(loadingSched || loadingAnn) ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -46,9 +111,15 @@ export default function HomePage() {
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="w-4 h-4 text-slate-400" />
             <h3 className="font-semibold text-slate-100">Today</h3>
-            <span className="ml-auto text-xs text-slate-500">{new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</span>
+            <span className="ml-auto text-xs text-slate-500">
+              {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
+            </span>
           </div>
-          {todayItems.length === 0 ? (
+          {loadingSched ? (
+            <p className="text-slate-500 text-sm text-center py-4 flex items-center justify-center gap-2">
+              <RefreshCw className="w-3 h-3 animate-spin" /> Loading…
+            </p>
+          ) : todayItems.length === 0 ? (
             <p className="text-slate-500 text-sm text-center py-4">Nothing scheduled for today</p>
           ) : (
             <div className="space-y-2">
@@ -73,7 +144,11 @@ export default function HomePage() {
             <Clock className="w-4 h-4 text-slate-400" />
             <h3 className="font-semibold text-slate-100">Due Soon</h3>
           </div>
-          {dueSoon.length === 0 ? (
+          {loadingSched ? (
+            <p className="text-slate-500 text-sm text-center py-4 flex items-center justify-center gap-2">
+              <RefreshCw className="w-3 h-3 animate-spin" /> Loading…
+            </p>
+          ) : dueSoon.length === 0 ? (
             <p className="text-slate-500 text-sm text-center py-4">Nothing due in the next 7 days</p>
           ) : (
             <div className="space-y-2">
@@ -102,20 +177,34 @@ export default function HomePage() {
           <Bell className="w-4 h-4 text-slate-400" />
           <h3 className="font-semibold text-slate-100">Announcements</h3>
         </div>
-        <div className="space-y-3">
-          {announcements.map((a) => (
-            <div key={a.id} className={`p-4 rounded-xl border ${a.importance === 'warning' ? 'bg-amber-500/10 border-amber-500/30' : a.importance === 'critical' ? 'bg-red-500/10 border-red-500/30' : 'bg-slate-900 border-slate-700'}`}>
-              <div className="flex items-start gap-2">
-                {a.importance !== 'info' && <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${a.importance === 'warning' ? 'text-amber-400' : 'text-red-400'}`} />}
-                <div>
-                  <p className="text-sm font-semibold text-slate-100">{a.title}</p>
-                  <p className="text-sm text-slate-400 mt-0.5">{a.body}</p>
-                  <p className="text-xs text-slate-500 mt-1.5">{formatDate(a.publishAt)}</p>
+        {loadingAnn ? (
+          <p className="text-slate-500 text-sm text-center py-4 flex items-center justify-center gap-2">
+            <RefreshCw className="w-3 h-3 animate-spin" /> Loading…
+          </p>
+        ) : announcements.length === 0 ? (
+          <p className="text-slate-500 text-sm text-center py-4">No announcements yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {announcements.map((a) => (
+              <div key={a.id} className={`p-4 rounded-xl border ${
+                a.importance === 'warning'  ? 'bg-amber-500/10 border-amber-500/30' :
+                a.importance === 'critical' ? 'bg-red-500/10 border-red-500/30' :
+                'bg-slate-900 border-slate-700'
+              }`}>
+                <div className="flex items-start gap-2">
+                  {a.importance !== 'info' && (
+                    <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${a.importance === 'warning' ? 'text-amber-400' : 'text-red-400'}`} />
+                  )}
+                  <div>
+                    <p className="text-sm font-semibold text-slate-100">{a.title}</p>
+                    <p className="text-sm text-slate-400 mt-0.5">{a.body}</p>
+                    <p className="text-xs text-slate-500 mt-1.5">{formatDate(a.publishAt)}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

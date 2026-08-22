@@ -11,7 +11,7 @@ let tablesReady = false;
 export async function ensureTables(): Promise<void> {
   if (tablesReady) return;
   const service = TableServiceClient.fromConnectionString(connectionString);
-  const tables = ['Users', 'UsernameIndex', 'Sessions', 'EnrollmentCodes', 'StudentCourses', 'PointEvents'];
+  const tables = ['Users', 'UsernameIndex', 'Sessions', 'EnrollmentCodes', 'StudentCourses', 'PointEvents', 'Announcements', 'ScheduleItems'];
   for (const table of tables) {
     try {
       await service.createTable(table);
