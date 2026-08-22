@@ -1,0 +1,56 @@
+import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
+import { usersTable, ensureTables } from '../lib/db';
+import { verifyPassword, createSession, sessionCookie } from '../lib/auth';
+import type { User } from '../lib/types';
+
+async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
+  await ensureTables();
+
+  const body = await req.json() as { email?: string; password?: string };
+  const { email, password } = body;
+
+  if (!email || !password) {
+    return { status: 400, jsonBody: { error: 'Email and password are required' } };
+  }
+
+  let user: User;
+  try {
+    user = await usersTable().getEntity<User>('users', email.toLowerCase().trim());
+  } catch {
+    return { status: 401, jsonBody: { error: 'Invalid email or password' } };
+  }
+
+  const valid = await verifyPassword(password, user.passwordHash);
+  if (!valid) {
+    return { status: 401, jsonBody: { error: 'Invalid email or password' } };
+  }
+
+  const token = await createSession({
+    email: user.rowKey,
+    userId: user.userId,
+    username: user.username,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    role: user.role,
+  });
+
+  return {
+    status: 200,
+    headers: { 'Set-Cookie': sessionCookie(token) },
+    jsonBody: {
+      email: user.rowKey,
+      userId: user.userId,
+      username: user.username,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+    },
+  };
+}
+
+app.http('auth-login', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'auth/login',
+  handler,
+});

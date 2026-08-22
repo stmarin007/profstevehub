@@ -1,33 +1,48 @@
 import { create } from 'zustand';
-import type { User, CourseSection } from './mock-data';
-import { MOCK_USER, MOCK_INSTRUCTOR, MOCK_SECTION, MOCK_SECTION_NS } from './mock-data';
+import type { CourseSection } from './mock-data';
+import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_USER, MOCK_INSTRUCTOR } from './mock-data';
 
-// 'all' = instructor sees all courses; a sectionId = filtered to that course
 export type InstructorView = 'all' | string;
 
-interface AuthState {
-  user: User | null;
-  // Students: the course they selected from the course picker
-  activeSection: CourseSection | null;
-  // All sections this user is enrolled in (students) or teaching (instructor)
-  availableSections: CourseSection[];
-  isAuthenticated: boolean;
-  // true = show the course selector landing page (students after login)
-  needsCoursePick: boolean;
-  // Instructor-only: which course to view, or 'all' for combined view
-  instructorView: InstructorView;
-
-  login: (asInstructor?: boolean) => void;
-  // Student picks a course from the selector
-  pickSection: (section: CourseSection) => void;
-  // Student wants to go back to the course selector to switch
-  returnToCoursePicker: () => void;
-  // Instructor toggles between courses or all
-  setInstructorView: (v: InstructorView) => void;
-  logout: () => void;
+export interface AuthUser {
+  email: string;
+  userId: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  role: 'student' | 'instructor';
 }
 
-const ALL = [MOCK_SECTION, MOCK_SECTION_NS];
+interface AuthState {
+  user: AuthUser | null;
+  activeSection: CourseSection | null;
+  availableSections: CourseSection[];
+  isAuthenticated: boolean;
+  needsCoursePick: boolean;
+  instructorView: InstructorView;
+  isLoading: boolean; // true while restoring session on app load
+
+  restoreSession: () => Promise<void>;
+  loginWithCredentials: (email: string, password: string) => Promise<void>;
+  activateWithCode: (data: {
+    code: string; firstName: string; lastName: string;
+    username: string; email: string; password: string;
+  }) => Promise<{ isReturningStudent: boolean; enrolledCourse: { courseId: string; courseName: string } }>;
+  pickSection: (section: CourseSection) => void;
+  returnToCoursePicker: () => void;
+  setInstructorView: (v: InstructorView) => void;
+  logout: () => Promise<void>;
+
+  // Dev-only quick access (hidden in production by import.meta.env.DEV)
+  login: (asInstructor?: boolean) => void;
+}
+
+// All known sections — used to map courseIds from the API to CourseSection objects
+const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS];
+
+function sectionsForStudent(courseIds: string[]): CourseSection[] {
+  return ALL_SECTIONS.filter((s) => courseIds.includes(s.sectionId));
+}
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
@@ -36,23 +51,72 @@ export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   needsCoursePick: false,
   instructorView: 'all',
+  isLoading: true,
 
-  login: (asInstructor = false) => {
-    if (asInstructor) {
-      // Instructors always see all courses — no course picker
+  /** Called once on app mount — restores session from HttpOnly cookie */
+  restoreSession: async () => {
+    try {
+      const res = await fetch('/api/auth/me');
+      if (!res.ok) { set({ isLoading: false }); return; }
+      const user: AuthUser = await res.json();
+
+      if (user.role === 'instructor') {
+        set({
+          user,
+          activeSection: null,
+          availableSections: ALL_SECTIONS,
+          isAuthenticated: true,
+          needsCoursePick: false,
+          instructorView: 'all',
+          isLoading: false,
+        });
+      } else {
+        // Fetch enrolled courses
+        const coursesRes = await fetch('/api/student/courses');
+        const courseList: { courseId: string }[] = coursesRes.ok ? await coursesRes.json() : [];
+        const enrolled = sectionsForStudent(courseList.map((c) => c.courseId));
+        set({
+          user,
+          activeSection: null,
+          availableSections: enrolled,
+          isAuthenticated: true,
+          needsCoursePick: true,
+          instructorView: 'all',
+          isLoading: false,
+        });
+      }
+    } catch {
+      set({ isLoading: false });
+    }
+  },
+
+  loginWithCredentials: async (email, password) => {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error ?? 'Login failed');
+    }
+    const user: AuthUser = await res.json();
+
+    if (user.role === 'instructor') {
       set({
-        user: MOCK_INSTRUCTOR,
+        user,
         activeSection: null,
-        availableSections: ALL,
+        availableSections: ALL_SECTIONS,
         isAuthenticated: true,
         needsCoursePick: false,
         instructorView: 'all',
       });
     } else {
-      // Students always land on the course picker first (even with 1 course)
-      const enrolled = ALL.filter((s) => MOCK_USER.enrolledSections.includes(s.sectionId));
+      const coursesRes = await fetch('/api/student/courses');
+      const courseList: { courseId: string }[] = coursesRes.ok ? await coursesRes.json() : [];
+      const enrolled = sectionsForStudent(courseList.map((c) => c.courseId));
       set({
-        user: MOCK_USER,
+        user,
         activeSection: null,
         availableSections: enrolled,
         isAuthenticated: true,
@@ -62,18 +126,68 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
+  activateWithCode: async (data) => {
+    const res = await fetch('/api/auth/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error ?? 'Activation failed');
+    }
+    const result = await res.json();
+    const user: AuthUser = {
+      email: result.email,
+      userId: result.userId,
+      username: result.username,
+      firstName: result.firstName,
+      lastName: result.lastName,
+      role: result.role,
+    };
+    const enrolled = sectionsForStudent([result.enrolledCourse.courseId]);
+    set({
+      user,
+      activeSection: null,
+      availableSections: enrolled,
+      isAuthenticated: true,
+      needsCoursePick: true,
+      instructorView: 'all',
+    });
+    return { isReturningStudent: result.isReturningStudent, enrolledCourse: result.enrolledCourse };
+  },
+
   pickSection: (section) => set({ activeSection: section, needsCoursePick: false }),
-
   returnToCoursePicker: () => set({ activeSection: null, needsCoursePick: true }),
-
   setInstructorView: (v) => set({ instructorView: v }),
 
-  logout: () => set({
-    user: null,
-    activeSection: null,
-    availableSections: [],
-    isAuthenticated: false,
-    needsCoursePick: false,
-    instructorView: 'all',
-  }),
+  logout: async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    set({
+      user: null,
+      activeSection: null,
+      availableSections: [],
+      isAuthenticated: false,
+      needsCoursePick: false,
+      instructorView: 'all',
+    });
+  },
+
+  // Dev-only quick login (stripped from production builds by Vite)
+  login: (asInstructor = false) => {
+    if (asInstructor) {
+      set({
+        user: { email: 'smarin@collin.edu', userId: MOCK_INSTRUCTOR.userId, username: MOCK_INSTRUCTOR.username, firstName: 'Steve', lastName: 'Marin', role: 'instructor' },
+        activeSection: null, availableSections: ALL_SECTIONS,
+        isAuthenticated: true, needsCoursePick: false, instructorView: 'all', isLoading: false,
+      });
+    } else {
+      const enrolled = ALL_SECTIONS.filter((s) => MOCK_USER.enrolledSections.includes(s.sectionId));
+      set({
+        user: { email: 'alex.rivera@student.collin.edu', userId: MOCK_USER.userId, username: MOCK_USER.username, firstName: MOCK_USER.firstName, lastName: MOCK_USER.lastName, role: 'student' },
+        activeSection: null, availableSections: enrolled,
+        isAuthenticated: true, needsCoursePick: true, instructorView: 'all', isLoading: false,
+      });
+    }
+  },
 }));

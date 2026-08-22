@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store';
 import Layout from './components/Layout';
@@ -13,6 +14,7 @@ import HelpPage from './pages/HelpPage';
 import AdminPage from './pages/AdminPage';
 import ExtraPointsPage from './pages/ExtraPointsPage';
 import CalendarPage from './pages/CalendarPage';
+import CodesPage from './pages/instructor/CodesPage';
 
 /**
  * Guards authenticated routes.
@@ -30,7 +32,19 @@ function ProtectedRoute({ children, requireInstructor = false }: { children: Rea
 }
 
 export default function App() {
-  const { isAuthenticated, needsCoursePick } = useAuthStore();
+  const { isAuthenticated, needsCoursePick, isLoading, restoreSession } = useAuthStore();
+
+  // Restore session from HttpOnly cookie on app load
+  useEffect(() => { restoreSession(); }, [restoreSession]);
+
+  // Show nothing while checking session (avoids flash of login page)
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <BrowserRouter>
@@ -65,6 +79,7 @@ export default function App() {
         <Route path="/calendar"     element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
         <Route path="/help"         element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
         <Route path="/admin"        element={<ProtectedRoute requireInstructor><AdminPage /></ProtectedRoute>} />
+        <Route path="/codes"        element={<ProtectedRoute requireInstructor><CodesPage /></ProtectedRoute>} />
 
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,9 @@
+// Entry point — registers all Azure Functions
+import './functions/auth-login';
+import './functions/auth-activate';
+import './functions/auth-me';
+import './functions/auth-logout';
+import './functions/auth-setup';
+import './functions/instructor-codes';
+import './functions/instructor-students';
+import './functions/student-courses';
