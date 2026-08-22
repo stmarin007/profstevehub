@@ -159,7 +159,7 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
           ════════════════════════════════════════════════════════ */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-40 bg-slate-900 border-b border-slate-800 h-14 flex items-center px-4 gap-3">
         {/* Logo + Brand — tappable, goes to Home */}
-        <NavLink to="/home" className="flex items-center gap-2.5 shrink-0">
+        <NavLink to="/home" className="flex items-center gap-2.5 flex-1 min-w-0">
           <div className="bg-blue-600 p-1.5 rounded-lg">
             <Shield className="w-4 h-4 text-white" />
           </div>
