@@ -158,20 +158,20 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
           MOBILE TOP HEADER BAR — hidden on desktop
           ════════════════════════════════════════════════════════ */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-40 bg-slate-900 border-b border-slate-800 h-14 flex items-center px-4 gap-3">
-        {/* Logo */}
-        <div className="bg-blue-600 p-1.5 rounded-lg shrink-0">
-          <Shield className="w-4 h-4 text-white" />
-        </div>
-
-        {/* Brand + active course */}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold text-slate-100 leading-tight">ProfSteve Hub</p>
-          {activeSection && (
-            <p className={cn('text-xs font-semibold leading-tight', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
-              {activeSection.courseCode}
-            </p>
-          )}
-        </div>
+        {/* Logo + Brand — tappable, goes to Home */}
+        <NavLink to="/home" className="flex items-center gap-2.5 shrink-0">
+          <div className="bg-blue-600 p-1.5 rounded-lg">
+            <Shield className="w-4 h-4 text-white" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-100 leading-tight">ProfSteve Hub</p>
+            {activeSection && (
+              <p className={cn('text-xs font-semibold leading-tight', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
+                {activeSection.courseCode}
+              </p>
+            )}
+          </div>
+        </NavLink>
 
         {/* Search icon */}
         <button
