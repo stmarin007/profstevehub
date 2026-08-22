@@ -1,37 +1,50 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, User } from 'lucide-react';
-import { usePointsStore } from '../../stores';
+import { Plus, Trash2, User, RefreshCw } from 'lucide-react';
 import { POINT_CATEGORIES, type PointEvent } from '../../mock-data';
 import { formatDate } from '../../lib';
-import { useAuthStore } from '../../store';
 
 const SECTION_OPTIONS = [
   { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
   { sectionId: 'sec-ns1-f26', label: 'ITSY 2301' },
 ];
 
-interface RealStudent { email: string; username: string; firstName: string; lastName: string; courseId: string; }
+interface ApiEvent {
+  id: string;
+  sectionId: string;
+  studentUsername: string;
+  category: string;
+  label: string;
+  points: number;
+  note?: string | null;
+  awardedAt: string;
+}
+
+interface RealStudent {
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  courseId: string;
+}
 
 const CATEGORIES = Object.keys(POINT_CATEGORIES) as PointEvent['category'][];
 
 export default function PointsManager() {
-  const { events, award, remove } = usePointsStore();
-  const { activeSection: _as } = useAuthStore();
+  // ── Events — pure local state from API, no Zustand ─────────────────────────
+  const [events, setEvents]     = useState<ApiEvent[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
 
-  const [adding, setAdding] = useState(false);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [filterSection, setFilterSection] = useState('all');
+  async function loadEvents() {
+    setLoadingEvents(true);
+    try {
+      const r = await fetch('/api/instructor/points');
+      if (r.ok) setEvents(await r.json());
+    } finally { setLoadingEvents(false); }
+  }
 
-  // Award form state
-  const [selectedSection, setSelectedSection] = useState(SECTION_OPTIONS[0].sectionId);
-  const [selectedStudent, setSelectedStudent] = useState('');
-  const [awardAll, setAwardAll] = useState(false);
-  const [form, setForm] = useState({
-    category: 'participation' as PointEvent['category'],
-    label: '', points: 3, note: '',
-  });
+  useEffect(() => { loadEvents(); }, []);
 
-  // Real students from API
+  // ── Students ────────────────────────────────────────────────────────────────
   const [allStudents, setAllStudents] = useState<RealStudent[]>([]);
   useEffect(() => {
     fetch('/api/instructor/students')
@@ -40,35 +53,31 @@ export default function PointsManager() {
       .catch(() => {});
   }, []);
 
+  // ── UI state ─────────────────────────────────────────────────────────────────
+  const [adding, setAdding]           = useState(false);
+  const [deleteId, setDeleteId]       = useState<string | null>(null);
+  const [deleting, setDeleting]       = useState<string | null>(null);
+  const [submitting, setSubmitting]   = useState(false);
+  const [filterSection, setFilterSection] = useState('all');
+
+  const [selectedSection, setSelectedSection] = useState(SECTION_OPTIONS[0].sectionId);
+  const [selectedStudent, setSelectedStudent] = useState('');
+  const [awardAll, setAwardAll]       = useState(false);
+  const [form, setForm] = useState({
+    category: 'participation' as PointEvent['category'],
+    label: '', points: 3, note: '',
+  });
+
   const studentsInSection = allStudents.filter((s) => s.courseId === selectedSection);
 
-  // Load events from real API
-  const [submitting, setSubmitting] = useState(false);
-  useEffect(() => { loadEvents(); }, []);
-
-  async function loadEvents() {
-    try {
-      const r = await fetch('/api/instructor/points');
-      if (r.ok) {
-        const data = await r.json();
-        // Shim into the store so the rest of the component still works
-        // (we don't actually use store.award anymore, but keep store events up to date)
-        data.forEach((e: any) => {
-          if (!events.find((ev) => ev.id === e.id)) {
-            award({ sectionId: e.sectionId, studentUsername: e.studentUsername, category: e.category, label: e.label, points: e.points, awardedAt: e.awardedAt, note: e.note });
-          }
-        });
-      }
-    } catch {}
-  }
-
-  // Filtered events for display
+  // ── Filtered display ─────────────────────────────────────────────────────────
   const displayEvents = filterSection === 'all'
     ? events
     : events.filter((e) => e.sectionId === filterSection);
 
   const total = displayEvents.reduce((s, e) => s + e.points, 0);
 
+  // ── Award ────────────────────────────────────────────────────────────────────
   const handleAward = async () => {
     if (!form.label.trim() || form.points < 1) return;
     const targets = awardAll
@@ -91,24 +100,31 @@ export default function PointsManager() {
         }),
       });
       if (r.ok) {
-        // Also update local store so the UI refreshes immediately
-        targets.forEach((username) => {
-          award({
-            sectionId: selectedSection,
-            studentUsername: username,
-            category: form.category,
-            label: form.label.trim(),
-            points: form.points,
-            awardedAt: new Date().toISOString(),
-            note: form.note || undefined,
-          });
-        });
+        const created: ApiEvent[] = await r.json();
+        setEvents((prev) => [...created, ...prev]);
         setForm({ category: 'participation', label: '', points: 3, note: '' });
         setSelectedStudent('');
         setAwardAll(false);
         setAdding(false);
       }
     } finally { setSubmitting(false); }
+  };
+
+  // ── Delete ────────────────────────────────────────────────────────────────────
+  const handleDelete = async (event: ApiEvent) => {
+    setDeleting(event.id);
+    try {
+      await fetch('/api/instructor/points', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: event.sectionId, eventId: event.id }),
+      });
+      // Remove from local state immediately — no need to re-fetch
+      setEvents((prev) => prev.filter((e) => e.id !== event.id));
+    } finally {
+      setDeleting(null);
+      setDeleteId(null);
+    }
   };
 
   return (
@@ -133,6 +149,11 @@ export default function PointsManager() {
               <option key={s.sectionId} value={s.sectionId}>{s.label}</option>
             ))}
           </select>
+
+          <button onClick={loadEvents} className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
+            <RefreshCw className={`w-4 h-4 ${loadingEvents ? 'animate-spin' : ''}`} />
+          </button>
+
           {!adding && (
             <button
               onClick={() => setAdding(true)}
@@ -165,7 +186,6 @@ export default function PointsManager() {
                 ))}
               </select>
             </div>
-
 
             {/* Student selector */}
             <div>
@@ -222,29 +242,29 @@ export default function PointsManager() {
 
             {/* Label */}
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Label (what students see)</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Description / Label</label>
               <input
-                type="text" value={form.label}
+                type="text" placeholder="e.g. Kahoot winner, great class participation..."
+                value={form.label}
                 onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-                placeholder="e.g. Kahoot! — Module 3 Review"
-                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500"
+                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-amber-500"
               />
             </div>
 
             {/* Note */}
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Note <span className="text-slate-600">(optional)</span></label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Note (optional)</label>
               <input
-                type="text" value={form.note}
+                type="text" placeholder="Optional internal note..."
+                value={form.note}
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                placeholder="e.g. 1st place 🏆"
-                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500"
+                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <button onClick={() => { setAdding(false); setAwardAll(false); setSelectedStudent(''); }}
+          <div className="flex items-center gap-2 pt-1">
+            <button onClick={() => { setAdding(false); setSelectedStudent(''); setAwardAll(false); }}
               className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm transition-colors">
               Cancel
             </button>
@@ -262,12 +282,16 @@ export default function PointsManager() {
 
       {/* Events list */}
       <div className="space-y-2">
-        {displayEvents.length === 0 && (
-          <p className="text-center text-slate-500 text-sm py-8">No point events for this filter.</p>
-        )}
-        {displayEvents.map((event) => {
-          const cat = POINT_CATEGORIES[event.category];
+        {loadingEvents ? (
+          <div className="flex items-center justify-center py-10 text-slate-500">
+            <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading…
+          </div>
+        ) : displayEvents.length === 0 ? (
+          <p className="text-center text-slate-500 text-sm py-8">No point events yet.</p>
+        ) : displayEvents.map((event) => {
+          const cat = POINT_CATEGORIES[event.category as keyof typeof POINT_CATEGORIES];
           const section = SECTION_OPTIONS.find((s) => s.sectionId === event.sectionId);
+          const isDeleting = deleting === event.id;
           return (
             <div
               key={event.id}
@@ -275,34 +299,26 @@ export default function PointsManager() {
                 deleteId === event.id ? 'border-red-500/40 bg-red-500/5' : 'bg-slate-900 border-slate-700'
               }`}
             >
-              <span className="text-lg shrink-0">{cat.emoji}</span>
+              <span className="text-lg shrink-0">{cat?.emoji ?? '⭐'}</span>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-medium text-slate-100 truncate">{event.label}</p>
                   <span className="text-xs font-mono text-slate-500 shrink-0">{event.studentUsername}</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {cat.label} · {section?.label ?? event.sectionId} · {formatDate(event.awardedAt)}
+                  {cat?.label ?? event.category} · {section?.label ?? event.sectionId} · {formatDate(event.awardedAt)}
                   {event.note ? ` · ${event.note}` : ''}
                 </p>
               </div>
               <span className="text-sm font-black text-amber-400 shrink-0">+{event.points}</span>
               {deleteId === event.id ? (
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={async () => {
-                    try {
-                      await fetch('/api/instructor/points', {
-                        method: 'DELETE',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ courseId: event.sectionId, eventId: event.id }),
-                      });
-                    } finally {
-                      remove(event.id);
-                      setDeleteId(null);
-                    }
-                  }}
-                    className="text-xs bg-red-600 hover:bg-red-500 text-white px-2 py-1 rounded-lg transition-colors">
-                    Yes, delete
+                  <button
+                    onClick={() => handleDelete(event)}
+                    disabled={isDeleting}
+                    className="text-xs bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-2 py-1 rounded-lg transition-colors"
+                  >
+                    {isDeleting ? '…' : 'Yes, delete'}
                   </button>
                   <button onClick={() => setDeleteId(null)}
                     className="text-xs bg-slate-700 text-slate-200 px-2 py-1 rounded-lg">
