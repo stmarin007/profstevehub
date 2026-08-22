@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 // POST /api/instructor/points  — award points to one or all students
 
 app.http('instructor-points', {
-  methods: ['GET', 'POST'],
+  methods: ['GET', 'POST', 'DELETE'],
   route: 'instructor/points',
   authLevel: 'anonymous',
   handler: async (req: HttpRequest, ctx: InvocationContext): Promise<HttpResponseInit> => {
@@ -51,6 +51,22 @@ app.http('instructor-points', {
       );
 
       return { status: 200, jsonBody: events };
+    }
+
+    // DELETE — remove a point event by courseId + eventId
+    if (req.method === 'DELETE') {
+      const body = await req.json() as { courseId: string; eventId: string };
+      const { courseId, eventId } = body;
+      if (!courseId || !eventId) {
+        return { status: 400, jsonBody: { error: 'courseId and eventId required' } };
+      }
+      const client = getTableClient('PointEvents');
+      try {
+        await client.deleteEntity(courseId, eventId);
+      } catch (e: any) {
+        if (e.statusCode !== 404) throw e; // 404 = already gone, ok
+      }
+      return { status: 200, jsonBody: { deleted: eventId } };
     }
 
     // POST — award points

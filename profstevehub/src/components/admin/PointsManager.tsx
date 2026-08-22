@@ -289,7 +289,18 @@ export default function PointsManager() {
               <span className="text-sm font-black text-amber-400 shrink-0">+{event.points}</span>
               {deleteId === event.id ? (
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => { remove(event.id); setDeleteId(null); }}
+                  <button onClick={async () => {
+                    try {
+                      await fetch('/api/instructor/points', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ courseId: event.sectionId, eventId: event.id }),
+                      });
+                    } finally {
+                      remove(event.id);
+                      setDeleteId(null);
+                    }
+                  }}
                     className="text-xs bg-red-600 hover:bg-red-500 text-white px-2 py-1 rounded-lg transition-colors">
                     Yes, delete
                   </button>
