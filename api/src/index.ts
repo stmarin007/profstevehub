@@ -6,4 +6,6 @@ import './functions/auth-logout';
 import './functions/auth-setup';
 import './functions/instructor-codes';
 import './functions/instructor-students';
+import './functions/instructor-points';
 import './functions/student-courses';
+import './functions/student-points';

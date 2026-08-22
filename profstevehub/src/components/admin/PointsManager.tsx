@@ -42,6 +42,25 @@ export default function PointsManager() {
 
   const studentsInSection = allStudents.filter((s) => s.courseId === selectedSection);
 
+  // Load events from real API
+  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => { loadEvents(); }, []);
+
+  async function loadEvents() {
+    try {
+      const r = await fetch('/api/instructor/points');
+      if (r.ok) {
+        const data = await r.json();
+        // Shim into the store so the rest of the component still works
+        // (we don't actually use store.award anymore, but keep store events up to date)
+        data.forEach((e: any) => {
+          if (!events.find((ev) => ev.id === e.id)) {
+            award({ sectionId: e.sectionId, studentUsername: e.studentUsername, category: e.category, label: e.label, points: e.points, awardedAt: e.awardedAt, note: e.note });
+          }
+        });
+      }
+    } catch {}
+  }
 
   // Filtered events for display
   const displayEvents = filterSection === 'all'
@@ -50,29 +69,46 @@ export default function PointsManager() {
 
   const total = displayEvents.reduce((s, e) => s + e.points, 0);
 
-  const handleAward = () => {
+  const handleAward = async () => {
     if (!form.label.trim() || form.points < 1) return;
     const targets = awardAll
       ? studentsInSection.map((s) => s.username)
       : selectedStudent ? [selectedStudent] : [];
     if (targets.length === 0) return;
 
-    targets.forEach((username) => {
-      award({
-        sectionId: selectedSection,
-        studentUsername: username,
-        category: form.category,
-        label: form.label.trim(),
-        points: form.points,
-        awardedAt: new Date().toISOString(),
-        note: form.note || undefined,
+    setSubmitting(true);
+    try {
+      const r = await fetch('/api/instructor/points', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseId: selectedSection,
+          studentUsernames: targets,
+          category: form.category,
+          label: form.label.trim(),
+          points: form.points,
+          note: form.note || undefined,
+        }),
       });
-    });
-
-    setForm({ category: 'participation', label: '', points: 3, note: '' });
-    setSelectedStudent('');
-    setAwardAll(false);
-    setAdding(false);
+      if (r.ok) {
+        // Also update local store so the UI refreshes immediately
+        targets.forEach((username) => {
+          award({
+            sectionId: selectedSection,
+            studentUsername: username,
+            category: form.category,
+            label: form.label.trim(),
+            points: form.points,
+            awardedAt: new Date().toISOString(),
+            note: form.note || undefined,
+          });
+        });
+        setForm({ category: 'participation', label: '', points: 3, note: '' });
+        setSelectedStudent('');
+        setAwardAll(false);
+        setAdding(false);
+      }
+    } finally { setSubmitting(false); }
   };
 
   return (
@@ -214,11 +250,11 @@ export default function PointsManager() {
             </button>
             <button
               onClick={handleAward}
-              disabled={!form.label.trim() || form.points < 1 || (!selectedStudent && !awardAll)}
+              disabled={submitting || !form.label.trim() || form.points < 1 || (!selectedStudent && !awardAll)}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
             >
               <Plus className="w-4 h-4" />
-              Award {form.points} pts {awardAll ? `to all (${studentsInSection.length})` : selectedStudent || ''}
+              {submitting ? 'Saving…' : `Award ${form.points} pts ${awardAll ? `to all (${studentsInSection.length})` : selectedStudent || ''}`}
             </button>
           </div>
         </div>

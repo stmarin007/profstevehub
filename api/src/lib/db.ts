@@ -2,7 +2,7 @@ import { TableClient, TableServiceClient } from '@azure/data-tables';
 
 const connectionString = process.env.STORAGE_CONNECTION_STRING!;
 
-function getClient(tableName: string): TableClient {
+export function getTableClient(tableName: string): TableClient {
   return TableClient.fromConnectionString(connectionString, tableName);
 }
 
@@ -11,7 +11,7 @@ let tablesReady = false;
 export async function ensureTables(): Promise<void> {
   if (tablesReady) return;
   const service = TableServiceClient.fromConnectionString(connectionString);
-  const tables = ['Users', 'UsernameIndex', 'Sessions', 'EnrollmentCodes', 'StudentCourses'];
+  const tables = ['Users', 'UsernameIndex', 'Sessions', 'EnrollmentCodes', 'StudentCourses', 'PointEvents'];
   for (const table of tables) {
     try {
       await service.createTable(table);
@@ -22,8 +22,9 @@ export async function ensureTables(): Promise<void> {
   tablesReady = true;
 }
 
-export const usersTable        = () => getClient('Users');
-export const usernameIndexTable = () => getClient('UsernameIndex');
-export const sessionsTable     = () => getClient('Sessions');
-export const codesTable        = () => getClient('EnrollmentCodes');
-export const studentCoursesTable = () => getClient('StudentCourses');
+export const usersTable          = () => getTableClient('Users');
+export const usernameIndexTable  = () => getTableClient('UsernameIndex');
+export const sessionsTable       = () => getTableClient('Sessions');
+export const codesTable          = () => getTableClient('EnrollmentCodes');
+export const studentCoursesTable = () => getTableClient('StudentCourses');
+export const pointEventsTable    = () => getTableClient('PointEvents');
