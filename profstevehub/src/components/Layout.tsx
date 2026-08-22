@@ -27,8 +27,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <AdminFAB />
 
-      {/* Main content */}
-      <main className="md:ml-16 pb-20 md:pb-0 min-h-screen">
+      {/* Main content — pt-14 on mobile offsets the fixed top header */}
+      <main className="md:ml-16 pt-14 md:pt-0 min-h-screen">
         <div className="max-w-5xl mx-auto px-3 md:px-6 py-4 md:py-6">
           {/* Instructor course filter tabs — shown on every page for instructors */}
           <InstructorCourseTabs />

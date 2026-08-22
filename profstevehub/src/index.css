@@ -54,3 +54,12 @@ body {
 
 /* iOS safe area bottom padding for bottom nav */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Mobile drawer slide-in from left */
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+.animate-slide-in-left {
+  animation: slide-in-left 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}

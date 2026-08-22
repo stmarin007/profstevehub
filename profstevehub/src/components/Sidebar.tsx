@@ -36,7 +36,6 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
 
   const handleLogout = () => { logout(); navigate('/'); };
 
-  // Student: click active course name → go back to course selector
   const handleCourseSwitchClick = () => {
     if (!isInstructor && availableSections.length > 1) {
       returnToCoursePicker();
@@ -46,14 +45,18 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
 
   const isCYBR = activeSection?.courseCode === 'CYBR 4310';
 
+  const closeDrawer = () => setMobileOpen(false);
+
   return (
     <>
-      {/* ── Desktop Sidebar ── */}
+      {/* ════════════════════════════════════════════════════════
+          DESKTOP SIDEBAR — unchanged, hidden on mobile
+          ════════════════════════════════════════════════════════ */}
       <aside
         onMouseEnter={() => setExpanded(true)}
         onMouseLeave={() => setExpanded(false)}
         className={cn(
-          'hidden md:flex flex-col fixed left-0 top-6 bottom-0 bg-slate-900 border-r border-slate-800 z-40 transition-all duration-200 overflow-hidden',
+          'hidden md:flex flex-col fixed left-0 top-0 bottom-0 bg-slate-900 border-r border-slate-800 z-40 transition-all duration-200 overflow-hidden',
           expanded ? 'w-60' : 'w-16'
         )}
       >
@@ -67,37 +70,28 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
             <div className="overflow-hidden flex-1 min-w-0">
               <p className="text-slate-100 font-bold text-sm leading-tight whitespace-nowrap">ProfSteve Hub</p>
 
-              {/* Student: show active course — clickable if multiple courses */}
               {!isInstructor && activeSection && (
                 <button
                   onClick={handleCourseSwitchClick}
                   disabled={availableSections.length <= 1}
                   className={cn(
                     'flex flex-col mt-0.5 max-w-full text-left group',
-                    availableSections.length > 1
-                      ? 'cursor-pointer hover:text-slate-100'
-                      : 'cursor-default',
+                    availableSections.length > 1 ? 'cursor-pointer hover:text-slate-100' : 'cursor-default',
                   )}
                   title={availableSections.length > 1 ? 'Click to switch course' : undefined}
                 >
                   <div className="flex items-center gap-1 min-w-0">
-                    <span className={cn(
-                      'text-xs font-bold shrink-0 transition-colors',
-                      isCYBR ? 'text-blue-400' : 'text-cyan-400',
-                    )}>
+                    <span className={cn('text-xs font-bold shrink-0 transition-colors', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
                       {activeSection.courseCode}
                     </span>
                     {availableSections.length > 1 && (
                       <ChevronRight className="w-3 h-3 text-slate-600 group-hover:text-slate-400 shrink-0 transition-colors" />
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-500 truncate leading-tight">
-                    {activeSection.title}
-                  </p>
+                  <p className="text-[11px] text-slate-500 truncate leading-tight">{activeSection.title}</p>
                 </button>
               )}
 
-              {/* Instructor: no course selector — tabs are shown per-page */}
               {isInstructor && (
                 <p className="text-slate-500 text-xs mt-0.5">All Courses</p>
               )}
@@ -128,9 +122,7 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
               className={({ isActive }) =>
                 cn(
                   'flex items-center gap-3 px-2.5 py-2.5 rounded-lg transition-colors group',
-                  isActive
-                    ? 'bg-blue-600/20 text-blue-400'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
+                  isActive ? 'bg-blue-600/20 text-blue-400' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
                 )
               }
             >
@@ -162,100 +154,131 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
         </div>
       </aside>
 
-      {/* ── Mobile Bottom Nav ── */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-40 flex safe-bottom">
-        {(isInstructor
-          ? [
-              { to: '/home',         icon: House,       label: 'Home' },
-              { to: '/schedule',     icon: Calendar,    label: 'Schedule' },
-              { to: '/extra-points', icon: Star,        label: 'Points' },
-              { to: '/admin',        icon: ShieldCheck, label: 'Admin' },
-            ]
-          : [
-              { to: '/home',         icon: House,        label: 'Home' },
-              { to: '/schedule',     icon: Calendar,     label: 'Schedule' },
-              { to: '/extra-points', icon: Star,         label: 'Points' },
-              { to: '/calendar',     icon: CalendarDays, label: 'Calendar' },
-            ]
-        ).map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              cn(
-                'flex-1 flex flex-col items-center gap-0.5 py-2 transition-colors',
-                isActive ? 'text-blue-400' : 'text-slate-500'
-              )
-            }
-          >
-            <Icon className="w-5 h-5" />
-            <span className="text-[10px] font-medium">{label}</span>
-          </NavLink>
-        ))}
+      {/* ════════════════════════════════════════════════════════
+          MOBILE TOP HEADER BAR — hidden on desktop
+          ════════════════════════════════════════════════════════ */}
+      <header className="md:hidden fixed top-0 left-0 right-0 z-40 bg-slate-900 border-b border-slate-800 h-14 flex items-center px-4 gap-3">
+        {/* Logo */}
+        <div className="bg-blue-600 p-1.5 rounded-lg shrink-0">
+          <Shield className="w-4 h-4 text-white" />
+        </div>
+
+        {/* Brand + active course */}
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-slate-100 leading-tight">ProfSteve Hub</p>
+          {activeSection && (
+            <p className={cn('text-xs font-semibold leading-tight', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
+              {activeSection.courseCode}
+            </p>
+          )}
+        </div>
+
+        {/* Search icon */}
+        <button
+          onClick={onSearchOpen}
+          className="p-2 text-slate-400 hover:text-slate-100 transition-colors"
+        >
+          <Search className="w-5 h-5" />
+        </button>
+
+        {/* Hamburger */}
         <button
           onClick={() => setMobileOpen(true)}
-          className="flex-1 flex flex-col items-center gap-0.5 py-2 text-slate-500"
+          className="p-2 text-slate-400 hover:text-slate-100 transition-colors"
+          aria-label="Open menu"
         >
-          <Menu className="w-5 h-5" />
-          <span className="text-[10px] font-medium">More</span>
+          <Menu className="w-6 h-6" />
         </button>
-      </nav>
+      </header>
 
-      {/* Mobile More Drawer */}
+      {/* ════════════════════════════════════════════════════════
+          MOBILE SLIDE-OUT DRAWER — hidden on desktop
+          ════════════════════════════════════════════════════════ */}
       {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
-          <div className="relative bg-slate-900 rounded-t-2xl border-t border-slate-700 p-4 space-y-1">
-            <div className="flex justify-between items-center mb-3">
-              <div>
-                <p className="text-xs text-slate-500">Signed in as</p>
-                <p className="text-xs font-mono text-cyan-400">{user?.username}</p>
-                {!isInstructor && activeSection && (
-                  <div className="mt-0.5">
-                    <p className={cn('text-xs font-bold', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
-                      {activeSection.courseCode}
-                    </p>
-                    <p className="text-[11px] text-slate-500 leading-tight">{activeSection.title}</p>
-                  </div>
-                )}
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={closeDrawer}
+          />
+
+          {/* Drawer panel */}
+          <div className="relative w-72 max-w-[85vw] bg-slate-900 flex flex-col h-full border-r border-slate-800 animate-slide-in-left">
+            {/* Drawer header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="bg-blue-600 p-1.5 rounded-lg">
+                  <Shield className="w-4 h-4 text-white" />
+                </div>
+                <p className="text-sm font-bold text-slate-100">ProfSteve Hub</p>
               </div>
-              <button onClick={() => setMobileOpen(false)}>
-                <X className="w-5 h-5 text-slate-400" />
+              <button
+                onClick={closeDrawer}
+                className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Mobile course switch button */}
-            {!isInstructor && availableSections.length > 1 && (
-              <button
-                onClick={() => { setMobileOpen(false); handleCourseSwitchClick(); }}
-                className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-slate-300 hover:bg-slate-800 border border-slate-700 mb-2"
-              >
-                <Shield className="w-5 h-5 text-blue-400" />
-                <span className="font-medium">Switch Course</span>
-                <ChevronRight className="w-4 h-4 ml-auto text-slate-500" />
-              </button>
-            )}
+            {/* User info */}
+            <div className="px-4 py-3 border-b border-slate-800">
+              <p className="text-xs text-slate-500 mb-0.5">Signed in as</p>
+              <p className="text-sm font-mono text-cyan-400">{user?.username}</p>
+              {activeSection && (
+                <div className="mt-1.5">
+                  <p className={cn('text-xs font-bold', isCYBR ? 'text-blue-400' : 'text-cyan-400')}>
+                    {activeSection.courseCode}
+                  </p>
+                  <p className="text-xs text-slate-500 leading-tight">{activeSection.title}</p>
+                </div>
+              )}
+              {/* Switch course button for multi-enrolled students */}
+              {!isInstructor && availableSections.length > 1 && (
+                <button
+                  onClick={() => { closeDrawer(); handleCourseSwitchClick(); }}
+                  className="mt-2 flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" /> Switch course
+                </button>
+              )}
+            </div>
 
-            {navItems.slice(5).map(({ to, icon: Icon, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  cn('flex items-center gap-3 px-3 py-3 rounded-xl', isActive ? 'bg-blue-600/20 text-blue-400' : 'text-slate-300 hover:bg-slate-800')
-                }
+            {/* Nav items */}
+            <nav className="flex-1 py-2 px-2 space-y-0.5 overflow-y-auto">
+              {navItems.map(({ to, icon: Icon, label }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={closeDrawer}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors',
+                      isActive
+                        ? 'bg-blue-600/20 text-blue-400'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-slate-100'
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon className={cn('w-5 h-5 shrink-0', isActive ? 'text-blue-400' : 'text-slate-400')} />
+                      <span className="font-medium text-sm">{label}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
+
+            {/* Sign out */}
+            <div className="border-t border-slate-800 p-2">
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors"
               >
-                <Icon className="w-5 h-5" />
-                <span className="font-medium">{label}</span>
-              </NavLink>
-            ))}
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-red-400 hover:bg-red-500/10"
-            >
-              <LogOut className="w-5 h-5" />
-              <span className="font-medium">Sign Out</span>
-            </button>
+                <LogOut className="w-5 h-5" />
+                <span className="font-medium text-sm">Sign Out</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
