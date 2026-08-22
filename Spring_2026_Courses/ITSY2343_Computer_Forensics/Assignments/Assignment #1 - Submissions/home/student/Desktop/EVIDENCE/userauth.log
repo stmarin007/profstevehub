@@ -1,0 +1,36 @@
+2026-04-18T21:29:43.842882-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: New seat seat0.
+2026-04-18T21:29:43.842887-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: Watching system buttons on /dev/input/event0 (Power Button)
+2026-04-18T21:29:43.842890-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: Watching system buttons on /dev/input/event1 (AT Translated Set 2 keyboard)
+2026-04-18T21:29:43.791197-05:00 student-VMware-Virtual-Platform polkitd[1354]: Loading rules from directory /etc/polkit-1/rules.d
+2026-04-18T21:29:43.791795-05:00 student-VMware-Virtual-Platform polkitd[1354]: Loading rules from directory /usr/share/polkit-1/rules.d
+2026-04-18T21:29:43.906078-05:00 student-VMware-Virtual-Platform polkitd[1354]: Finished loading, compiling and executing 16 rules
+2026-04-18T21:29:43.907311-05:00 student-VMware-Virtual-Platform polkitd[1354]: Acquired the name org.freedesktop.PolicyKit1 on the system bus
+2026-04-18T21:29:45.907900-05:00 student-VMware-Virtual-Platform gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=120) by (uid=0)
+2026-04-18T21:29:45.976081-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: New session c1 of user gdm.
+2026-04-18T21:29:46.051754-05:00 student-VMware-Virtual-Platform (systemd): pam_unix(systemd-user:session): session opened for user gdm(uid=120) by gdm(uid=0)
+2026-04-18T21:29:51.282044-05:00 student-VMware-Virtual-Platform polkitd[1354]: Registered Authentication Agent for unix-session:c1 (system bus name :1.34 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-18T21:30:01.809565-05:00 student-VMware-Virtual-Platform CRON[2187]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T21:30:01.815577-05:00 student-VMware-Virtual-Platform CRON[2187]: pam_unix(cron:session): session closed for user root
+2026-04-18T21:30:40.238205-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unable to locate daemon control file
+2026-04-18T21:30:40.238523-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: stashed password to try later in open session
+2026-04-18T21:30:40.253958-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:session): session opened for user student(uid=1000) by student(uid=0)
+2026-04-18T21:30:40.273371-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: New session 3 of user student.
+2026-04-18T21:30:40.361811-05:00 student-VMware-Virtual-Platform (systemd): pam_unix(systemd-user:session): session opened for user student(uid=1000) by student(uid=0)
+2026-04-18T21:30:40.948494-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-18T21:30:42.155350-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2284]: The Secret Service was already initialized
+2026-04-18T21:30:42.155834-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2505]: discover_other_daemon: 1
+2026-04-18T21:30:42.160014-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2507]: discover_other_daemon: 1
+2026-04-18T21:30:42.172752-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2284]: The PKCS#11 component was already initialized
+2026-04-18T21:30:42.173811-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2513]: discover_other_daemon: 1
+2026-04-18T21:30:47.193152-05:00 student-VMware-Virtual-Platform polkitd[1354]: Registered Authentication Agent for unix-session:3 (system bus name :1.73 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-18T21:30:50.963068-05:00 student-VMware-Virtual-Platform gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+2026-04-18T21:30:50.986689-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: Session c1 logged out. Waiting for processes to exit.
+2026-04-18T21:30:51.027620-05:00 student-VMware-Virtual-Platform polkitd[1354]: Unregistered Authentication Agent for unix-session:c1 (system bus name :1.34, object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8) (disconnected from bus)
+2026-04-18T21:30:51.132129-05:00 student-VMware-Virtual-Platform systemd-logind[1403]: Removed session c1.
+2026-04-18T21:31:01.477361-05:00 student-VMware-Virtual-Platform (sd-pam): pam_unix(systemd-user:session): session closed for user gdm
+2026-04-18T21:32:54.350408-05:00 student-VMware-Virtual-Platform dbus-daemon[2289]: [session uid=1000 pid=2289] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-18T21:35:01.827391-05:00 student-VMware-Virtual-Platform CRON[3769]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T21:35:01.836725-05:00 student-VMware-Virtual-Platform CRON[3769]: pam_unix(cron:session): session closed for user root
+2026-04-18T21:45:01.854876-05:00 student-VMware-Virtual-Platform CRON[3882]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T21:45:01.863054-05:00 student-VMware-Virtual-Platform CRON[3882]: pam_unix(cron:session): session closed for user root
+2026-04-18T21:46:43.092220-05:00 student-VMware-Virtual-Platform dbus-daemon[1327]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)

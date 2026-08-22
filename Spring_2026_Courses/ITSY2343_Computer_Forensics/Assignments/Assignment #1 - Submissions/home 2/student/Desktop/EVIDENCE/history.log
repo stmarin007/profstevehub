@@ -1,0 +1,48 @@
+    1  mkdir /Desktop/EVIDENCE
+    2  mkdir ~/Desktop/EVIDENCE
+    3  clear
+    4  mkdir ~/Desktop/EVIDENCE
+    5  df -h | tee ~Desktop/EVIDENCE/diskspace.txt
+    6  history
+    7  clear
+    8  ls ~/Desktop
+    9  clear
+   10  df -h | tee ~/Desktop/EVIDENCE/diskspace.txt
+   11  clear
+   12  free -h > ~/Desktop/EVIDENCE/freemem.txt
+   13  clear
+   14  free -h | tee ~/Desktop/EVIDENCE/freemem.txt
+   15  echo "Hostname: $(hostname)" > ~/Desktop/EVIDENCE/systeminfo.txt
+   16  clear
+   17  echo "Hostname: $(hostname)" > ~/Desktop/EVIDENCE/systeminfo.txt
+   18  echo "Date/Time: $(date)" >> ~/Desktop/EVIDENCE/systeminfo.txt
+   19  echo "Timezone: $(timedatectl | grep 'Time zone')" >> ~/Desktop/EVIDENCE/systeminfo.txt
+   20  clear
+   21  cat ~/Desktop/EVIDENCE/systeminfo.txt
+   22  clear
+   23  uptime >> ~/Desktop/Evidence/systeminfo.txt
+   24  clear
+   25  uptime >> ~/Desktop/EVIDENCE/systeminfo.txt
+   26  cat ~/Desktop/EVIDENCE/systeminfo.txt
+   27  clear
+   28  hostname -I > ~/Desktop/EVIDENCE/networkinfo.txt
+   29  cat ~/Desktop/EVIDENCE/networkinfo.txt
+   30  cler
+   31  clear
+   32  ss -tuln >> ~/Desktop/EVIDENCE/networkinfo.txt
+   33  cat ~/Desktop/EVIDENCE/networkinfo.txt
+   34  clear
+   35  ps aux > ~/Desktop/EVIDENCE/runningproc.txt
+   36  head ~/Desktop/EVIDENCE/runningproc.txt
+   37  clear
+   38  lsmod > ~/Desktop/EVIDENCE/loadedmodules.txt
+   39  head ~/Desktop/EVIDENCE/loadedmodules.txt
+   40  clear
+   41  sudo cp /var/log/auth.log ~/Desktop/EVIDENCE/userauth.log
+   42  head ~/Desktop/EVIDENCE/userauth.log
+   43  sudo head ~/Desktop/EVIDENCE/userauth.log
+   44  clear
+   45  uname -a > ~/Desktop/EVIDENCE/linuxversion.txt
+   46  cat ~/Desktop/EVIDENCE/linuxversion.txt
+   47  clear
+   48  history > ~/Desktop/EVIDENCE/history.log

@@ -92,10 +92,7 @@ export default function CourseSelectorPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col">
-      {/* Top bar */}
-      <div className="fixed top-0 left-0 right-0 h-6 bg-amber-500 text-amber-950 text-xs font-semibold text-center flex items-center justify-center z-50">
-        ⚡ PREVIEW MODE — Data is simulated
-      </div>
+
 
       <div className="flex-1 flex flex-col items-center justify-center px-4 pt-10 pb-10">
         {/* Logo */}

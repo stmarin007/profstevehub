@@ -1,0 +1,47 @@
+netstat
+cd %USERPROFILE%\Desktop
+mkdir EVIDENCE 
+cls
+dir
+cd..
+cd Desktop
+dir
+cls
+date
+cls
+date/t
+time/t
+whoami
+whoami>EVIDENCE\systeminfo.txt
+date/t>>EVIDENCE\systeminfo.txt
+time/t>>EVIDENCE\systeminfo.txt
+cls
+tasklist
+cls
+tasklist>EVIDENCE\activeapps.txt
+wmic
+cls
+wmic product get Name, Version, /format:htable
+WMIC product get Name, Version, /format:htable
+WMIC product get Name,Version, /format:htable
+WMIC product get Name,Version /format:htable
+WMIC product get Name,Version /format:htable > EVIDENCE\inventory.html
+cls
+ipconfig
+ipconfig > EVIDENCE\networkinfo.txt
+netstat -an
+netstat
+netstat -an >> EVIDENCE\networkinfo.txt
+tasklist
+tasklist > EVIDENCE\runningproc.txt
+systeminfo
+cls
+systeminfo | findstr "Total Physical Memory"
+systeminfo | findstr "Total Physical Memory" > EVIDENCE\runninmem.txt
+net user
+net user > EVIDENCE\userauth.log
+ver
+ver > EVIDENCE\sysversion.txt
+doskey
+doskey /history
+doskey /history > EVIDENCE\history.log

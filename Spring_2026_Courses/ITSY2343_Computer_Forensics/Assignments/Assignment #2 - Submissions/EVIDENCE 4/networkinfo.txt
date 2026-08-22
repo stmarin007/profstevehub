@@ -1,0 +1,91 @@
+
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : DESKTOP-N8L6MSA
+   Primary Dns Suffix  . . . . . . . : 
+   Node Type . . . . . . . . . . . . : Mixed
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+   DNS Suffix Search List. . . . . . : mshome.net
+
+Ethernet adapter Ethernet0:
+
+   Connection-specific DNS Suffix  . : mshome.net
+   Description . . . . . . . . . . . : Intel(R) 82574L Gigabit Network Connection
+   Physical Address. . . . . . . . . : 00-0C-29-E2-24-53
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::2544:b17e:21a0:ccca%10(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 172.22.137.218(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.240.0
+   Lease Obtained. . . . . . . . . . : Friday, May 1, 2026 12:43:11 PM
+   Lease Expires . . . . . . . . . . : Saturday, May 2, 2026 1:05:25 PM
+   Default Gateway . . . . . . . . . : 172.22.128.1
+   DHCP Server . . . . . . . . . . . : 172.22.128.1
+   DHCPv6 IAID . . . . . . . . . . . : 117443625
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-31-70-37-2D-00-0C-29-E2-24-53
+   DNS Servers . . . . . . . . . . . : 172.22.128.1
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State           PID
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       956
+  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING       4
+  TCP    0.0.0.0:3389           0.0.0.0:0              LISTENING       1036
+  TCP    0.0.0.0:5040           0.0.0.0:0              LISTENING       5996
+  TCP    0.0.0.0:7680           0.0.0.0:0              LISTENING       412
+  TCP    0.0.0.0:49664          0.0.0.0:0              LISTENING       692
+  TCP    0.0.0.0:49665          0.0.0.0:0              LISTENING       528
+  TCP    0.0.0.0:49666          0.0.0.0:0              LISTENING       1216
+  TCP    0.0.0.0:49667          0.0.0.0:0              LISTENING       1260
+  TCP    0.0.0.0:49668          0.0.0.0:0              LISTENING       2328
+  TCP    0.0.0.0:49669          0.0.0.0:0              LISTENING       2824
+  TCP    0.0.0.0:49670          0.0.0.0:0              LISTENING       3040
+  TCP    0.0.0.0:49743          0.0.0.0:0              LISTENING       672
+  TCP    172.22.137.218:139     0.0.0.0:0              LISTENING       4
+  TCP    172.22.137.218:49792   23.11.33.159:80        ESTABLISHED     7164
+  TCP    172.22.137.218:50359   146.75.106.172:80      ESTABLISHED     5864
+  TCP    172.22.137.218:50360   104.208.203.88:443     ESTABLISHED     3336
+  TCP    172.22.137.218:50365   40.126.28.14:443       ESTABLISHED     3424
+  TCP    172.22.137.218:50367   40.126.28.14:443       ESTABLISHED     3424
+  TCP    172.22.137.218:50391   130.213.27.178:443     TIME_WAIT       0
+  TCP    172.22.137.218:50393   204.79.197.203:80      ESTABLISHED     3092
+  TCP    172.22.137.218:50394   135.233.95.135:443     TIME_WAIT       0
+  TCP    172.22.137.218:50395   40.126.29.15:443       ESTABLISHED     3424
+  TCP    172.22.137.218:50397   23.219.160.232:80      ESTABLISHED     6864
+  TCP    172.22.137.218:50398   20.190.157.0:443       ESTABLISHED     3424
+  TCP    [::]:135               [::]:0                 LISTENING       956
+  TCP    [::]:445               [::]:0                 LISTENING       4
+  TCP    [::]:3389              [::]:0                 LISTENING       1036
+  TCP    [::]:7680              [::]:0                 LISTENING       412
+  TCP    [::]:49664             [::]:0                 LISTENING       692
+  TCP    [::]:49665             [::]:0                 LISTENING       528
+  TCP    [::]:49666             [::]:0                 LISTENING       1216
+  TCP    [::]:49667             [::]:0                 LISTENING       1260
+  TCP    [::]:49668             [::]:0                 LISTENING       2328
+  TCP    [::]:49669             [::]:0                 LISTENING       2824
+  TCP    [::]:49670             [::]:0                 LISTENING       3040
+  TCP    [::]:49743             [::]:0                 LISTENING       672
+  TCP    [::1]:42050            [::]:0                 LISTENING       4884
+  UDP    0.0.0.0:500            *:*                                    3032
+  UDP    0.0.0.0:3389           *:*                                    1036
+  UDP    0.0.0.0:4500           *:*                                    3032
+  UDP    0.0.0.0:5353           *:*                                    1860
+  UDP    0.0.0.0:5355           *:*                                    1860
+  UDP    127.0.0.1:1900         *:*                                    5724
+  UDP    127.0.0.1:49664        *:*                                    3628
+  UDP    127.0.0.1:62689        *:*                                    5724
+  UDP    172.22.137.218:137     *:*                                    4
+  UDP    172.22.137.218:138     *:*                                    4
+  UDP    172.22.137.218:1900    *:*                                    5724
+  UDP    172.22.137.218:62688   *:*                                    5724
+  UDP    [::]:500               *:*                                    3032
+  UDP    [::]:3389              *:*                                    1036
+  UDP    [::]:4500              *:*                                    3032
+  UDP    [::]:5353              *:*                                    1860
+  UDP    [::]:5355              *:*                                    1860
+  UDP    [::1]:1900             *:*                                    5724
+  UDP    [::1]:62687            *:*                                    5724
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:1900  *:*                                    5724
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:62686  *:*                                    5724

@@ -1,20 +1,29 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, Trash2, User } from 'lucide-react';
 import { usePointsStore } from '../../stores';
-import { POINT_CATEGORIES, MOCK_STUDENTS, ALL_SECTIONS, type PointEvent } from '../../mock-data';
+import { POINT_CATEGORIES, type PointEvent } from '../../mock-data';
 import { formatDate } from '../../lib';
+import { useAuthStore } from '../../store';
+
+const SECTION_OPTIONS = [
+  { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
+  { sectionId: 'sec-ns1-f26', label: 'ITSY 2301' },
+];
+
+interface RealStudent { email: string; username: string; firstName: string; lastName: string; courseId: string; }
 
 const CATEGORIES = Object.keys(POINT_CATEGORIES) as PointEvent['category'][];
 
 export default function PointsManager() {
   const { events, award, remove } = usePointsStore();
+  const { activeSection: _as } = useAuthStore();
 
   const [adding, setAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [filterSection, setFilterSection] = useState('all');
 
   // Award form state
-  const [selectedSection, setSelectedSection] = useState(ALL_SECTIONS[0].sectionId);
+  const [selectedSection, setSelectedSection] = useState(SECTION_OPTIONS[0].sectionId);
   const [selectedStudent, setSelectedStudent] = useState('');
   const [awardAll, setAwardAll] = useState(false);
   const [form, setForm] = useState({
@@ -22,10 +31,17 @@ export default function PointsManager() {
     label: '', points: 3, note: '',
   });
 
-  // Students enrolled in the selected section
-  const studentsInSection = MOCK_STUDENTS.filter(
-    (s) => s.enrolledSections.includes(selectedSection) && s.status === 'active'
-  );
+  // Real students from API
+  const [allStudents, setAllStudents] = useState<RealStudent[]>([]);
+  useEffect(() => {
+    fetch('/api/instructor/students')
+      .then((r) => r.ok ? r.json() : [])
+      .then(setAllStudents)
+      .catch(() => {});
+  }, []);
+
+  const studentsInSection = allStudents.filter((s) => s.courseId === selectedSection);
+
 
   // Filtered events for display
   const displayEvents = filterSection === 'all'
@@ -77,8 +93,8 @@ export default function PointsManager() {
             className="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
           >
             <option value="all">All Courses</option>
-            {ALL_SECTIONS.map((s) => (
-              <option key={s.sectionId} value={s.sectionId}>{s.courseCode}</option>
+            {SECTION_OPTIONS.map((s) => (
+              <option key={s.sectionId} value={s.sectionId}>{s.label}</option>
             ))}
           </select>
           {!adding && (
@@ -108,11 +124,12 @@ export default function PointsManager() {
                 onChange={(e) => { setSelectedSection(e.target.value); setSelectedStudent(''); setAwardAll(false); }}
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-amber-500"
               >
-                {ALL_SECTIONS.map((s) => (
-                  <option key={s.sectionId} value={s.sectionId}>{s.courseCode} — {s.title}</option>
+                {SECTION_OPTIONS.map((s) => (
+                  <option key={s.sectionId} value={s.sectionId}>{s.label}</option>
                 ))}
               </select>
             </div>
+
 
             {/* Student selector */}
             <div>
@@ -214,7 +231,7 @@ export default function PointsManager() {
         )}
         {displayEvents.map((event) => {
           const cat = POINT_CATEGORIES[event.category];
-          const section = ALL_SECTIONS.find((s) => s.sectionId === event.sectionId);
+          const section = SECTION_OPTIONS.find((s) => s.sectionId === event.sectionId);
           return (
             <div
               key={event.id}
@@ -229,7 +246,7 @@ export default function PointsManager() {
                   <span className="text-xs font-mono text-slate-500 shrink-0">{event.studentUsername}</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {cat.label} · {section?.courseCode ?? event.sectionId} · {formatDate(event.awardedAt)}
+                  {cat.label} · {section?.label ?? event.sectionId} · {formatDate(event.awardedAt)}
                   {event.note ? ` · ${event.note}` : ''}
                 </p>
               </div>

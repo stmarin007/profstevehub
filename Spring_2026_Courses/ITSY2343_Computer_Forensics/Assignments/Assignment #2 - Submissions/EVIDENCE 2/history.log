@@ -1,0 +1,18 @@
+cd Desktop
+mkdir EVIDENCE
+hostname > EVIDENCE\systeminfo.txt
+date /t >> EVIDENCE\systeminfo.txt
+time /t >> EVIDENCE\systeminfo.txt
+tasklist > EVIDENCE\activeapps.txt
+wmic product get name,version > EVIDENCE\inventory.html
+ipconfig > EVIDENCE\networkinfo.txt
+netstat -an >> EVIDENCE\networkinfo.txt
+tasklist > EVIDENCE\runningproc.txt
+systeminfo | find "Memory" > EVIDENCE\runningmem.txt
+wevtutil qe Security > EVIDENCE\userauth.log
+wevtutil qe Security /c:50 > EVIDENCE\userauth.log
+systeminfo | find "OS Name" > EVIDENCE\winver.txt
+systeminfo | find "OS Version" > EVIDENCE\winver.txt
+net user > EVIDENCE\userauth.log
+quser >> EVIDENCE\userauth.log
+doskey /history > EVIDENCE\history.log

@@ -1,0 +1,39 @@
+enp0s1: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
+        inet 192.168.64.7  netmask 255.255.255.0  broadcast 192.168.64.255
+        inet6 fd4d:5ba5:fcb2:8052:dcc9:41ff:fea6:d9e1  prefixlen 64  scopeid 0x0<global>
+        inet6 fe80::dcc9:41ff:fea6:d9e1  prefixlen 64  scopeid 0x20<link>
+        ether de:c9:41:a6:d9:e1  txqueuelen 1000  (Ethernet)
+        RX packets 1186  bytes 560556 (560.5 KB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 875  bytes 128067 (128.0 KB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+        inet 127.0.0.1  netmask 255.0.0.0
+        inet6 ::1  prefixlen 128  scopeid 0x10<host>
+        loop  txqueuelen 1000  (Local Loopback)
+        RX packets 438  bytes 36222 (36.2 KB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 438  bytes 36222 (36.2 KB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State      
+tcp        0      0 127.0.0.1:631           0.0.0.0:*               LISTEN     
+tcp        0      0 127.0.0.54:53           0.0.0.0:*               LISTEN     
+tcp        0      0 127.0.0.53:53           0.0.0.0:*               LISTEN     
+tcp6       0      0 ::1:631                 :::*                    LISTEN     
+udp        0      0 0.0.0.0:60332           0.0.0.0:*                          
+udp        0      0 192.168.64.7:3702       0.0.0.0:*                          
+udp        0      0 239.255.255.250:3702    0.0.0.0:*                          
+udp        0      0 127.0.0.54:53           0.0.0.0:*                          
+udp        0      0 127.0.0.53:53           0.0.0.0:*                          
+udp        0      0 127.0.0.1:323           0.0.0.0:*                          
+udp        0      0 0.0.0.0:53911           0.0.0.0:*                          
+udp        0      0 0.0.0.0:5353            0.0.0.0:*                          
+udp6       0      0 fe80::dcc9:41ff:fe:3702 :::*                               
+udp6       0      0 ff02::c:3702            :::*                               
+udp6       0      0 ::1:323                 :::*                               
+udp6       0      0 :::37667                :::*                               
+udp6       0      0 :::46203                :::*                               
+udp6       0      0 :::5353                 :::*                               

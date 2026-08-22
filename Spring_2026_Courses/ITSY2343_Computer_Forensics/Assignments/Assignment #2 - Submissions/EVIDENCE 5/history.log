@@ -1,0 +1,41 @@
+cd %USERPROFILE%\Desktop
+mkdir EVIDENCE
+cls
+hostname > %USERPROFILE%\Desktop\EVIDENCE\systeminfo.txt
+cls
+cd ..
+cls
+sethostname: Use the Network Control Panel Applet to set hostname.
+hostname -s is not supported.
+cd ..
+cls
+hostname > %USERPROFILE%\Desktop\EVIDENCE\systeminfo.txt
+cls
+echo %COMPUTERNAME% > EVIDENCE\systeminfo.txt
+dir
+CD %USERPROFILE%\Desktop
+dir
+cls
+echo %COMPUTERNAME% > EVIDENCE\systeminfo.txt
+WHOAMI >> EVIDENCE\systeminfo.txt
+DATE /t >> EVIDENCE\systeminfo.txt
+TIME /t >> EVIDENCE\systeminfo.txt
+cls
+TASKLIST > EVIDENCE\activeapps.txt
+cls
+WMIC product get Name,Version /format:htable > EVIDENCE\inventory.html
+cls
+IPCONFIG > EVIDENCE\networkinfo.txt
+cls
+NETSTAT -an >> EVIDENCE\networkinfo.txt
+cls
+TASKLIST > EVIDENCE\runningproc.txt
+cls
+SYSTEMINFO | FINDSTR "Total Physical Memory" > EVIDENCE\runningmem.txt
+SYSTEMINFO | FINDSTR "Available Physical Memory" >> EVIDENCE\runningmem.txt
+cls
+WEVTUTIL qe Security /c:20 /rd:true /f:text > EVIDENCE\userauth.log
+cls
+VER > EVIDENCE\winversion.txt
+cls
+DOSKEY /HISTORY > EVIDENCE\history.log

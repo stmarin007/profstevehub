@@ -1,0 +1,7 @@
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           790M  2.0M  788M   1% /run
+/dev/sda2        20G  9.3G  9.3G  51% /
+tmpfs           3.9G     0  3.9G   0% /dev/shm
+tmpfs           5.0M  8.0K  5.0M   1% /run/lock
+tmpfs           790M  132K  790M   1% /run/user/1000
+/dev/sr0        100M  100M     0 100% /media/student/CDROM1

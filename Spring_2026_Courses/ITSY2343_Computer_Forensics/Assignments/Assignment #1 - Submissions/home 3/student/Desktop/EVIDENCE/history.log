@@ -1,0 +1,36 @@
+    1  whoami
+    2  df -h
+    3  df -h > ~/Desktop/EVIDENCE/diskspace.txt
+    4  clear
+    5  whoami
+    6  df -h
+    7  df -h > ~/Desktop/EVIDENCE/diskspace.txt
+    8  del
+    9  clear
+   10  whoami
+   11  df -h
+   12  mkdir -p ~/Desktop/EVIDENCE
+   13  df -h > ~/Desktop/EVIDENCE/diskspace.txt
+   14  mkdir -p ~/Desktop/EVIDENCE
+   15  cat ~/Desktop/EVIDENCE/diskspace.tx
+   16  cat ~/Desktop/EVIDENCE/diskspace.txt
+   17  hostname > ~/Desktop/EVIDENCE/systeminfo.txt
+   18  date >> ~/Desktop/EVIDENCE/systeminfo.txt
+   19  timedatectl >> ~/Desktop/EVIDENCE/systeminfo.tx
+   20  timedatectl >> ~/Desktop/EVIDENCE/systeminfo.txt
+   21  cat ~/Desktop/EVIDENCE/systeminfo.txt
+   22  ls -al
+   23  hostname > ~/Desktop/EVIDENCE/systeminfo.txt
+   24  date >> ~/Desktop/EVIDENCE/systeminfo.txt
+   25  timedatectl >> ~/Desktop/EVIDENCE/systeminfo.txt
+   26  uptime >> ~/Desktop/EVIDENCE/systeminfo.txt
+   27  ip a > ~/Desktop/EVIDENCE/networkinfo.txt
+   28  ss -tulnp >> ~/Desktop/EVIDENCE/networkinfo.txt
+   29  ps aux > ~/Desktop/EVIDENCE/runningproc.txt
+   30  lsmod > ~/Desktop/EVIDENCE/loadedmodules.txt
+   31  clear
+   32  lsmod > ~/Desktop/EVIDENCE/loadedmodules.txt
+   33  cat /var/log/auth.log > ~/Desktop/EVIDENCE/userauth.log
+   34  uname -a > ~/Desktop/EVIDENCE/systemversion.txt
+   35  >>history ~/Desktop/EVIDENCE/history.log
+   36  history > ~/Desktop/EVIDENCE/history.log

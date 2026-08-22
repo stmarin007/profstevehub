@@ -1,0 +1,71 @@
+
+Windows IP Configuration
+
+
+Ethernet adapter Ethernet0:
+
+   Connection-specific DNS Suffix  . : 
+   Link-local IPv6 Address . . . . . : fe80::2544:b17e:21a0:ccca%10
+   IPv4 Address. . . . . . . . . . . : 192.168.1.24
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:3389           0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:5040           0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49664          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49665          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49666          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49667          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49668          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49669          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49670          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:62574          0.0.0.0:0              LISTENING
+  TCP    192.168.1.24:139       0.0.0.0:0              LISTENING
+  TCP    192.168.1.24:62467     104.208.203.90:443     ESTABLISHED
+  TCP    192.168.1.24:62703     104.208.203.90:443     ESTABLISHED
+  TCP    192.168.1.24:62805     172.66.2.5:80          CLOSE_WAIT
+  TCP    192.168.1.24:62808     13.107.213.254:443     CLOSE_WAIT
+  TCP    192.168.1.24:63022     23.219.160.13:443      CLOSE_WAIT
+  TCP    192.168.1.24:63023     13.107.253.57:443      CLOSE_WAIT
+  TCP    192.168.1.24:63069     184.29.36.91:80        TIME_WAIT
+  TCP    192.168.1.24:63070     23.11.33.159:80        TIME_WAIT
+  TCP    192.168.1.24:63071     23.11.33.159:80        TIME_WAIT
+  TCP    [::]:135               [::]:0                 LISTENING
+  TCP    [::]:445               [::]:0                 LISTENING
+  TCP    [::]:3389              [::]:0                 LISTENING
+  TCP    [::]:49664             [::]:0                 LISTENING
+  TCP    [::]:49665             [::]:0                 LISTENING
+  TCP    [::]:49666             [::]:0                 LISTENING
+  TCP    [::]:49667             [::]:0                 LISTENING
+  TCP    [::]:49668             [::]:0                 LISTENING
+  TCP    [::]:49669             [::]:0                 LISTENING
+  TCP    [::]:49670             [::]:0                 LISTENING
+  TCP    [::]:62574             [::]:0                 LISTENING
+  TCP    [::1]:42050            [::]:0                 LISTENING
+  UDP    0.0.0.0:500            *:*                    
+  UDP    0.0.0.0:3389           *:*                    
+  UDP    0.0.0.0:4500           *:*                    
+  UDP    0.0.0.0:5050           *:*                    
+  UDP    0.0.0.0:5353           *:*                    
+  UDP    0.0.0.0:5355           *:*                    
+  UDP    127.0.0.1:1900         *:*                    
+  UDP    127.0.0.1:63884        *:*                    
+  UDP    127.0.0.1:64737        *:*                    
+  UDP    192.168.1.24:137       *:*                    
+  UDP    192.168.1.24:138       *:*                    
+  UDP    192.168.1.24:1900      *:*                    
+  UDP    192.168.1.24:63883     *:*                    
+  UDP    [::]:500               *:*                    
+  UDP    [::]:3389              *:*                    
+  UDP    [::]:4500              *:*                    
+  UDP    [::]:5353              *:*                    
+  UDP    [::]:5355              *:*                    
+  UDP    [::1]:1900             *:*                    
+  UDP    [::1]:63882            *:*                    
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:1900  *:*                    
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:63881  *:*                    

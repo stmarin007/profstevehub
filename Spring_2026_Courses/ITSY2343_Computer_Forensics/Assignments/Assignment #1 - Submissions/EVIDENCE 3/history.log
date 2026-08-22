@@ -1,0 +1,89 @@
+    1  mkdir EVIDENCE
+    2  LS
+    3  ls
+    4  df
+    5  df > EVIDENCE/
+    6  ld
+    7  ls
+    8  cd EVIDENCE/
+    9  DF
+   10  df
+   11  df > diskspace.txt
+   12  ls
+   13  cd ..
+   14  ls
+   15  free 
+   16  cd EVIDENCE/
+   17  free > freemem.txt
+   18  ls
+   19  echo hostname
+   20* 
+   21  echo date
+   22  echo time
+   23  echo hostname > systeminfo.txt
+   24  ls
+   25  cat systeminfo.txt
+   26  cat freemem.txt
+   27  cat diskspace.txt 
+   28  echo date & time > systeminfo.txt 
+   29  cat systeminfo.txt 
+   30  echo hostname > systeminfo.txt
+   31  cat systeminfo.txt 
+   32  echo timedatectl >> systeminfo.txt 
+   33  cat systeminfo.txt 
+   34  rm systeminfo.txt 
+   35  ls
+   36  hostname
+   37  hostname > systeminfo.txt
+   38  cat systeminfo.txt 
+   39  date & time
+   40  date & time >> systeminfo.txt 
+   41  cat systeminfo.txt 
+   42  timedatectl
+   43  date
+   44  date >> systeminfo.txt 
+   45  cat systeminfo.txt 
+   46  cat /etc/timezone
+   47  cat /etc/timezone >> systeminfo.txt 
+   48  cat systeminfo.txt 
+   49  cat diskspace.txt 
+   50  uptime
+   51  uptime >> systeminfo.txt 
+   52  cat systeminfo.txt 
+   53  ip
+   54  ip addr show
+   55  ip addr show > networkinfo.txt
+   56  cat networkinfo.txt 
+   57  netstat
+   58  apt install net-tools
+   59  sudo apt install net-tools
+   60  netstat
+   61  netstat >> networkinfo.txt 
+   62  cat networkinfo.txt 
+   63  nmap
+   64  sudo apt install nmap
+   65  nmap
+   66  lsof > runningproc.txt
+   67  cat runningproc.txt 
+   68  cls
+   69  clear
+   70  cat runningproc.txt 
+   71  lsmod
+   72  lsmod > loadedmodules.txt
+   73  cat loadedmodules.txt 
+   74  clear
+   75  id
+   76  ausearch
+   77  cat runningproc.txt 
+   78  rm runningproc.txt 
+   79  ls
+   80  ps
+   81  ps > runningproc.txt
+   82  cat runningproc.txt 
+   83  cat /var/log/auth.log 
+   84  cat /var/log/auth.log  > userauth.log
+   85  cat /proc/version
+   86  cat /proc/version >linuxvs.txt
+   87  cat linuxvs.txt 
+   88  history
+   89  history > history.log

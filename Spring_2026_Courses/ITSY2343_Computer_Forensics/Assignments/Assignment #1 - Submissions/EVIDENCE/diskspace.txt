@@ -1,0 +1,12 @@
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           1.5G  2.1M  1.5G   1% /run
+/dev/vda2        62G   11G   49G  18% /
+tmpfs           3.7G     0  3.7G   0% /dev/shm
+efivarfs        256K   25K  232K  10% /sys/firmware/efi/efivars
+tmpfs           5.0M  8.0K  5.0M   1% /run/lock
+tmpfs           1.0M     0  1.0M   0% /run/credentials/systemd-journald.service
+tmpfs           1.0M     0  1.0M   0% /run/credentials/systemd-resolved.service
+/dev/vda1       1.1G  6.6M  1.1G   1% /boot/efi
+tmpfs           3.7G   16M  3.6G   1% /tmp
+tmpfs           1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyAMA0.service
+tmpfs           741M  136K  740M   1% /run/user/1000

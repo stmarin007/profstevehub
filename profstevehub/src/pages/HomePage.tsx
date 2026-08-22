@@ -1,9 +1,7 @@
-import { MOCK_MODULES } from '../mock-data';
 import { useAuthStore } from '../store';
 import { useScheduleStore, useAnnouncementStore } from '../stores';
 import { formatDate, formatTime, isToday, daysUntil } from '../lib';
-import { BookOpen, Calendar, ChevronRight, Bell, Clock, AlertTriangle } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Calendar, Bell, Clock, AlertTriangle } from 'lucide-react';
 
 function greeting() {
   const h = new Date().getHours();
@@ -23,52 +21,24 @@ const typeColors: Record<string, string> = {
 
 export default function HomePage() {
   const { user, activeSection } = useAuthStore();
-  const navigate = useNavigate();
   const sectionId = activeSection?.sectionId ?? '';
   const { items: allSchedule } = useScheduleStore();
   const { items: allAnnouncements } = useAnnouncementStore();
-  // Scope everything to the active course
   const scheduleItems = allSchedule.filter((s) => s.sectionId === sectionId);
   const announcements = allAnnouncements.filter((a) => a.sectionId === sectionId);
   const todayItems = scheduleItems.filter((s) => isToday(s.startsAt));
   const dueSoon = scheduleItems.filter((s) => s.dueAt && daysUntil(s.dueAt) >= 0 && daysUntil(s.dueAt) <= 7);
-  const sectionModules = MOCK_MODULES.filter((m) => m.sectionId === sectionId);
-  const currentModule = sectionModules.find((m) => m.completed > 0 && m.completed < m.lessonCount);
-  const progress = currentModule ? Math.round((currentModule.completed / currentModule.lessonCount) * 100) : 0;
-
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-100">{greeting()}, <span className="font-mono text-cyan-400">{user?.username}</span></h1>
+        <h1 className="text-2xl font-bold text-slate-100">{greeting()}, <span className="text-cyan-400">{user?.firstName} {user?.lastName}</span></h1>
         <div className="flex items-center gap-2 mt-1">
           <span className="text-xs bg-blue-600/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full font-medium">{activeSection?.courseCode}</span>
           <span className="text-slate-400 text-sm">{activeSection?.title} — {activeSection?.term}</span>
         </div>
       </div>
-
-      {/* Continue Learning */}
-      {currentModule && (
-        <div className="bg-gradient-to-br from-blue-600/20 to-slate-800 rounded-2xl border border-blue-500/30 p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1">
-              <p className="text-xs text-blue-300 font-semibold uppercase tracking-wider mb-1">Continue Learning</p>
-              <h2 className="text-lg font-bold text-slate-100 mb-1">Module {currentModule.number}: {currentModule.title}</h2>
-              <p className="text-sm text-slate-400 mb-3">{currentModule.completed} of {currentModule.lessonCount} lessons complete</p>
-              <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden mb-3">
-                <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${progress}%` }} />
-              </div>
-              <button onClick={() => navigate('/learn')} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
-                Continue <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="hidden sm:flex bg-blue-600/20 rounded-xl p-3">
-              <BookOpen className="w-8 h-8 text-blue-400" />
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Today */}

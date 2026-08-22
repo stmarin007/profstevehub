@@ -1,20 +1,28 @@
-import { MOCK_MILESTONES, POINT_CATEGORIES } from '../mock-data';
+import { POINT_CATEGORIES } from '../mock-data';
 import { usePointsStore } from '../stores';
 import { useAuthStore } from '../store';
 import { formatDate } from '../lib';
 import { Star, TrendingUp, Zap } from 'lucide-react';
 
+// Real milestone tiers — actual course policy, not sample data
+const MILESTONES = [
+  { threshold: 10,  label: 'Rookie Defender',  icon: '🛡️',  bonus: false },
+  { threshold: 25,  label: 'Cyber Analyst',     icon: '🔍',  bonus: false },
+  { threshold: 50,  label: 'Threat Hunter',     icon: '🎯',  bonus: false },
+  { threshold: 75,  label: 'Red Team Operator', icon: '💀',  bonus: false },
+  { threshold: 100, label: 'Elite Defender',    icon: '🏆',  bonus: true  },
+];
+
 export default function ExtraPointsPage() {
   const { user, activeSection } = useAuthStore();
   const { events: allEvents } = usePointsStore();
-  // Scope to this course + this student (instructors see all students in this section)
   const isInstructor = user?.role === 'instructor';
   const events = allEvents.filter((e) =>
     e.sectionId === (activeSection?.sectionId ?? '') &&
     (isInstructor || e.studentUsername === (user?.username ?? ''))
   );
   const total = events.reduce((sum, e) => sum + e.points, 0);
-  const nextMilestone = MOCK_MILESTONES.find((m) => !m.unlocked);
+  const nextMilestone = MILESTONES.find((m) => total < m.threshold);
   const progressToNext = nextMilestone
     ? Math.min(100, Math.round((total / nextMilestone.threshold) * 100))
     : 100;
@@ -22,6 +30,7 @@ export default function ExtraPointsPage() {
     acc[e.category] = (acc[e.category] || 0) + e.points;
     return acc;
   }, {});
+
 
   return (
     <div className="space-y-6">
@@ -108,15 +117,16 @@ export default function ExtraPointsPage() {
             <h3 className="font-semibold text-slate-100">Milestones</h3>
           </div>
           <div className="space-y-2">
-            {MOCK_MILESTONES.map((m) => {
-              const isEliteDefender = m.label === 'Elite Defender';
+            {MILESTONES.map((m) => {
+              const unlocked = total >= m.threshold;
+              const isElite = m.bonus;
               return (
                 <div
                   key={m.threshold}
                   className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                    isEliteDefender
+                    isElite
                       ? 'bg-gradient-to-r from-amber-500/15 to-yellow-500/10 border-amber-400/50 ring-1 ring-amber-400/20'
-                      : m.unlocked
+                      : unlocked
                       ? 'bg-amber-500/10 border-amber-500/30'
                       : 'bg-slate-900 border-slate-700 opacity-50'
                   }`}
@@ -124,16 +134,16 @@ export default function ExtraPointsPage() {
                   <span className="text-xl w-7 text-center">{m.icon}</span>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className={`text-sm font-semibold ${m.unlocked ? 'text-slate-100' : 'text-slate-400'}`}>{m.label}</p>
-                      {isEliteDefender && (
+                      <p className={`text-sm font-semibold ${unlocked ? 'text-slate-100' : 'text-slate-400'}`}>{m.label}</p>
+                      {isElite && (
                         <span className="text-xs font-bold text-yellow-300 bg-yellow-500/20 px-2 py-0.5 rounded-full border border-yellow-400/40">
                           +5% Final Grade
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500">{m.threshold} pts{isEliteDefender ? ' — highest achievement' : ''}</p>
+                    <p className="text-xs text-slate-500">{m.threshold} pts{isElite ? ' — highest achievement' : ''}</p>
                   </div>
-                  {m.unlocked && (
+                  {unlocked && (
                     <span className="text-xs font-bold text-amber-400 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30 shrink-0">
                       ✓ Unlocked
                     </span>
@@ -142,6 +152,7 @@ export default function ExtraPointsPage() {
               );
             })}
           </div>
+
         </div>
       </div>
 

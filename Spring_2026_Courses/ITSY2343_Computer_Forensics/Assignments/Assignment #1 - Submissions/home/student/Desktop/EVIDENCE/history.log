@@ -1,0 +1,19 @@
+    1  mkdir ~/Desktop/EVIDENCE
+    2  dir
+    3  cd Desktop
+    4  dir
+    5  cd ..
+    6  df -h ~/Desktop/EVIDENCE/diskspace.txt
+    7  df -h > ~/Desktop/EVIDENCE/diskspace.txt
+    8  free -h > ~/Desktop/EVIDENCE/freemem.txt
+    9  hostname > ~/Desktop/EVIDENCE/systeminfo.txt
+   10  date >> ~/Desktop/EVIDENCE/systeminfo.txt
+   11  timedatectl | grep "Time zone" >> ~/Desktop/EVIDENCE/systeminfo.txt
+   12  uptime >> ~/Desktop/EVIDENCE/systeminfo.txt
+   13  ip a > ~/Desktop/EVIDENCE/networkinfo.txt
+   14  ss -tuln >> ~/Desktop/EVIDENCE/networkinfo.txt 
+   15  ps aux > ~/Desktop/EVIDENCE/runningproc.txt
+   16  lsmod > ~/Desktop/EVIDENCE/loadedmodules.txt
+   17  cp /var/log/auth.log ~/Desktop/EVIDENCE/userauth.log
+   18  uname -a > ~/Desktop/EVIDENCE/linux_version.txt
+   19  history > ~/Desktop/EVIDENCE/history.log

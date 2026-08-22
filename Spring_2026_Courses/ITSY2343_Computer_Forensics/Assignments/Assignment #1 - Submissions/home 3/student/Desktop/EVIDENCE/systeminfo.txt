@@ -1,0 +1,10 @@
+student-VMware-Virtual-Platform
+Sun Apr 12 10:36:35 AM CDT 2026
+               Local time: Sun 2026-04-12 10:36:35 CDT
+           Universal time: Sun 2026-04-12 15:36:35 UTC
+                 RTC time: Sun 2026-04-12 15:36:35
+                Time zone: America/Chicago (CDT, -0500)
+System clock synchronized: no
+              NTP service: active
+          RTC in local TZ: no
+ 10:38:31 up 32 min,  1 user,  load average: 0.08, 0.10, 0.13

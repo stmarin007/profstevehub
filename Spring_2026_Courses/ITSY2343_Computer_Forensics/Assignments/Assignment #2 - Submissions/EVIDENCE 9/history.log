@@ -1,0 +1,28 @@
+cd C:\Users\John Doe\Desktop
+mkdir EVIDENCE
+hostname >> EVIDENCE\systeminfo.txt
+date /t >> EVIDENCE\systeminfo.txt
+time /t >> EVIDENCE\systeminfo.txt
+tasklist >> EVIDENCE\activeapps.txt
+echo ^<html^> >> EVIDENCE\inventory.html
+echo ^<body^> >> EVIDENCE\inventory.html
+echo ^<h1^>Installed Applications^</h1^> >> EVIDENCE\inventory.html
+echo ^<pre^> >> EVIDENCE\inventory.html
+wmic product get name,version >> EVIDENCE\inventory.html
+echo ^</pre^> >> EVIDENCE\inventory.html
+notepad EVIDENCE\inventory.html
+echo ^</pre^> >> EVIDENCE\inventory.html
+echo ^</body^> >> EVIDENCE\inventory.html
+echo ^</html^> >> EVIDENCE\inventory.html
+clear
+del
+clr
+clear
+cls
+ipconfig >> EVIDENCE\networkinfo.txt
+netstat -an >> EVIDENCE\networkinfo.txt
+tasklist /v >> EVIDENCE\runningproc.txt
+systeminfo | findstr /C:"Total Physical Memory" /C:"Available Physical Memory" >> EVIDENCE\runningmem.txt
+wevtutil qe Security /q:"*[System[EventID=4624 or EventID=4625]]" /f:text /c:50 >> EVIDENCE\userauth.log
+systeminfo | findstr /C:"OS Name" /C:"OS Version" >> EVIDENCE\winversion.txt
+doskey /history >> EVIDENCE\history.log

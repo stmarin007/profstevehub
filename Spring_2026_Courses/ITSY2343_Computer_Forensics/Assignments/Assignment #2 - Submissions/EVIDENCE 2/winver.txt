@@ -1,0 +1,2 @@
+OS Version:                10.0.18363 N/A Build 18363
+BIOS Version:              Phoenix Technologies LTD 6.00, 11/12/2020

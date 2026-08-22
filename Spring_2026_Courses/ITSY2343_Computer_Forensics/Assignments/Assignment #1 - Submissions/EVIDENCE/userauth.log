@@ -1,0 +1,106 @@
+2026-04-19T21:06:09.512364+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: New seat seat0.
+2026-04-19T21:06:09.515944+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: Watching system buttons on /dev/input/event0 (Power Button)
+2026-04-19T21:06:09.515973+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: Watching system buttons on /dev/input/event3 (QEMU QEMU USB Keyboard)
+2026-04-19T21:06:09.665887+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Loading rules from directory /etc/polkit-1/rules.d
+2026-04-19T21:06:09.667243+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Loading rules from directory /run/polkit-1/rules.d
+2026-04-19T21:06:09.667591+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Error opening rules directory: Error opening directory “/run/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
+2026-04-19T21:06:09.667613+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Loading rules from directory /usr/local/share/polkit-1/rules.d
+2026-04-19T21:06:09.667626+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Error opening rules directory: Error opening directory “/usr/local/share/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
+2026-04-19T21:06:09.667640+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Loading rules from directory /usr/share/polkit-1/rules.d
+2026-04-19T21:06:09.701440+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Finished loading, compiling and executing 18 rules
+2026-04-19T21:06:09.705027+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Acquired the name org.freedesktop.PolicyKit1 on the system bus
+2026-04-19T21:06:10.725311+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: new group: name=bilo, GID=1000
+2026-04-19T21:06:10.725422+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: new user: name=bilo, UID=1000, GID=1000, home=/home/bilo, shell=/bin/bash, from=none
+2026-04-19T21:06:10.726798+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'adm'
+2026-04-19T21:06:10.726821+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'cdrom'
+2026-04-19T21:06:10.726834+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'sudo'
+2026-04-19T21:06:10.726845+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'dip'
+2026-04-19T21:06:10.727031+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'plugdev'
+2026-04-19T21:06:10.727056+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'users'
+2026-04-19T21:06:10.727313+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to group 'lpadmin'
+2026-04-19T21:06:10.727336+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'adm'
+2026-04-19T21:06:10.727347+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'cdrom'
+2026-04-19T21:06:10.727361+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'sudo'
+2026-04-19T21:06:10.727377+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'dip'
+2026-04-19T21:06:10.727389+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'plugdev'
+2026-04-19T21:06:10.727405+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'users'
+2026-04-19T21:06:10.727418+00:00 bilo-QEMU-Virtual-Machine useradd[5707]: add 'bilo' to shadow group 'lpadmin'
+2026-04-19T21:06:10.763220+00:00 bilo-QEMU-Virtual-Machine passwd[5721]: password for 'bilo' changed by 'root'
+2026-04-19T21:06:22.462415+00:00 bilo-QEMU-Virtual-Machine gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm-greeter(uid=60578) by (uid=0)
+2026-04-19T21:06:22.472911+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: New session c1 of user gdm-greeter.
+2026-04-19T21:06:22.515253+00:00 bilo-QEMU-Virtual-Machine (systemd): pam_unix(systemd-user:session): session opened for user gdm-greeter(uid=60578) by gdm-greeter(uid=0)
+2026-04-19T21:06:22.517625+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: New session 1 of user gdm-greeter.
+2026-04-19T21:06:24.092764+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Registered Authentication Agent for unix-session:c1 (system bus name :1.41 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-19T21:06:32.304843+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unable to locate daemon control file
+2026-04-19T21:06:32.305005+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: stashed password to try later in open session
+2026-04-19T21:06:32.319510+00:00 bilo-QEMU-Virtual-Machine gdm-password]: pam_unix(gdm-password:session): session opened for user bilo(uid=1000) by bilo(uid=0)
+2026-04-19T21:06:32.333822+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: New session 2 of user bilo.
+2026-04-19T21:06:32.354542+00:00 bilo-QEMU-Virtual-Machine (systemd): pam_unix(systemd-user:session): session opened for user bilo(uid=1000) by bilo(uid=0)
+2026-04-19T21:06:32.356362+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: New session 3 of user bilo.
+2026-04-19T21:06:32.503978+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T21:06:34.203817+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Registered Authentication Agent for unix-session:2 (system bus name :1.93 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-19T21:06:35.032264+00:00 bilo-QEMU-Virtual-Machine polkitd[5147]: Unregistered Authentication Agent for unix-session:c1 (system bus name :1.41, object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8) (disconnected from bus)
+2026-04-19T21:06:36.469002+00:00 bilo-QEMU-Virtual-Machine gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm-greeter
+2026-04-19T21:06:36.479482+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: Session c1 logged out. Waiting for processes to exit.
+2026-04-19T21:06:36.486749+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: Removed session c1.
+2026-04-19T21:06:37.671024+00:00 bilo-QEMU-Virtual-Machine pkexec: pam_unix(polkit-1:session): session opened for user root(uid=0) by bilo(uid=1000)
+2026-04-19T21:06:37.672423+00:00 bilo-QEMU-Virtual-Machine pkexec[7858]: bilo: Executing command [USER=root] [TTY=unknown] [CWD=/home/bilo] [COMMAND=/usr/lib/update-notifier/package-system-locked]
+2026-04-19T21:06:46.685468+00:00 bilo-QEMU-Virtual-Machine systemd-logind[5173]: Removed session 1.
+2026-04-19T21:06:46.685648+00:00 bilo-QEMU-Virtual-Machine (sd-pam): pam_unix(systemd-user:session): session closed for user gdm-greeter
+2026-04-19T21:15:01.384324+00:00 bilo-QEMU-Virtual-Machine CRON[8327]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:15:01.392055+00:00 bilo-QEMU-Virtual-Machine CRON[8327]: pam_unix(cron:session): session closed for user root
+2026-04-19T21:16:27.730551+00:00 bilo-QEMU-Virtual-Machine gnome-keyring-daemon[6607]: couldn't initialize slot with master password: The password or PIN is incorrect
+2026-04-19T21:16:27.732346+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T21:17:01.413696+00:00 bilo-QEMU-Virtual-Machine CRON[8425]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:17:01.417696+00:00 bilo-QEMU-Virtual-Machine CRON[8425]: pam_unix(cron:session): session closed for user root
+2026-04-19T21:25:01.478365+00:00 bilo-QEMU-Virtual-Machine CRON[8454]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:25:01.481879+00:00 bilo-QEMU-Virtual-Machine CRON[8454]: pam_unix(cron:session): session closed for user root
+2026-04-19T21:25:40.141577+00:00 bilo-QEMU-Virtual-Machine gnome-keyring-daemon[6607]: couldn't initialize slot with master password: The password or PIN is incorrect
+2026-04-19T21:25:40.145286+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T21:30:01.518095+00:00 bilo-QEMU-Virtual-Machine CRON[8557]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:30:01.521336+00:00 bilo-QEMU-Virtual-Machine CRON[8557]: pam_unix(cron:session): session closed for user root
+2026-04-19T21:35:01.543409+00:00 bilo-QEMU-Virtual-Machine CRON[8616]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:35:01.545228+00:00 bilo-QEMU-Virtual-Machine CRON[8616]: pam_unix(cron:session): session closed for user root
+2026-04-19T21:37:55.351790+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session opened for user root(uid=0) by bilo(uid=1000)
+2026-04-19T21:37:55.358004+00:00 bilo-QEMU-Virtual-Machine sudo: bilo : TTY=/dev/pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/find -type d -name EVIDENCE
+2026-04-19T21:37:55.984527+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session closed for user root
+2026-04-19T21:45:01.598874+00:00 bilo-QEMU-Virtual-Machine CRON[8966]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:45:01.604843+00:00 bilo-QEMU-Virtual-Machine CRON[8966]: pam_unix(cron:session): session closed for user root
+2026-04-19T21:54:00.895887+00:00 bilo-QEMU-Virtual-Machine gnome-keyring-daemon[6607]: couldn't initialize slot with master password: The password or PIN is incorrect
+2026-04-19T21:54:00.897507+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T21:55:01.642935+00:00 bilo-QEMU-Virtual-Machine CRON[9354]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T21:55:01.646617+00:00 bilo-QEMU-Virtual-Machine CRON[9354]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:03:01.411597+00:00 bilo-QEMU-Virtual-Machine gnome-keyring-daemon[6607]: couldn't initialize slot with master password: The password or PIN is incorrect
+2026-04-19T22:03:01.416197+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T22:05:01.682622+00:00 bilo-QEMU-Virtual-Machine CRON[9500]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:05:01.686095+00:00 bilo-QEMU-Virtual-Machine CRON[9500]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:15:01.727469+00:00 bilo-QEMU-Virtual-Machine CRON[9674]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:15:01.731655+00:00 bilo-QEMU-Virtual-Machine CRON[9674]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:17:01.757679+00:00 bilo-QEMU-Virtual-Machine CRON[9682]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:17:01.767257+00:00 bilo-QEMU-Virtual-Machine CRON[9682]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:24:13.304702+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session opened for user root(uid=0) by bilo(uid=1000)
+2026-04-19T22:24:13.314631+00:00 bilo-QEMU-Virtual-Machine sudo: bilo : TTY=/dev/pts/0 ; PWD=/home/bilo ; USER=root ; COMMAND=/usr/bin/apt install net-tools
+2026-04-19T22:24:17.037856+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session closed for user root
+2026-04-19T22:24:36.000290+00:00 bilo-QEMU-Virtual-Machine pkexec: pam_unix(polkit-1:session): session opened for user root(uid=0) by bilo(uid=1000)
+2026-04-19T22:24:36.001319+00:00 bilo-QEMU-Virtual-Machine pkexec[9976]: bilo: Executing command [USER=root] [TTY=unknown] [CWD=/home/bilo] [COMMAND=/usr/lib/update-notifier/package-system-locked]
+2026-04-19T22:25:01.791360+00:00 bilo-QEMU-Virtual-Machine CRON[9986]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:25:01.794898+00:00 bilo-QEMU-Virtual-Machine CRON[9986]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:30:01.818762+00:00 bilo-QEMU-Virtual-Machine CRON[10033]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:30:01.821077+00:00 bilo-QEMU-Virtual-Machine CRON[10033]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:32:14.749663+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session opened for user root(uid=0) by bilo(uid=1000)
+2026-04-19T22:32:14.753558+00:00 bilo-QEMU-Virtual-Machine sudo: bilo : TTY=/dev/pts/0 ; PWD=/home/bilo ; USER=root ; COMMAND=/usr/bin/netstat -tuln
+2026-04-19T22:32:14.753654+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session closed for user root
+2026-04-19T22:33:33.574475+00:00 bilo-QEMU-Virtual-Machine dbus-daemon[5139]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+2026-04-19T22:34:05.573064+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session opened for user root(uid=0) by bilo(uid=1000)
+2026-04-19T22:34:05.576443+00:00 bilo-QEMU-Virtual-Machine sudo: bilo : TTY=/dev/pts/0 ; PWD=/home/bilo ; USER=root ; COMMAND=/usr/bin/netstat -tuln
+2026-04-19T22:34:05.583417+00:00 bilo-QEMU-Virtual-Machine sudo: pam_unix(sudo:session): session closed for user root
+2026-04-19T22:35:01.859334+00:00 bilo-QEMU-Virtual-Machine CRON[10301]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:35:01.861343+00:00 bilo-QEMU-Virtual-Machine CRON[10301]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:45:01.905374+00:00 bilo-QEMU-Virtual-Machine CRON[10344]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:45:01.911387+00:00 bilo-QEMU-Virtual-Machine CRON[10344]: pam_unix(cron:session): session closed for user root
+2026-04-19T22:45:58.492875+00:00 bilo-QEMU-Virtual-Machine gnome-keyring-daemon[6607]: couldn't initialize slot with master password: The password or PIN is incorrect
+2026-04-19T22:45:58.497373+00:00 bilo-QEMU-Virtual-Machine gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T22:55:01.976810+00:00 bilo-QEMU-Virtual-Machine CRON[10696]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T22:55:01.981645+00:00 bilo-QEMU-Virtual-Machine CRON[10696]: pam_unix(cron:session): session closed for user root
+2026-04-19T23:05:01.062932+00:00 bilo-QEMU-Virtual-Machine CRON[10860]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T23:05:01.068489+00:00 bilo-QEMU-Virtual-Machine CRON[10860]: pam_unix(cron:session): session closed for user root

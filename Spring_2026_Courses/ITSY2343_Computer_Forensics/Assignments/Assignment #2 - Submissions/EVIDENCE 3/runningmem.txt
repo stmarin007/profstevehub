@@ -1,0 +1,5 @@
+Total Physical Memory:     4,095 MB
+Available Physical Memory: 2,180 MB
+Virtual Memory: Max Size:  5,503 MB
+Virtual Memory: Available: 3,702 MB
+Virtual Memory: In Use:    1,801 MB

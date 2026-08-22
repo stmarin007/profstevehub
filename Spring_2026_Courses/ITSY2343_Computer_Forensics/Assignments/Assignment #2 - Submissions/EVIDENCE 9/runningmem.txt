@@ -1,0 +1,2 @@
+Total Physical Memory:     4,095 MB
+Available Physical Memory: 2,342 MB

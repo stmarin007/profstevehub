@@ -1,0 +1,709 @@
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host noprefixroute 
+       valid_lft forever preferred_lft forever
+2: ens33: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+    link/ether 00:0c:29:37:62:bd brd ff:ff:ff:ff:ff:ff
+    altname enp2s1
+    inet 192.168.1.121/24 brd 192.168.1.255 scope global dynamic noprefixroute ens33
+       valid_lft 84559sec preferred_lft 84559sec
+    inet6 2600:1702:5f08:6c00:954:72f4:f9b8:94a6/64 scope global temporary dynamic 
+       valid_lft 3579sec preferred_lft 3579sec
+    inet6 2600:1702:5f08:6c00:20c:29ff:fe37:62bd/64 scope global dynamic mngtmpaddr 
+       valid_lft 3579sec preferred_lft 3579sec
+    inet6 fe80::20c:29ff:fe37:62bd/64 scope link 
+       valid_lft forever preferred_lft forever
+Active Internet connections (w/o servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State      
+udp        0      0 student-VMware-V:bootpc dsldevice:bootps        ESTABLISHED
+Active UNIX domain sockets (w/o servers)
+Proto RefCnt Flags       Type       State         I-Node   Path
+unix  3      [ ]         STREAM     CONNECTED     28188    
+unix  3      [ ]         STREAM     CONNECTED     26619    
+unix  2      [ ]         DGRAM                    23644    
+unix  3      [ ]         STREAM     CONNECTED     33249    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27826    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24535    /run/user/1000/bus
+unix  2      [ ]         STREAM     CONNECTED     22826    
+unix  3      [ ]         STREAM     CONNECTED     27841    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27732    
+unix  3      [ ]         STREAM     CONNECTED     27252    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     26564    
+unix  3      [ ]         STREAM     CONNECTED     18210    
+unix  3      [ ]         STREAM     CONNECTED     26433    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26198    /run/systemd/journal/stdout
+unix  2      [ ]         DGRAM      CONNECTED     19512    
+unix  3      [ ]         STREAM     CONNECTED     18423    
+unix  3      [ ]         STREAM     CONNECTED     28602    @/tmp/.X11-unix/X1
+unix  2      [ ]         DGRAM                    27268    
+unix  3      [ ]         STREAM     CONNECTED     27756    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26227    
+unix  3      [ ]         STREAM     CONNECTED     19313    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     15430    /run/systemd/io.systemd.ManagedOOM
+unix  3      [ ]         STREAM     CONNECTED     27287    
+unix  3      [ ]         STREAM     CONNECTED     28183    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     25615    
+unix  3      [ ]         STREAM     CONNECTED     24940    /run/systemd/oom/io.systemd.ManagedOOM
+unix  3      [ ]         STREAM     CONNECTED     26617    
+unix  2      [ ]         DGRAM      CONNECTED     24572    
+unix  3      [ ]         STREAM     CONNECTED     26561    
+unix  3      [ ]         STREAM     CONNECTED     26236    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27276    
+unix  3      [ ]         STREAM     CONNECTED     28247    
+unix  3      [ ]         STREAM     CONNECTED     28142    /run/user/1000/gvfsd/socket-xChwMU0u
+unix  3      [ ]         STREAM     CONNECTED     26947    
+unix  3      [ ]         STREAM     CONNECTED     24505    
+unix  2      [ ]         DGRAM      CONNECTED     15410    
+unix  3      [ ]         STREAM     CONNECTED     19480    
+unix  3      [ ]         STREAM     CONNECTED     28682    
+unix  3      [ ]         STREAM     CONNECTED     27430    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     27768    /run/user/1000/bus
+unix  3      [ ]         DGRAM      CONNECTED     20189    
+unix  3      [ ]         STREAM     CONNECTED     21445    
+unix  3      [ ]         STREAM     CONNECTED     22792    
+unix  3      [ ]         STREAM     CONNECTED     20417    
+unix  3      [ ]         STREAM     CONNECTED     21389    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     33966    
+unix  3      [ ]         STREAM     CONNECTED     29782    
+unix  3      [ ]         STREAM     CONNECTED     27850    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27651    
+unix  3      [ ]         STREAM     CONNECTED     26576    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26496    
+unix  3      [ ]         STREAM     CONNECTED     34389    
+unix  3      [ ]         STREAM     CONNECTED     28206    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     27277    
+unix  3      [ ]         STREAM     CONNECTED     28181    
+unix  3      [ ]         STREAM     CONNECTED     27397    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26618    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19227    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19104    
+unix  3      [ ]         STREAM     CONNECTED     27470    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28249    
+unix  3      [ ]         STREAM     CONNECTED     27790    
+unix  3      [ ]         STREAM     CONNECTED     15426    
+unix  3      [ ]         STREAM     CONNECTED     27051    /home/student/.cache/ibus/dbus-wvgjUyak
+unix  2      [ ]         DGRAM      CONNECTED     18368    
+unix  3      [ ]         STREAM     CONNECTED     27260    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     26545    
+unix  3      [ ]         STREAM     CONNECTED     22835    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     22554    
+unix  3      [ ]         STREAM     CONNECTED     27274    
+unix  3      [ ]         STREAM     CONNECTED     33246    
+unix  3      [ ]         STREAM     CONNECTED     19513    
+unix  3      [ ]         STREAM     CONNECTED     25631    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     23620    
+unix  3      [ ]         STREAM     CONNECTED     20521    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28607    
+unix  3      [ ]         STREAM     CONNECTED     28676    
+unix  3      [ ]         STREAM     CONNECTED     26990    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     20527    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19126    
+unix  3      [ ]         STREAM     CONNECTED     15196    
+unix  3      [ ]         STREAM     CONNECTED     26583    /run/user/1000/bus
+unix  3      [ ]         DGRAM      CONNECTED     12608    /run/systemd/notify
+unix  3      [ ]         STREAM     CONNECTED     34400    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26268    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28677    @/tmp/.X11-unix/X1
+unix  3      [ ]         STREAM     CONNECTED     27439    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     27145    
+unix  3      [ ]         STREAM     CONNECTED     27763    
+unix  2      [ ]         DGRAM      CONNECTED     15416    
+unix  3      [ ]         DGRAM      CONNECTED     13527    
+unix  3      [ ]         STREAM     CONNECTED     26733    
+unix  3      [ ]         STREAM     CONNECTED     26196    
+unix  2      [ ]         DGRAM      CONNECTED     19511    
+unix  3      [ ]         STREAM     CONNECTED     23241    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19206    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28601    
+unix  3      [ ]         STREAM     CONNECTED     18537    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     14092    
+unix  3      [ ]         STREAM     CONNECTED     28983    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28503    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28187    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     26620    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     24501    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     27847    
+unix  3      [ ]         STREAM     CONNECTED     26537    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     24543    
+unix  3      [ ]         STREAM     CONNECTED     23621    /run/systemd/journal/stdout
+unix  2      [ ]         DGRAM                    12628    /run/systemd/journal/syslog
+unix  2      [ ]         STREAM     CONNECTED     27270    
+unix  3      [ ]         STREAM     CONNECTED     26991    
+unix  3      [ ]         STREAM     CONNECTED     21416    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19363    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28250    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28659    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     26565    
+unix  3      [ ]         DGRAM      CONNECTED     15436    
+unix  17     [ ]         DGRAM      CONNECTED     12631    /run/systemd/journal/dev-log
+unix  3      [ ]         STREAM     CONNECTED     24532    
+unix  9      [ ]         DGRAM      CONNECTED     12633    /run/systemd/journal/socket
+unix  3      [ ]         STREAM     CONNECTED     27050    
+unix  3      [ ]         STREAM     CONNECTED     27757    
+unix  3      [ ]         STREAM     CONNECTED     26228    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     17728    
+unix  3      [ ]         STREAM     CONNECTED     28192    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     24499    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     33965    
+unix  3      [ ]         STREAM     CONNECTED     29781    
+unix  3      [ ]         STREAM     CONNECTED     28533    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26610    
+unix  3      [ ]         STREAM     CONNECTED     36518    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28190    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     27733    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     22830    
+unix  3      [ ]         STREAM     CONNECTED     19989    
+unix  3      [ ]         STREAM     CONNECTED     19543    
+unix  3      [ ]         STREAM     CONNECTED     19613    
+unix  3      [ ]         STREAM     CONNECTED     18422    
+unix  3      [ ]         STREAM     CONNECTED     28605    
+unix  3      [ ]         DGRAM      CONNECTED     20188    
+unix  3      [ ]         STREAM     CONNECTED     19264    
+unix  3      [ ]         STREAM     CONNECTED     13503    
+unix  3      [ ]         STREAM     CONNECTED     27463    /home/student/.cache/ibus/dbus-wvgjUyak
+unix  3      [ ]         STREAM     CONNECTED     27262    
+unix  3      [ ]         STREAM     CONNECTED     26359    /run/systemd/journal/stdout
+unix  3      [ ]         DGRAM      CONNECTED     15434    
+unix  3      [ ]         STREAM     CONNECTED     26562    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26235    
+unix  3      [ ]         STREAM     CONNECTED     25613    
+unix  3      [ ]         STREAM     CONNECTED     29064    /run/user/1000/pulse/native
+unix  3      [ ]         STREAM     CONNECTED     28472    
+unix  3      [ ]         STREAM     CONNECTED     27750    
+unix  3      [ ]         STREAM     CONNECTED     24335    
+unix  3      [ ]         STREAM     CONNECTED     28179    
+unix  3      [ ]         STREAM     CONNECTED     26612    /run/user/1000/bus
+unix  2      [ ]         DGRAM      CONNECTED     24330    /run/user/1000/systemd/notify
+unix  3      [ ]         STREAM     CONNECTED     23751    
+unix  3      [ ]         STREAM     CONNECTED     19583    
+unix  3      [ ]         STREAM     CONNECTED     26234    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19324    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     17765    /run/systemd/journal/stdout
+unix  2      [ ]         DGRAM                    27799    
+unix  3      [ ]         STREAM     CONNECTED     26432    
+unix  3      [ ]         STREAM     CONNECTED     27473    
+unix  2      [ ]         STREAM     CONNECTED     24743    /run/gdm3/dbus/dbus-24qWiLqq
+unix  3      [ ]         STREAM     CONNECTED     29066    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     26480    
+unix  3      [ ]         STREAM     CONNECTED     27730    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19993    
+unix  3      [ ]         STREAM     CONNECTED     28189    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     14097    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28502    
+unix  3      [ ]         STREAM     CONNECTED     26603    
+unix  3      [ ]         STREAM     CONNECTED     25614    
+unix  3      [ ]         STREAM     CONNECTED     25308    
+unix  3      [ ]         DGRAM      CONNECTED     24332    
+unix  3      [ ]         STREAM     CONNECTED     27429    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     28194    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     27248    
+unix  3      [ ]         STREAM     CONNECTED     27026    
+unix  3      [ ]         STREAM     CONNECTED     25780    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     19223    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     32308    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28516    
+unix  3      [ ]         STREAM     CONNECTED     27386    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     25737    
+unix  3      [ ]         STREAM     CONNECTED     26903    
+unix  3      [ ]         STREAM     CONNECTED     19983    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     37111    
+unix  3      [ ]         STREAM     CONNECTED     25559    
+unix  3      [ ]         STREAM     CONNECTED     27048    
+unix  3      [ ]         STREAM     CONNECTED     26830    
+unix  3      [ ]         STREAM     CONNECTED     26132    
+unix  3      [ ]         STREAM     CONNECTED     25136    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     19108    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     25770    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25145    
+unix  3      [ ]         STREAM     CONNECTED     25058    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27409    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     19243    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28080    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27002    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26435    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26153    
+unix  3      [ ]         STREAM     CONNECTED     24832    
+unix  3      [ ]         STREAM     CONNECTED     29056    
+unix  3      [ ]         STREAM     CONNECTED     26948    
+unix  3      [ ]         STREAM     CONNECTED     18099    
+unix  3      [ ]         STREAM     CONNECTED     33967    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     25620    
+unix  2      [ ]         DGRAM                    32715    
+unix  3      [ ]         STREAM     CONNECTED     27038    
+unix  3      [ ]         STREAM     CONNECTED     26967    /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM                    26655    
+unix  3      [ ]         STREAM     CONNECTED     26041    
+unix  3      [ ]         STREAM     CONNECTED     32306    /run/snapd-snap.socket
+unix  3      [ ]         STREAM     CONNECTED     26835    
+unix  2      [ ]         DGRAM                    24500    
+unix  3      [ ]         STREAM     CONNECTED     27457    
+unix  3      [ ]         STREAM     CONNECTED     28096    
+unix  3      [ ]         STREAM     CONNECTED     29804    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28662    @/tmp/.X11-unix/X0
+unix  3      [ ]         STREAM     CONNECTED     28577    
+unix  3      [ ]         STREAM     CONNECTED     26891    
+unix  3      [ ]         STREAM     CONNECTED     28554    
+unix  3      [ ]         STREAM     CONNECTED     27231    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     18338    
+unix  2      [ ]         DGRAM      CONNECTED     18986    
+unix  3      [ ]         STREAM     CONNECTED     26434    
+unix  3      [ ]         STREAM     CONNECTED     26700    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28171    
+unix  3      [ ]         STREAM     CONNECTED     25158    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     19299    
+unix  3      [ ]         STREAM     CONNECTED     28094    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27654    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     25056    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     30333    
+unix  3      [ ]         STREAM     CONNECTED     26506    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26133    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     25541    
+unix  3      [ ]         STREAM     CONNECTED     29843    
+unix  3      [ ]         STREAM     CONNECTED     27046    
+unix  3      [ ]         STREAM     CONNECTED     24495    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     23292    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     29802    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28407    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28423    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28608    
+unix  3      [ ]         STREAM     CONNECTED     27766    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     25486    
+unix  3      [ ]         STREAM     CONNECTED     28570    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28174    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26453    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25127    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     36508    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26131    
+unix  3      [ ]         STREAM     CONNECTED     25560    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24504    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27344    
+unix  3      [ ]         STREAM     CONNECTED     28130    
+unix  3      [ ]         STREAM     CONNECTED     26505    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19107    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26412    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28093    
+unix  3      [ ]         STREAM     CONNECTED     27853    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26954    
+unix  3      [ ]         STREAM     CONNECTED     24488    
+unix  3      [ ]         STREAM     CONNECTED     19406    
+unix  3      [ ]         STREAM     CONNECTED     29867    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28661    @/tmp/.X11-unix/X0
+unix  3      [ ]         STREAM     CONNECTED     26489    /run/systemd/journal/stdout
+unix  2      [ ]         DGRAM      CONNECTED     25506    
+unix  3      [ ]         STREAM     CONNECTED     25310    
+unix  3      [ ]         STREAM     CONNECTED     28193    
+unix  3      [ ]         STREAM     CONNECTED     27808    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26197    
+unix  3      [ ]         STREAM     CONNECTED     24212    /run/gdm3/dbus/dbus-DkgjeA0D
+unix  3      [ ]         STREAM     CONNECTED     18310    
+unix  3      [ ]         STREAM     CONNECTED     28576    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26514    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26875    
+unix  3      [ ]         STREAM     CONNECTED     25493    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     23654    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     27253    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     19300    /run/dbus/system_bus_socket
+unix  3      [ ]         DGRAM      CONNECTED     12609    
+unix  3      [ ]         STREAM     CONNECTED     33254    
+unix  3      [ ]         STREAM     CONNECTED     27456    
+unix  3      [ ]         STREAM     CONNECTED     28099    
+unix  3      [ ]         STREAM     CONNECTED     27045    /home/student/.cache/ibus/dbus-wvgjUyak
+unix  3      [ ]         STREAM     CONNECTED     25157    
+unix  3      [ ]         STREAM     CONNECTED     25087    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26855    
+unix  3      [ ]         STREAM     CONNECTED     26727    
+unix  3      [ ]         STREAM     CONNECTED     27394    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26154    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     28132    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27823    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24210    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     29799    
+unix  3      [ ]         STREAM     CONNECTED     28573    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26580    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26528    
+unix  3      [ ]         STREAM     CONNECTED     18962    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27436    
+unix  3      [ ]         STREAM     CONNECTED     26488    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25155    
+unix  3      [ ]         STREAM     CONNECTED     29057    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     28131    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26956    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     27041    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26881    
+unix  3      [ ]         STREAM     CONNECTED     26001    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     24503    
+unix  3      [ ]         STREAM     CONNECTED     26581    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     32839    
+unix  3      [ ]         STREAM     CONNECTED     28989    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     25669    
+unix  3      [ ]         STREAM     CONNECTED     29133    
+unix  3      [ ]         STREAM     CONNECTED     27212    /run/user/1000/pulse/native
+unix  3      [ ]         STREAM     CONNECTED     28984    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     27280    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26998    
+unix  3      [ ]         STREAM     CONNECTED     26532    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24829    
+unix  3      [ ]         STREAM     CONNECTED     27876    
+unix  3      [ ]         STREAM     CONNECTED     26584    /run/user/1000/bus
+unix  2      [ ]         DGRAM      CONNECTED     25550    
+unix  3      [ ]         STREAM     CONNECTED     25903    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24486    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     25102    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     25055    
+unix  3      [ ]         STREAM     CONNECTED     26772    
+unix  3      [ ]         STREAM     CONNECTED     24905    /run/systemd/journal/stdout
+unix  2      [ ]         DGRAM      CONNECTED     11206    
+unix  3      [ ]         STREAM     CONNECTED     29130    /run/user/1000/wayland-0
+unix  2      [ ]         DGRAM                    27445    
+unix  3      [ ]         STREAM     CONNECTED     26594    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     19407    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     22224    
+unix  3      [ ]         STREAM     CONNECTED     27361    
+unix  3      [ ]         STREAM     CONNECTED     26517    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19106    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28609    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27206    
+unix  3      [ ]         STREAM     CONNECTED     25890    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28991    
+unix  3      [ ]         STREAM     CONNECTED     28707    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28195    
+unix  3      [ ]         STREAM     CONNECTED     27809    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25670    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     20595    /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM                    19254    
+unix  3      [ ]         STREAM     CONNECTED     26593    /run/user/1000/bus
+unix  2      [ ]         DGRAM      CONNECTED     19102    
+unix  3      [ ]         STREAM     CONNECTED     26732    
+unix  3      [ ]         STREAM     CONNECTED     25095    /run/systemd/journal/stdout
+unix  3      [ ]         DGRAM      CONNECTED     18222    
+unix  3      [ ]         STREAM     CONNECTED     27767    
+unix  3      [ ]         STREAM     CONNECTED     24450    
+unix  3      [ ]         STREAM     CONNECTED     33245    
+unix  3      [ ]         STREAM     CONNECTED     28543    
+unix  3      [ ]         STREAM     CONNECTED     25208    
+unix  2      [ ]         DGRAM      CONNECTED     24307    
+unix  3      [ ]         STREAM     CONNECTED     26935    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     27275    
+unix  3      [ ]         STREAM     CONNECTED     27848    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     22831    /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM      CONNECTED     14296    
+unix  3      [ ]         STREAM     CONNECTED     27142    
+unix  3      [ ]         STREAM     CONNECTED     26893    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26759    
+unix  3      [ ]         STREAM     CONNECTED     26233    
+unix  3      [ ]         STREAM     CONNECTED     19282    /run/dbus/system_bus_socket
+unix  3      [ ]         DGRAM      CONNECTED     18223    
+unix  3      [ ]         STREAM     CONNECTED     17764    
+unix  3      [ ]         STREAM     CONNECTED     27390    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     28191    
+unix  2      [ ]         DGRAM                    19542    
+unix  3      [ ]         STREAM     CONNECTED     29787    
+unix  3      [ ]         STREAM     CONNECTED     28506    @/tmp/.X11-unix/X1
+unix  3      [ ]         STREAM     CONNECTED     26604    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     20420    
+unix  3      [ ]         STREAM     CONNECTED     27729    
+unix  3      [ ]         STREAM     CONNECTED     26497    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25630    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19980    
+unix  3      [ ]         STREAM     CONNECTED     28712    @/tmp/.X11-unix/X0
+unix  3      [ ]         STREAM     CONNECTED     26987    
+unix  3      [ ]         STREAM     CONNECTED     27758    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19265    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     19448    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     33440    
+unix  3      [ ]         STREAM     CONNECTED     28644    
+unix  3      [ ]         STREAM     CONNECTED     27049    /run/user/1000/bus
+unix  3      [ ]         DGRAM      CONNECTED     13526    
+unix  3      [ ]         STREAM     CONNECTED     29065    
+unix  3      [ ]         STREAM     CONNECTED     27258    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     28367    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28177    
+unix  3      [ ]         STREAM     CONNECTED     24542    
+unix  3      [ ]         STREAM     CONNECTED     22264    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     33252    
+unix  3      [ ]         STREAM     CONNECTED     27825    
+unix  3      [ ]         STREAM     CONNECTED     14170    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     24509    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24939    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     27760    /run/systemd/journal/stdout
+unix  2      [ ]         STREAM     CONNECTED     26728    
+unix  3      [ ]         STREAM     CONNECTED     27791    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     25091    /run/systemd/journal/stdout
+unix  3      [ ]         DGRAM      CONNECTED     24331    
+unix  3      [ ]         STREAM     CONNECTED     19292    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27146    /home/student/.cache/ibus/dbus-wvgjUyak
+unix  3      [ ]         STREAM     CONNECTED     26992    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26495    
+unix  3      [ ]         STREAM     CONNECTED     26249    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     22793    /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM      CONNECTED     11014    
+unix  3      [ ]         STREAM     CONNECTED     29801    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27840    
+unix  3      [ ]         STREAM     CONNECTED     28505    
+unix  3      [ ]         STREAM     CONNECTED     28186    
+unix  3      [ ]         STREAM     CONNECTED     28532    
+unix  3      [ ]         STREAM     CONNECTED     27257    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     25207    
+unix  3      [ ]         STREAM     CONNECTED     28515    
+unix  3      [ ]         STREAM     CONNECTED     27286    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     28180    
+unix  3      [ ]         STREAM     CONNECTED     24296    
+unix  3      [ ]         STREAM     CONNECTED     28982    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     27396    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27861    
+unix  3      [ ]         STREAM     CONNECTED     27821    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26481    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26248    
+unix  3      [ ]         STREAM     CONNECTED     24539    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28175    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     19966    
+unix  3      [ ]         STREAM     CONNECTED     28473    
+unix  2      [ ]         STREAM     CONNECTED     27650    
+unix  3      [ ]         STREAM     CONNECTED     26726    
+unix  3      [ ]         STREAM     CONNECTED     26566    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26882    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     19204    
+unix  3      [ ]         STREAM     CONNECTED     19132    /run/systemd/journal/stdout
+unix  2      [ ]         DGRAM      CONNECTED     13522    
+unix  3      [ ]         STREAM     CONNECTED     24506    /run/user/1000/pipewire-0
+unix  2      [ ]         DGRAM      CONNECTED     19595    
+unix  3      [ ]         STREAM     CONNECTED     19154    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     33255    /run/user/1000/at-spi/bus
+unix  2      [ ]         DGRAM                    28233    
+unix  3      [ ]         STREAM     CONNECTED     27755    
+unix  3      [ ]         STREAM     CONNECTED     27337    
+unix  3      [ ]         STREAM     CONNECTED     28178    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     29786    
+unix  3      [ ]         STREAM     CONNECTED     28545    
+unix  2      [ ]         DGRAM                    27737    
+unix  3      [ ]         STREAM     CONNECTED     26611    
+unix  3      [ ]         STREAM     CONNECTED     27849    
+unix  3      [ ]         STREAM     CONNECTED     26575    
+unix  3      [ ]         STREAM     CONNECTED     26870    /run/user/1000/bus
+unix  2      [ ]         DGRAM                    25287    
+unix  3      [ ]         STREAM     CONNECTED     22834    
+unix  3      [ ]         STREAM     CONNECTED     28185    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     20418    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28619    
+unix  3      [ ]         STREAM     CONNECTED     28248    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27972    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26264    /run/user/1000/bus
+unix  3      [ ]         DGRAM      CONNECTED     15435    
+unix  3      [ ]         STREAM     CONNECTED     28606    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     19497    
+unix  3      [ ]         STREAM     CONNECTED     19103    
+unix  3      [ ]         STREAM     CONNECTED     14096    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19226    
+unix  3      [ ]         STREAM     CONNECTED     28613    @/tmp/.X11-unix/X0
+unix  3      [ ]         STREAM     CONNECTED     22766    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     20198    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     19992    
+unix  3      [ ]         STREAM     CONNECTED     26592    
+unix  3      [ ]         STREAM     CONNECTED     25227    
+unix  3      [ ]         STREAM     CONNECTED     33431    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     29783    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28184    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     18963    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     15155    
+unix  3      [ ]         STREAM     CONNECTED     13507    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27783    
+unix  3      [ ]         STREAM     CONNECTED     27474    
+unix  3      [ ]         STREAM     CONNECTED     28658    
+unix  3      [ ]         STREAM     CONNECTED     26734    
+unix  3      [ ]         STREAM     CONNECTED     37114    
+unix  3      [ ]         STREAM     CONNECTED     27859    
+unix  3      [ ]         STREAM     CONNECTED     27251    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     19089    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28176    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27751    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     33253    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28182    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27820    
+unix  3      [ ]         STREAM     CONNECTED     25296    
+unix  3      [ ]         STREAM     CONNECTED     27784    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     18269    
+unix  3      [ ]         STREAM     CONNECTED     28713    @/tmp/.X11-unix/X0
+unix  3      [ ]         STREAM     CONNECTED     27285    
+unix  3      [ ]         STREAM     CONNECTED     26251    @/tmp/.ICE-unix/2499
+unix  3      [ ]         DGRAM      CONNECTED     15433    
+unix  3      [ ]         STREAM     CONNECTED     27259    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     25112    
+unix  3      [ ]         STREAM     CONNECTED     23040    
+unix  3      [ ]         STREAM     CONNECTED     28137    
+unix  3      [ ]         STREAM     CONNECTED     27040    
+unix  3      [ ]         STREAM     CONNECTED     19287    
+unix  3      [ ]         STREAM     CONNECTED     32305    /run/snapd-snap.socket
+unix  3      [ ]         STREAM     CONNECTED     28572    
+unix  3      [ ]         STREAM     CONNECTED     26536    
+unix  3      [ ]         STREAM     CONNECTED     26047    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     25057    
+unix  3      [ ]         STREAM     CONNECTED     26782    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     25828    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27438    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     26568    
+unix  3      [ ]         STREAM     CONNECTED     25361    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     24830    
+unix  3      [ ]         STREAM     CONNECTED     28424    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28990    
+unix  3      [ ]         STREAM     CONNECTED     28575    
+unix  3      [ ]         STREAM     CONNECTED     28123    
+unix  3      [ ]         STREAM     CONNECTED     25492    
+unix  3      [ ]         STREAM     CONNECTED     19435    
+unix  3      [ ]         STREAM     CONNECTED     27047    /home/student/.cache/ibus/dbus-wvgjUyak
+unix  3      [ ]         STREAM     CONNECTED     26602    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26873    
+unix  3      [ ]         STREAM     CONNECTED     30327    
+unix  3      [ ]         STREAM     CONNECTED     25156    /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM      CONNECTED     24475    
+unix  3      [ ]         STREAM     CONNECTED     27437    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     25824    
+unix  3      [ ]         STREAM     CONNECTED     25094    
+unix  3      [ ]         STREAM     CONNECTED     28571    
+unix  3      [ ]         STREAM     CONNECTED     27278    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     27230    
+unix  3      [ ]         STREAM     CONNECTED     27032    
+unix  3      [ ]         STREAM     CONNECTED     26152    
+unix  3      [ ]         STREAM     CONNECTED     19228    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     29132    
+unix  3      [ ]         STREAM     CONNECTED     25701    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28406    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26942    
+unix  2      [ ]         DGRAM                    19434    
+unix  3      [ ]         STREAM     CONNECTED     27261    /run/user/1000/wayland-0
+unix  3      [ ]         STREAM     CONNECTED     28124    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26698    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24477    
+unix  3      [ ]         STREAM     CONNECTED     27044    
+unix  3      [ ]         STREAM     CONNECTED     26955    
+unix  2      [ ]         DGRAM                    26534    
+unix  3      [ ]         STREAM     CONNECTED     29869    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27211    
+unix  3      [ ]         STREAM     CONNECTED     26995    
+unix  3      [ ]         STREAM     CONNECTED     28988    
+unix  3      [ ]         STREAM     CONNECTED     27393    
+unix  3      [ ]         STREAM     CONNECTED     27373    
+unix  3      [ ]         STREAM     CONNECTED     27387    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26941    
+unix  3      [ ]         STREAM     CONNECTED     25360    
+unix  3      [ ]         STREAM     CONNECTED     28617    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26530    
+unix  3      [ ]         STREAM     CONNECTED     27878    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25738    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26857    
+unix  3      [ ]         STREAM     CONNECTED     25101    
+unix  3      [ ]         STREAM     CONNECTED     27039    
+unix  3      [ ]         STREAM     CONNECTED     25549    
+unix  2      [ ]         DGRAM      CONNECTED     24928    
+unix  3      [ ]         STREAM     CONNECTED     26791    
+unix  3      [ ]         STREAM     CONNECTED     26003    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     24494    
+unix  3      [ ]         STREAM     CONNECTED     29870    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     28992    
+unix  3      [ ]         STREAM     CONNECTED     25616    /run/user/1000/bus
+unix  2      [ ]         DGRAM      CONNECTED     24846    
+unix  3      [ ]         STREAM     CONNECTED     22218    
+unix  3      [ ]         STREAM     CONNECTED     26896    
+unix  2      [ ]         DGRAM      CONNECTED     18295    
+unix  3      [ ]         STREAM     CONNECTED     26993    
+unix  3      [ ]         STREAM     CONNECTED     26702    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27309    /home/student/.cache/ibus/dbus-wvgjUyak
+unix  3      [ ]         STREAM     CONNECTED     27024    
+unix  3      [ ]         STREAM     CONNECTED     24211    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28611    @/tmp/.X11-unix/X1
+unix  3      [ ]         STREAM     CONNECTED     28706    
+unix  3      [ ]         STREAM     CONNECTED     27283    /run/user/1000/pulse/native
+unix  3      [ ]         STREAM     CONNECTED     27228    
+unix  3      [ ]         STREAM     CONNECTED     27001    
+unix  3      [ ]         STREAM     CONNECTED     25386    
+unix  3      [ ]         STREAM     CONNECTED     19174    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     29842    /run/user/1000/pulse/native
+unix  3      [ ]         STREAM     CONNECTED     19987    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26944    
+unix  3      [ ]         STREAM     CONNECTED     25362    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     27345    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26423    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26651    
+unix  3      [ ]         STREAM     CONNECTED     29129    
+unix  3      [ ]         STREAM     CONNECTED     26964    
+unix  3      [ ]         STREAM     CONNECTED     24493    /run/user/1000/bus
+unix  3      [ ]         DGRAM      CONNECTED     12610    
+unix  3      [ ]         STREAM     CONNECTED     28173    
+unix  3      [ ]         STREAM     CONNECTED     26582    
+unix  3      [ ]         STREAM     CONNECTED     25146    /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM      CONNECTED     37112    
+unix  3      [ ]         STREAM     CONNECTED     27443    
+unix  3      [ ]         STREAM     CONNECTED     25769    
+unix  3      [ ]         STREAM     CONNECTED     25086    
+unix  3      [ ]         STREAM     CONNECTED     24831    
+unix  3      [ ]         STREAM     CONNECTED     19293    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     28203    
+unix  3      [ ]         STREAM     CONNECTED     27207    /run/user/1000/pipewire-0
+unix  3      [ ]         STREAM     CONNECTED     27774    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     28616    
+unix  3      [ ]         STREAM     CONNECTED     27385    
+unix  3      [ ]         STREAM     CONNECTED     26943    
+unix  3      [ ]         STREAM     CONNECTED     28993    /run/user/1000/at-spi/bus
+unix  3      [ ]         STREAM     CONNECTED     26969    
+unix  3      [ ]         STREAM     CONNECTED     26793    
+unix  3      [ ]         STREAM     CONNECTED     28172    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     27037    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     24533    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     24476    
+unix  2      [ ]         DGRAM                    25507    
+unix  3      [ ]         STREAM     CONNECTED     23782    
+unix  3      [ ]         STREAM     CONNECTED     29063    
+unix  3      [ ]         STREAM     CONNECTED     26845    
+unix  3      [ ]         STREAM     CONNECTED     24540    /run/user/1000/bus
+unix  2      [ ]         DGRAM      CONNECTED     19408    
+unix  3      [ ]         STREAM     CONNECTED     26510    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     22219    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27367    
+unix  3      [ ]         STREAM     CONNECTED     28222    
+unix  3      [ ]         STREAM     CONNECTED     24213    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     29866    
+unix  3      [ ]         STREAM     CONNECTED     28610    
+unix  3      [ ]         STREAM     CONNECTED     26513    
+unix  3      [ ]         STREAM     CONNECTED     26163    
+unix  2      [ ]         DGRAM                    17785    
+unix  3      [ ]         STREAM     CONNECTED     30349    
+unix  3      [ ]         STREAM     CONNECTED     27427    
+unix  3      [ ]         STREAM     CONNECTED     27053    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26440    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25126    
+unix  3      [ ]         STREAM     CONNECTED     29859    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26413    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     26042    
+unix  3      [ ]         STREAM     CONNECTED     27036    
+unix  3      [ ]         STREAM     CONNECTED     26952    
+unix  3      [ ]         STREAM     CONNECTED     26005    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     29120    
+unix  3      [ ]         STREAM     CONNECTED     18961    
+unix  3      [ ]         STREAM     CONNECTED     26577    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26199    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     25700    
+unix  3      [ ]         STREAM     CONNECTED     28421    
+unix  3      [ ]         STREAM     CONNECTED     28205    
+unix  3      [ ]         STREAM     CONNECTED     26999    /run/dbus/system_bus_socket
+unix  3      [ ]         STREAM     CONNECTED     26529    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     18290    
+unix  3      [ ]         STREAM     CONNECTED     28100    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     31026    /run/systemd/journal/stdout
+unix  3      [ ]         STREAM     CONNECTED     27444    @/tmp/.ICE-unix/2499
+unix  2      [ ]         DGRAM                    26872    
+unix  3      [ ]         STREAM     CONNECTED     26002    
+unix  3      [ ]         STREAM     CONNECTED     24483    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     26966    
+unix  3      [ ]         STREAM     CONNECTED     25902    
+unix  3      [ ]         STREAM     CONNECTED     19288    
+unix  3      [ ]         STREAM     CONNECTED     28138    /run/user/1000/gvfsd/socket-50xt4Na1
+unix  3      [ ]         STREAM     CONNECTED     27855    /run/user/1000/bus
+unix  3      [ ]         STREAM     CONNECTED     24492    
+unix  3      [ ]         STREAM     CONNECTED     18319    @368796a7f642c135/bus/systemd/bus-api-system
+unix  3      [ ]         STREAM     CONNECTED     18921    @2b2487fcfd84fd23/bus/systemd-resolve/bus-api-resolve
+unix  3      [ ]         STREAM     CONNECTED     24480    @6a264f9229a91d23/bus/systemd/bus-api-user
+unix  3      [ ]         STREAM     CONNECTED     18386    @bb882b657031d8ed/bus/systemd-logind/system
+unix  3      [ ]         STREAM     CONNECTED     18045    @dee2164f467b18c4/bus/systemd-oomd/bus-api-oom
+unix  3      [ ]         STREAM     CONNECTED     24334    @2d9a288919aa18a4/bus/systemd/bus-system
+unix  3      [ ]         STREAM     CONNECTED     18044    @4a44ebd3398d3d0b/bus/systemd-timesyn/bus-api-timesync

@@ -1,0 +1,13 @@
+mkdir EVIDENCE
+hostname > EVIDENCE\systeminfo.txt
+date /t >> EVIDENCE\systeminfo.txt
+time /t >> EVIDENCE\systeminfo.txt
+tasklist > EVIDENCE\activeapps.txt
+wmic /output:"C:\Users\John Doe\Desktop\EVIDENCE\inventory.html" product get name, version, installlocation /format:htable
+ipconfig /all > EVIDENCE\networkinfo.txt
+netstat -ano >> EVIDENCE\networkinfo.txt
+tasklist /v > EVIDENCE\runningproc.txt
+wmic MEMORYCHIP List full > EVIDENCE\runningmem.txt
+query user > EVIDENCE\userauth.log
+systeminfo | findstr "OS" > EVIDENCE\Windows_system_verison.txt
+doskey /history > EVIDENCE\history.log

@@ -1,0 +1,11 @@
+cd Desktop
+wevtutil qe Security
+net user
+net localgroup administrators
+quser
+net user > EVIDENCE\userauth.log
+net localgroup administrators >> EVIDENCE\userauth.log
+systeminfo | findstr /C:"OS Name" /C:"OS Version"
+systeminfo | findstr /C:"OS Name" /C:"OS Version" > EVIDENCE\osinfo.txt
+doskey /history
+doskey /history > EVIDENCE\history.log

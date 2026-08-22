@@ -1,0 +1,299 @@
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root           1  0.5  0.3  23184 14544 ?        Ss   21:29   0:05 /sbin/init splash
+root           2  0.0  0.0      0     0 ?        S    21:29   0:00 [kthreadd]
+root           3  0.0  0.0      0     0 ?        S    21:29   0:00 [pool_workqueue_release]
+root           4  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-rcu_gp]
+root           5  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-sync_wq]
+root           6  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-kvfree_rcu_reclaim]
+root           7  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-slub_flushwq]
+root           8  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-netns]
+root           9  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/0:0-events]
+root          12  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/u512:0-ipv6_addrconf]
+root          13  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-mm_percpu_wq]
+root          14  0.0  0.0      0     0 ?        S    21:29   0:00 [ksoftirqd/0]
+root          15  0.0  0.0      0     0 ?        I    21:29   0:00 [rcu_preempt]
+root          16  0.0  0.0      0     0 ?        S    21:29   0:00 [rcu_exp_par_gp_kthread_worker/1]
+root          17  0.0  0.0      0     0 ?        S    21:29   0:00 [rcu_exp_gp_kthread_worker]
+root          18  0.0  0.0      0     0 ?        S    21:29   0:00 [migration/0]
+root          19  0.0  0.0      0     0 ?        S    21:29   0:00 [idle_inject/0]
+root          20  0.0  0.0      0     0 ?        S    21:29   0:00 [cpuhp/0]
+root          21  0.0  0.0      0     0 ?        S    21:29   0:00 [cpuhp/1]
+root          22  0.0  0.0      0     0 ?        S    21:29   0:00 [idle_inject/1]
+root          23  0.1  0.0      0     0 ?        S    21:29   0:01 [migration/1]
+root          24  0.0  0.0      0     0 ?        S    21:29   0:00 [ksoftirqd/1]
+root          26  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/1:0H-events_highpri]
+root          27  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/u513:0-events_power_efficient]
+root          29  0.0  0.0      0     0 ?        S    21:29   0:00 [kdevtmpfs]
+root          30  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-inet_frag_wq]
+root          31  0.0  0.0      0     0 ?        I    21:29   0:00 [rcu_tasks_kthread]
+root          32  0.0  0.0      0     0 ?        I    21:29   0:00 [rcu_tasks_rude_kthread]
+root          33  0.0  0.0      0     0 ?        I    21:29   0:00 [rcu_tasks_trace_kthread]
+root          34  0.0  0.0      0     0 ?        S    21:29   0:00 [kauditd]
+root          35  0.0  0.0      0     0 ?        S    21:29   0:00 [khungtaskd]
+root          36  0.0  0.0      0     0 ?        S    21:29   0:00 [oom_reaper]
+root          37  0.1  0.0      0     0 ?        I    21:29   0:01 [kworker/u513:1-events_unbound]
+root          39  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-writeback]
+root          40  0.0  0.0      0     0 ?        S    21:29   0:00 [kcompactd0]
+root          41  0.0  0.0      0     0 ?        SN   21:29   0:00 [ksmd]
+root          42  0.0  0.0      0     0 ?        SN   21:29   0:00 [khugepaged]
+root          43  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-kblockd]
+root          44  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-blkcg_punt_bio]
+root          45  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-kintegrityd]
+root          46  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/9-acpi]
+root          48  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-tpm_dev_wq]
+root          49  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-ata_sff]
+root          50  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-md]
+root          51  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-md_bitmap]
+root          52  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-edac-poller]
+root          53  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-devfreq_wq]
+root          54  0.0  0.0      0     0 ?        S    21:29   0:00 [watchdogd]
+root          55  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-quota_events_unbound]
+root          56  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/0:1H-kblockd]
+root          57  0.0  0.0      0     0 ?        S    21:29   0:00 [kswapd0]
+root          58  0.0  0.0      0     0 ?        S    21:29   0:00 [ecryptfs-kthread]
+root          59  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-kthrotld]
+root          60  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/24-pciehp]
+root          61  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/25-pciehp]
+root          62  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/26-pciehp]
+root          63  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/27-pciehp]
+root          64  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/28-pciehp]
+root          65  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/29-pciehp]
+root          66  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/30-pciehp]
+root          67  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/31-pciehp]
+root          68  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/32-pciehp]
+root          69  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/33-pciehp]
+root          70  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/34-pciehp]
+root          71  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/35-pciehp]
+root          72  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/36-pciehp]
+root          73  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/37-pciehp]
+root          74  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/38-pciehp]
+root          75  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/39-pciehp]
+root          76  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/40-pciehp]
+root          77  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/41-pciehp]
+root          78  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/42-pciehp]
+root          79  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/43-pciehp]
+root          80  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/44-pciehp]
+root          81  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/45-pciehp]
+root          82  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/46-pciehp]
+root          83  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/47-pciehp]
+root          84  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/48-pciehp]
+root          85  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/49-pciehp]
+root          86  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/50-pciehp]
+root          87  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/51-pciehp]
+root          88  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/52-pciehp]
+root          89  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/53-pciehp]
+root          90  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/54-pciehp]
+root          91  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/55-pciehp]
+root          92  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-acpi_thermal_pm]
+root          94  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_0]
+root          95  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_0]
+root          96  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_1]
+root          97  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_1]
+root         100  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-mld]
+root         101  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-ipv6_addrconf]
+root         102  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/1:1H-kblockd]
+root         103  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/u512:1-ipv6_addrconf]
+root         104  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-kstrp]
+root         106  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/u515:0]
+root         107  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/u516:0-ttm]
+root         120  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-charger_manager]
+root         179  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-mpt_poll_0]
+root         180  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-mpt/0]
+root         181  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_2]
+root         182  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_2]
+root         183  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_3]
+root         184  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_3]
+root         185  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_4]
+root         186  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_4]
+root         187  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_5]
+root         188  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_5]
+root         189  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_6]
+root         190  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_6]
+root         191  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_7]
+root         192  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_7]
+root         193  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_8]
+root         194  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_8]
+root         195  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_9]
+root         196  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_9]
+root         197  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_10]
+root         198  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_10]
+root         199  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_11]
+root         200  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_11]
+root         201  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_12]
+root         202  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_12]
+root         203  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_13]
+root         204  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_13]
+root         205  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_14]
+root         206  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_14]
+root         207  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_15]
+root         208  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_15]
+root         209  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_16]
+root         210  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_16]
+root         211  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_17]
+root         212  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_17]
+root         213  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_18]
+root         214  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_18]
+root         215  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_19]
+root         216  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_19]
+root         217  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_20]
+root         218  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_20]
+root         219  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_21]
+root         220  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_21]
+root         221  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_22]
+root         222  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_22]
+root         223  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_23]
+root         224  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_23]
+root         225  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_24]
+root         226  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_24]
+root         227  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_25]
+root         228  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_25]
+root         229  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_26]
+root         230  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_26]
+root         231  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_27]
+root         232  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_27]
+root         233  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_28]
+root         234  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_28]
+root         235  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_29]
+root         236  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_29]
+root         237  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_30]
+root         238  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_30]
+root         239  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_31]
+root         240  0.0  0.0      0     0 ?        S    21:29   0:00 [scsi_eh_32]
+root         241  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_31]
+root         242  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-scsi_tmf_32]
+root         265  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/u514:26-ext4-rsv-conversion]
+root         266  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/u514:27-events_unbound]
+root         316  0.0  0.0      0     0 ?        S    21:29   0:00 [jbd2/sda2-8]
+root         317  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-ext4-rsv-conversion]
+root         365  0.0  0.4  50864 18476 ?        S<s  21:29   0:01 /usr/lib/systemd/systemd-journald
+root         386  0.1  0.0      0     0 ?        I    21:29   0:01 [kworker/1:3-events]
+root         403  0.0  0.0 152484  1672 ?        Ssl  21:29   0:00 vmware-vmblock-fuse /run/vmblock-fuse -o rw,subtype=vmware-vmblock,default_permissions,allow_other,dev,suid
+root         408  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/16-vmwgfx]
+root         410  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/R-ttm]
+root         418  0.0  0.2  31764  9908 ?        Ss   21:29   0:00 /usr/lib/systemd/systemd-udevd
+root         467  0.0  0.0      0     0 ?        S    21:29   0:00 [psimon]
+root         540  0.0  0.0      0     0 ?        I    21:29   0:00 [kworker/u513:5-events_unbound]
+systemd+     573  0.0  0.1  17572  7796 ?        Ss   21:29   0:00 /usr/lib/systemd/systemd-oomd
+systemd+     576  0.0  0.3  21596 13572 ?        Ss   21:29   0:00 /usr/lib/systemd/systemd-resolved
+systemd+     579  0.0  0.2  91060  8024 ?        Ssl  21:29   0:00 /usr/lib/systemd/systemd-timesyncd
+root         767  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/57-vmw_vmci]
+root         769  0.0  0.0      0     0 ?        S    21:29   0:00 [irq/58-vmw_vmci]
+root        1036  0.0  0.3  64744 12440 ?        Ss   21:29   0:00 /usr/bin/VGAuthService
+root        1042  0.3  0.2 253432  9572 ?        Ssl  21:29   0:03 /usr/bin/vmtoolsd
+root        1176  0.0  0.0      0     0 ?        I<   21:29   0:00 [kworker/u517:1-ttm]
+avahi       1326  0.0  0.1   8680  4676 ?        Ss   21:29   0:00 avahi-daemon: running [student-VMware-Virtual-Platform.local]
+message+    1327  0.1  0.1  12232  7452 ?        Ss   21:29   0:01 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+gnome-r+    1331  0.0  0.4 439092 16832 ?        Ssl  21:29   0:00 /usr/libexec/gnome-remote-desktop-daemon --system
+polkitd     1354  0.0  0.2 384652 11496 ?        Ssl  21:29   0:00 /usr/lib/polkit-1/polkitd --no-debug
+root        1360  0.0  0.1 322168  7880 ?        Ssl  21:29   0:00 /usr/libexec/power-profiles-daemon
+root        1368  0.2  1.0 1849488 42180 ?       Ssl  21:29   0:02 /usr/lib/snapd/snapd
+root        1377  0.0  0.2 321968  8064 ?        Ssl  21:29   0:00 /usr/libexec/accounts-daemon
+root        1382  0.0  0.0  18100  2956 ?        Ss   21:29   0:00 /usr/sbin/cron -f -P
+root        1389  0.0  0.1 318396  7024 ?        Ssl  21:29   0:00 /usr/libexec/switcheroo-control
+root        1403  0.0  0.2  18148  9184 ?        Ss   21:29   0:00 /usr/lib/systemd/systemd-logind
+root        1407  0.0  0.3 469468 14784 ?        Ssl  21:29   0:00 /usr/libexec/udisks2/udisksd
+syslog      1435  0.0  0.1 222572  6352 ?        Ssl  21:29   0:00 /usr/sbin/rsyslogd -n -iNONE
+avahi       1448  0.0  0.0   8488  1552 ?        S    21:29   0:00 avahi-daemon: chroot helper
+root        1449  0.0  0.4 345000 19220 ?        Ssl  21:29   0:00 /usr/sbin/NetworkManager --no-daemon
+root        1450  0.0  0.1  17392  6704 ?        Ss   21:29   0:00 /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+root        1490  0.0  0.3 392104 13136 ?        Ssl  21:29   0:00 /usr/sbin/ModemManager
+root        1637  0.0  0.3  47076 12640 ?        Ss   21:29   0:00 /usr/sbin/cupsd -l
+root        1644  0.0  0.5 120936 23344 ?        Ssl  21:29   0:00 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+root        1654  0.0  0.2 323500  9696 ?        Ssl  21:29   0:00 /usr/sbin/gdm3
+root        1667  0.0  0.0      0     0 ?        S    21:29   0:00 [psimon]
+rtkit       1696  0.0  0.0  22948  3584 ?        SNsl 21:29   0:00 /usr/libexec/rtkit-daemon
+colord      1819  0.0  0.3 328716 14844 ?        Ssl  21:29   0:00 /usr/libexec/colord
+root        1861  0.0  0.2 325284  9212 ?        Ssl  21:29   0:00 /usr/libexec/upowerd
+root        2232  0.0  0.2 251256 10788 ?        Sl   21:30   0:00 gdm-session-worker [pam/gdm-password]
+student     2257  0.0  0.3  21116 12604 ?        Ss   21:30   0:00 /usr/lib/systemd/systemd --user
+student     2259  0.0  0.0  21476  3668 ?        S    21:30   0:00 (sd-pam)
+student     2272  0.0  0.3 123960 14504 ?        S<sl 21:30   0:00 /usr/bin/pipewire
+student     2279  0.0  0.1 106412  6292 ?        Ssl  21:30   0:00 /usr/bin/pipewire -c filter-chain.conf
+student     2281  0.0  0.4 415480 19268 ?        S<sl 21:30   0:00 /usr/bin/wireplumber
+student     2283  0.0  0.3 124124 12944 ?        S<sl 21:30   0:00 /usr/bin/pipewire-pulse
+student     2284  0.0  0.2 325184 10592 ?        SLsl 21:30   0:00 /usr/bin/gnome-keyring-daemon --foreground --components=pkcs11,secrets --control-directory=/run/user/1000/keyring
+student     2289  0.0  0.1  10780  6676 ?        Ss   21:30   0:00 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+student     2315  0.0  0.1 618968  7796 ?        Ssl  21:30   0:00 /usr/libexec/xdg-document-portal
+student     2328  0.0  0.1 244344  6240 tty2     Ssl+ 21:30   0:00 /usr/libexec/gdm-wayland-session env GNOME_SHELL_SESSION_MODE=ubuntu /usr/bin/gnome-session --session=ubuntu
+student     2329  0.0  0.1 317984  6384 ?        Ssl  21:30   0:00 /usr/libexec/xdg-permission-store
+student     2334  0.0  0.4 306912 16980 tty2     Sl+  21:30   0:00 /usr/libexec/gnome-session-binary --session=ubuntu
+root        2352  0.0  0.0   2712  2100 ?        Ss   21:30   0:00 fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/1000/doc
+student     2418  0.0  0.1 162660  7064 ?        Ssl  21:30   0:00 /usr/libexec/gcr-ssh-agent --base-dir /run/user/1000/gcr
+student     2419  0.0  0.1 100224  5804 ?        Ssl  21:30   0:00 /usr/libexec/gnome-session-ctl --monitor
+student     2428  0.0  0.2 322960  8260 ?        Ssl  21:30   0:00 /usr/libexec/gvfsd
+student     2440  0.0  0.1 468384  7464 ?        Sl   21:30   0:00 /usr/libexec/gvfsd-fuse /run/user/1000/gvfs -f
+student     2478  0.0  0.4 602896 18800 ?        Ssl  21:30   0:00 /usr/libexec/gnome-session-binary --systemd-service --session=ubuntu
+student     2519  1.9  6.6 3879644 265164 ?      Ssl  21:30   0:20 /usr/bin/gnome-shell
+student     2526  0.0  0.2 382944  8044 ?        Sl   21:30   0:00 /usr/libexec/at-spi-bus-launcher --launch-immediately
+student     2564  0.0  0.1   9488  5360 ?        S    21:30   0:00 /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user/1000/at-spi/bus
+root        2606  0.0  0.0      0     0 ?        I<   21:30   0:00 [kworker/u517:2-ttm]
+student     2633  0.0  0.1 236076  7688 ?        Sl   21:30   0:00 /usr/libexec/at-spi2-registryd --use-gnome-session
+student     2656  0.0  0.5 655856 22528 ?        Sl   21:30   0:00 /usr/libexec/gnome-shell-calendar-server
+student     2672  0.0  1.0 604008 43380 ?        Ssl  21:30   0:00 /usr/libexec/evolution-source-registry
+student     2676  0.0  0.6 2671288 27428 ?       Sl   21:30   0:00 /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.Shell.Notifications
+student     2681  0.1  0.3 471076 12508 ?        Ssl  21:30   0:01 /usr/bin/ibus-daemon --panel disable
+student     2682  0.0  0.1 392192  6864 ?        Ssl  21:30   0:00 /usr/libexec/gsd-a11y-settings
+student     2685  0.0  0.5 421648 21084 ?        Ssl  21:30   0:00 /usr/libexec/gsd-color
+student     2686  0.0  0.3 440344 12560 ?        Ssl  21:30   0:00 /usr/libexec/gsd-datetime
+student     2687  0.0  0.2 467536  8180 ?        Ssl  21:30   0:00 /usr/libexec/gsd-housekeeping
+student     2688  0.0  0.5 420520 20408 ?        Ssl  21:30   0:00 /usr/libexec/gsd-keyboard
+student     2689  0.0  0.6 750236 26276 ?        Ssl  21:30   0:00 /usr/libexec/gsd-media-keys
+student     2690  0.0  0.6 532276 24824 ?        Ssl  21:30   0:00 /usr/libexec/gsd-power
+student     2691  0.0  0.3 332436 12048 ?        Ssl  21:30   0:00 /usr/libexec/gsd-print-notifications
+student     2692  0.0  0.1 539760  6972 ?        Ssl  21:30   0:00 /usr/libexec/gsd-rfkill
+student     2693  0.0  0.1 318236  6404 ?        Ssl  21:30   0:00 /usr/libexec/gsd-screensaver-proxy
+student     2694  0.0  0.3 551864 11952 ?        Ssl  21:30   0:00 /usr/libexec/gsd-sharing
+student     2695  0.0  0.2 394492  8540 ?        Ssl  21:30   0:00 /usr/libexec/gsd-smartcard
+student     2696  0.0  0.2 402304 10144 ?        Ssl  21:30   0:00 /usr/libexec/gsd-sound
+student     2697  0.0  0.5 495088 21280 ?        Ssl  21:30   0:00 /usr/libexec/gsd-wacom
+student     2741  0.0  0.2 619172 11428 ?        Ssl  21:30   0:00 /usr/libexec/gvfs-udisks2-volume-monitor
+cups-br+    2792  0.0  0.5 268504 20496 ?        Ssl  21:30   0:00 /usr/sbin/cups-browsed
+kernoops    2802  0.0  0.0  12752  2352 ?        Ss   21:30   0:00 /usr/sbin/kerneloops --test
+kernoops    2830  0.0  0.0  12752  2440 ?        Ss   21:30   0:00 /usr/sbin/kerneloops
+student     2842  0.3  0.9 223116 38256 ?        Sl   21:30   0:03 /usr/bin/vmtoolsd -n vmusr --blockFd 3 --uinputFd 4
+student     2849  0.0  0.1 318448  6916 ?        Ssl  21:30   0:00 /usr/libexec/gvfs-goa-volume-monitor
+student     2852  0.0  0.1 305632  7640 ?        Sl   21:30   0:00 /usr/libexec/gsd-disk-utility-notify
+student     2869  0.0  1.6 834964 64400 ?        Sl   21:30   0:00 /usr/libexec/evolution-data-server/evolution-alarm-notify
+student     2903  0.0  0.6 555352 24700 ?        Sl   21:30   0:00 /usr/libexec/goa-daemon
+student     2963  0.0  0.2 397800  9568 ?        Sl   21:30   0:00 /usr/libexec/goa-identity-service
+student     2970  0.0  0.1 318468  6756 ?        Ssl  21:30   0:00 /usr/libexec/gvfs-mtp-volume-monitor
+student     2976  0.0  0.1 319436  7328 ?        Ssl  21:30   0:00 /usr/libexec/gvfs-gphoto2-volume-monitor
+student     2980  0.0  0.3 424916 15528 ?        Sl   21:30   0:00 /usr/libexec/gsd-printer
+student     2982  0.0  0.1 319136  7528 ?        Sl   21:30   0:00 /usr/libexec/ibus-dconf
+student     2983  0.2  0.7 430204 30320 ?        Sl   21:30   0:02 /usr/libexec/ibus-extension-gtk3
+student     2987  0.0  0.1 319100  7448 ?        Sl   21:30   0:00 /usr/libexec/ibus-portal
+student     3003  0.0  0.2 398056  8356 ?        Ssl  21:30   0:00 /usr/libexec/gvfs-afc-volume-monitor
+student     3016  0.0  2.3 276904 93048 ?        S    21:30   0:00 /usr/bin/Xwayland :0 -rootless -noreset -accessx -core -auth /run/user/1000/.mutter-Xwaylandauth.2A70N3 -listenfd 4 -listenfd 5 -displayfd 6 -initfd 7 -byteswappedclients
+student     3029  0.0  0.6 1030456 25340 ?       Ssl  21:30   0:00 /usr/libexec/evolution-calendar-factory
+student     3051  0.0  0.7 768472 30692 ?        Ssl  21:30   0:00 /usr/libexec/evolution-addressbook-factory
+student     3061  0.0  0.1 245444  7780 ?        Sl   21:30   0:00 /usr/libexec/ibus-engine-simple
+student     3088  0.0  0.1 230116  5976 ?        Ssl  21:30   0:00 /usr/libexec/dconf-service
+student     3095  0.0  0.3  39140 12232 ?        Ss   21:30   0:00 /snap/snapd-desktop-integration/343/usr/bin/snapd-desktop-integration
+student     3102  0.0  0.1 245016  6800 ?        Ssl  21:30   0:00 /usr/libexec/gvfsd-metadata
+student     3103  0.0  0.2 544384  9164 ?        Sl   21:30   0:00 /usr/libexec/gvfsd-trash --spawner :1.19 /org/gtk/gvfs/exec_spaw/0
+student     3162  0.0  0.6 2679544 27288 ?       Sl   21:30   0:00 /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.ScreenSaver
+student     3278  0.0  0.3 562820 14648 ?        Ssl  21:30   0:00 /usr/libexec/xdg-desktop-portal
+student     3279  0.0  0.7 429340 30876 ?        Sl   21:30   0:00 /snap/snapd-desktop-integration/343/usr/bin/snapd-desktop-integration
+student     3286  0.0  1.0 786760 41796 ?        Ssl  21:30   0:00 /usr/libexec/xdg-desktop-portal-gnome
+root        3332  0.0  0.0      0     0 ?        I<   21:30   0:00 [kworker/u516:3-ttm]
+student     3355  0.1  1.6 3222372 65180 ?       Sl   21:30   0:01 gjs /usr/share/gnome-shell/extensions/ding@rastersoft.com/app/ding.js -E -P /usr/share/gnome-shell/extensions/ding@rastersoft.com/app
+student     3373  0.0  2.1 667480 84876 ?        Ssl  21:30   0:00 /usr/libexec/gsd-xsettings
+root        3394  0.0  0.1 321908  7880 ?        Ssl  21:30   0:00 /usr/libexec/ubuntu-advantage-desktop-daemon
+student     3413  0.0  0.6 426424 26632 ?        Ssl  21:30   0:00 /usr/libexec/xdg-desktop-portal-gtk
+student     3429  0.0  0.6 275820 25212 ?        Sl   21:30   0:00 /usr/libexec/ibus-x11
+student     3449  0.0  2.3 748316 92036 ?        Sl   21:30   0:00 /usr/libexec/mutter-x11-frames
+student     3577  0.0  0.2 1528856 8620 ?        Ssl  21:31   0:00 /usr/bin/ubuntu-report service
+student     3609  0.3  1.4 709324 59400 ?        Ssl  21:31   0:03 /usr/libexec/gnome-terminal-server
+student     3616  0.0  0.1  19832  5604 pts/0    Ss   21:31   0:00 bash
+student     3629  0.0  0.6 500392 26956 ?        Sl   21:31   0:00 /usr/bin/update-notifier
+root        3777  0.0  0.0      0     0 ?        I    21:35   0:00 [kworker/0:1-events]
+root        3791  0.0  0.0      0     0 ?        I    21:37   0:00 [kworker/u514:0-events_unbound]
+root        3813  0.0  0.0      0     0 ?        I    21:38   0:00 [kworker/u514:1-flush-8:0]
+root        3814  0.0  0.0      0     0 ?        I<   21:38   0:00 [kworker/0:0H]
+root        3865  0.0  0.0      0     0 ?        I    21:40   0:00 [kworker/1:1-cgroup_release]
+root        3870  0.0  0.0      0     0 ?        I    21:44   0:00 [kworker/0:2-events]
+root        3903  0.6  0.7 476280 30072 ?        Ssl  21:46   0:00 /usr/libexec/fwupd/fwupd
+root        3914  0.0  0.0      0     0 ?        I    21:46   0:00 [kworker/u513:2-events_power_efficient]
+root        3925  0.0  0.0      0     0 ?        I<   21:46   0:00 [kworker/0:2H]
+root        3944  0.0  0.0      0     0 ?        I    21:47   0:00 [kworker/1:0-events]
+student     3945  133  0.1  22292  4792 pts/0    R+   21:47   0:00 ps aux

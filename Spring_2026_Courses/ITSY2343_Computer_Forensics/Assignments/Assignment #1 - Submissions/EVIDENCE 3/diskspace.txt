@@ -1,0 +1,7 @@
+Filesystem     1K-blocks    Used Available Use% Mounted on
+tmpfs             396072    1940    394132   1% /run
+/dev/sda2       20463184 9689772   9708608  50% /
+tmpfs            1980344       0   1980344   0% /dev/shm
+tmpfs               5120       8      5112   1% /run/lock
+tmpfs             396068     120    395948   1% /run/user/1000
+/dev/sr0          101874  101874         0 100% /media/student/CDROM1

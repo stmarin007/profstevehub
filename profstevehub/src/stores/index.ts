@@ -6,9 +6,9 @@
 
 import { create } from 'zustand';
 import {
-  MOCK_SCHEDULE, MOCK_ANNOUNCEMENTS, MOCK_POINT_EVENTS,
   type ScheduleItem, type Announcement, type PointEvent,
 } from '../mock-data';
+
 
 // ── Unique ID helper ────────────────────────────────────────────────────────
 let seq = 1000;
@@ -23,7 +23,7 @@ interface ScheduleStore {
 }
 
 export const useScheduleStore = create<ScheduleStore>((set) => ({
-  items: [...MOCK_SCHEDULE],
+  items: [],
   add: (item) =>
     set((s) => ({ items: [{ ...item, itemId: newId('si') }, ...s.items] })),
   update: (itemId, patch) =>
@@ -41,7 +41,7 @@ interface AnnouncementStore {
 }
 
 export const useAnnouncementStore = create<AnnouncementStore>((set) => ({
-  items: [...MOCK_ANNOUNCEMENTS],
+  items: [],
   add: (item) =>
     set((s) => ({ items: [{ ...item, id: newId('ann') }, ...s.items] })),
   update: (id, patch) =>
@@ -58,9 +58,10 @@ interface PointsStore {
 }
 
 export const usePointsStore = create<PointsStore>((set) => ({
-  events: [...MOCK_POINT_EVENTS],
+  events: [],
   award: (event) =>
     set((s) => ({ events: [{ ...event, id: newId('pt') }, ...s.events] })),
   remove: (id) =>
     set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
 }));
+

@@ -1,0 +1,59 @@
+2026-04-19T16:26:44.538616-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: New seat seat0.
+2026-04-19T16:26:44.538618-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: Watching system buttons on /dev/input/event0 (Power Button)
+2026-04-19T16:26:44.538620-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: Watching system buttons on /dev/input/event1 (AT Translated Set 2 keyboard)
+2026-04-19T16:26:44.538712-05:00 student-VMware-Virtual-Platform polkitd[1557]: Loading rules from directory /etc/polkit-1/rules.d
+2026-04-19T16:26:44.538751-05:00 student-VMware-Virtual-Platform polkitd[1557]: Loading rules from directory /usr/share/polkit-1/rules.d
+2026-04-19T16:26:44.538766-05:00 student-VMware-Virtual-Platform polkitd[1557]: Finished loading, compiling and executing 16 rules
+2026-04-19T16:26:44.538775-05:00 student-VMware-Virtual-Platform polkitd[1557]: Acquired the name org.freedesktop.PolicyKit1 on the system bus
+2026-04-19T16:26:44.997654-05:00 student-VMware-Virtual-Platform gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=120) by (uid=0)
+2026-04-19T16:26:45.003348-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: New session c1 of user gdm.
+2026-04-19T16:26:45.052441-05:00 student-VMware-Virtual-Platform (systemd): pam_unix(systemd-user:session): session opened for user gdm(uid=120) by gdm(uid=0)
+2026-04-19T16:26:46.273555-05:00 student-VMware-Virtual-Platform polkitd[1557]: Registered Authentication Agent for unix-session:c1 (system bus name :1.34 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-19T16:26:59.237066-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unable to locate daemon control file
+2026-04-19T16:26:59.237114-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: stashed password to try later in open session
+2026-04-19T16:26:59.264189-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:session): session opened for user student(uid=1000) by student(uid=0)
+2026-04-19T16:26:59.269097-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: New session 2 of user student.
+2026-04-19T16:26:59.281764-05:00 student-VMware-Virtual-Platform (systemd): pam_unix(systemd-user:session): session opened for user student(uid=1000) by student(uid=0)
+2026-04-19T16:26:59.404191-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T16:26:59.884055-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2761]: discover_other_daemon: 1
+2026-04-19T16:26:59.884313-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2473]: The Secret Service was already initialized
+2026-04-19T16:26:59.884349-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2764]: discover_other_daemon: 1
+2026-04-19T16:26:59.886546-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2473]: The PKCS#11 component was already initialized
+2026-04-19T16:26:59.886778-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2765]: discover_other_daemon: 1
+2026-04-19T16:27:00.974174-05:00 student-VMware-Virtual-Platform polkitd[1557]: Registered Authentication Agent for unix-session:2 (system bus name :1.75 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-19T16:27:01.554416-05:00 student-VMware-Virtual-Platform gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+2026-04-19T16:27:01.562991-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: Session c1 logged out. Waiting for processes to exit.
+2026-04-19T16:27:01.566115-05:00 student-VMware-Virtual-Platform systemd-logind[1579]: Removed session c1.
+2026-04-19T16:27:01.569459-05:00 student-VMware-Virtual-Platform polkitd[1557]: Unregistered Authentication Agent for unix-session:c1 (system bus name :1.34, object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8) (disconnected from bus)
+2026-04-19T16:27:11.665311-05:00 student-VMware-Virtual-Platform (sd-pam): pam_unix(systemd-user:session): session closed for user gdm
+2026-04-19T16:29:01.688693-05:00 student-VMware-Virtual-Platform dbus-daemon[2474]: [session uid=1000 pid=2474] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-19T16:30:01.447105-05:00 student-VMware-Virtual-Platform CRON[4071]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T16:30:01.449598-05:00 student-VMware-Virtual-Platform CRON[4071]: pam_unix(cron:session): session closed for user root
+2026-04-19T16:33:50.679514-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T16:34:26.134083-05:00 student-VMware-Virtual-Platform dbus-daemon[1539]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+2026-04-19T16:35:01.459107-05:00 student-VMware-Virtual-Platform CRON[4300]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T16:35:01.463142-05:00 student-VMware-Virtual-Platform CRON[4300]: pam_unix(cron:session): session closed for user root
+2026-04-19T16:35:51.065637-05:00 student-VMware-Virtual-Platform dbus-daemon[2474]: [session uid=1000 pid=2474] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-19T16:42:32.494917-05:00 student-VMware-Virtual-Platform dbus-daemon[2474]: [session uid=1000 pid=2474] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-19T16:45:01.468425-05:00 student-VMware-Virtual-Platform CRON[4635]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T16:45:01.470804-05:00 student-VMware-Virtual-Platform CRON[4635]: pam_unix(cron:session): session closed for user root
+2026-04-19T16:55:01.481987-05:00 student-VMware-Virtual-Platform CRON[4833]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T16:55:01.486248-05:00 student-VMware-Virtual-Platform CRON[4833]: pam_unix(cron:session): session closed for user root
+2026-04-19T17:01:24.972931-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:auth): conversation failed
+2026-04-19T17:01:24.973057-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:auth): auth could not identify password for [student]
+2026-04-19T17:01:28.480656-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:auth): authentication failure; logname=student uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=student
+2026-04-19T17:01:37.158109-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T17:03:21.856762-05:00 student-VMware-Virtual-Platform dbus-daemon[2474]: [session uid=1000 pid=2474] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-19T17:05:01.491014-05:00 student-VMware-Virtual-Platform CRON[5031]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T17:05:01.493432-05:00 student-VMware-Virtual-Platform CRON[5031]: pam_unix(cron:session): session closed for user root
+2026-04-19T17:10:42.595263-05:00 student-VMware-Virtual-Platform dbus-daemon[2474]: [session uid=1000 pid=2474] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-19T17:15:01.497811-05:00 student-VMware-Virtual-Platform CRON[5145]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T17:15:01.500325-05:00 student-VMware-Virtual-Platform CRON[5145]: pam_unix(cron:session): session closed for user root
+2026-04-19T17:17:01.503923-05:00 student-VMware-Virtual-Platform CRON[5163]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T17:17:01.506740-05:00 student-VMware-Virtual-Platform CRON[5163]: pam_unix(cron:session): session closed for user root
+2026-04-19T17:25:01.511577-05:00 student-VMware-Virtual-Platform CRON[5190]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-19T17:25:01.514038-05:00 student-VMware-Virtual-Platform CRON[5190]: pam_unix(cron:session): session closed for user root
+2026-04-19T17:25:11.926781-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-19T17:26:42.380862-05:00 student-VMware-Virtual-Platform sudo: pam_unix(sudo:auth): authentication failure; logname=student uid=1000 euid=0 tty=/dev/pts/0 ruser=student rhost=  user=student
+2026-04-19T17:26:50.243048-05:00 student-VMware-Virtual-Platform sudo:  student : TTY=pts/0 ; PWD=/home/student ; USER=root ; COMMAND=/usr/bin/cp /var/log/auth.log /home/student/Desktop/EVIDENCE/userauth.log
+2026-04-19T17:26:50.243760-05:00 student-VMware-Virtual-Platform sudo: pam_unix(sudo:session): session opened for user root(uid=0) by student(uid=1000)

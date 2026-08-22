@@ -1,0 +1,82 @@
+
+Windows IP Configuration
+
+
+Ethernet adapter Ethernet0:
+
+   Connection-specific DNS Suffix  . : attlocal.net
+   IPv6 Address. . . . . . . . . . . : 2600:1702:54e1:f300::10
+   IPv6 Address. . . . . . . . . . . : 2600:1702:54e1:f300:2544:b17e:21a0:ccca
+   Temporary IPv6 Address. . . . . . : 2600:1702:54e1:f300:4c18:7ebd:1e7b:2223
+   Link-local IPv6 Address . . . . . : fe80::2544:b17e:21a0:ccca%10
+   IPv4 Address. . . . . . . . . . . : 192.168.1.216
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : fe80::4a41:7bff:fee1:53a2%10
+                                       192.168.1.254
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State           PID
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       952
+  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING       4
+  TCP    0.0.0.0:3389           0.0.0.0:0              LISTENING       384
+  TCP    0.0.0.0:5040           0.0.0.0:0              LISTENING       5336
+  TCP    0.0.0.0:7680           0.0.0.0:0              LISTENING       7692
+  TCP    0.0.0.0:49664          0.0.0.0:0              LISTENING       696
+  TCP    0.0.0.0:49665          0.0.0.0:0              LISTENING       528
+  TCP    0.0.0.0:49666          0.0.0.0:0              LISTENING       1272
+  TCP    0.0.0.0:49667          0.0.0.0:0              LISTENING       1292
+  TCP    0.0.0.0:49668          0.0.0.0:0              LISTENING       2492
+  TCP    0.0.0.0:49669          0.0.0.0:0              LISTENING       2864
+  TCP    0.0.0.0:49671          0.0.0.0:0              LISTENING       2304
+  TCP    0.0.0.0:49715          0.0.0.0:0              LISTENING       672
+  TCP    192.168.1.216:139      0.0.0.0:0              LISTENING       4
+  TCP    192.168.1.216:51248    40.126.7.35:443        TIME_WAIT       0
+  TCP    192.168.1.216:51253    13.70.79.200:443       TIME_WAIT       0
+  TCP    192.168.1.216:51259    192.168.1.64:8009      ESTABLISHED     7964
+  TCP    192.168.1.216:51260    192.168.1.64:8009      ESTABLISHED     1328
+  TCP    [::]:135               [::]:0                 LISTENING       952
+  TCP    [::]:445               [::]:0                 LISTENING       4
+  TCP    [::]:3389              [::]:0                 LISTENING       384
+  TCP    [::]:7680              [::]:0                 LISTENING       7692
+  TCP    [::]:49664             [::]:0                 LISTENING       696
+  TCP    [::]:49665             [::]:0                 LISTENING       528
+  TCP    [::]:49666             [::]:0                 LISTENING       1272
+  TCP    [::]:49667             [::]:0                 LISTENING       1292
+  TCP    [::]:49668             [::]:0                 LISTENING       2492
+  TCP    [::]:49669             [::]:0                 LISTENING       2864
+  TCP    [::]:49671             [::]:0                 LISTENING       2304
+  TCP    [::]:49715             [::]:0                 LISTENING       672
+  TCP    [::1]:42050            [::]:0                 LISTENING       960
+  TCP    [2600:1702:54e1:f300:4c18:7ebd:1e7b:2223]:51059  [2607:f8b0:4002:c00::bc]:5228  ESTABLISHED     1328
+  TCP    [2600:1702:54e1:f300:4c18:7ebd:1e7b:2223]:51097  [2603:1030:40c:e::1]:443  ESTABLISHED     3400
+  TCP    [2600:1702:54e1:f300:4c18:7ebd:1e7b:2223]:51200  [2607:f8b0:4002:c08::bc]:5228  ESTABLISHED     7964
+  TCP    [2600:1702:54e1:f300:4c18:7ebd:1e7b:2223]:51239  [2607:f8b0:4002:c0f::12]:443  TIME_WAIT       0
+  UDP    0.0.0.0:500            *:*                                    1952
+  UDP    0.0.0.0:3389           *:*                                    384
+  UDP    0.0.0.0:4500           *:*                                    1952
+  UDP    0.0.0.0:5050           *:*                                    5336
+  UDP    0.0.0.0:5353           *:*                                    1868
+  UDP    0.0.0.0:5353           *:*                                    10112
+  UDP    0.0.0.0:5353           *:*                                    10112
+  UDP    0.0.0.0:5353           *:*                                    10200
+  UDP    0.0.0.0:5353           *:*                                    10200
+  UDP    0.0.0.0:5355           *:*                                    1868
+  UDP    127.0.0.1:1900         *:*                                    8628
+  UDP    127.0.0.1:53665        *:*                                    3564
+  UDP    127.0.0.1:60487        *:*                                    8628
+  UDP    192.168.1.216:137      *:*                                    4
+  UDP    192.168.1.216:138      *:*                                    4
+  UDP    192.168.1.216:1900     *:*                                    8628
+  UDP    192.168.1.216:60486    *:*                                    8628
+  UDP    [::]:500               *:*                                    1952
+  UDP    [::]:3389              *:*                                    384
+  UDP    [::]:4500              *:*                                    1952
+  UDP    [::]:5353              *:*                                    10200
+  UDP    [::]:5353              *:*                                    1868
+  UDP    [::]:5353              *:*                                    10112
+  UDP    [::]:5355              *:*                                    1868
+  UDP    [::1]:1900             *:*                                    8628
+  UDP    [::1]:60485            *:*                                    8628
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:1900  *:*                                    8628
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:60484  *:*                                    8628

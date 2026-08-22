@@ -1,0 +1,107 @@
+    1  mkdir EVIDENCE
+    2  ls
+    3  df
+    4  df -h
+    5  ls
+    6  cd ..
+    7  ls
+    8  /home
+    9  cd ..
+   10  ls
+   11  cd /home
+   12  pwd
+   13  cd ..
+   14  pwd
+   15  ls
+   16  cd /usr
+   17  ls
+   18  cd ..
+   19  ~
+   20  ls
+   21  find /path/to/search -type d -name "EVIDENCE"
+   22  find /EVIDENCE
+   23  find -type d -name EVIDENCE
+   24  sudo find -type d -name EVIDENCE
+   25  ls
+   26  /home/
+   27  cd home
+   28  ls
+   29  cd /bilo
+   30  cd bilo
+   31  ls
+   32  df -h
+   33  df -h > /home/bilo/EVIDENCE/diskspace.txt
+   34  cd EVIDENCE/
+   35  LS
+   36  ls
+   37  cd ..
+   38  top
+   39  top > /home/bilo/EVIDENCE freemem.txt
+   40  top > /home/bilo/EVIDENCE/freemem.txt
+   41  cd EVIDENCE/
+   42  ls
+   43  rm freemem.txt 
+   44  ls
+   45  cd ..
+   46  ls
+   47  free -h
+   48  free -h > /home/bilo/EVIDENCE/freemem.txt
+   49  cd EVIDENCE/
+   50  LS
+   51  ls
+   52  cd ..
+   53  clear
+   54  df -h
+   55  df -h > /home/bilo/EVIDENCE/diskspace.txt
+   56  hostname
+   57  hostname > /home/bilo/EVIDENCE/systeminfo.txt
+   58  man date
+   59  HISTTIMEFORMAT = "%y -%m -%d %T"
+   60  time
+   61  date
+   62  date >> /home/bilo/EVIDENCE/systeminfo.txt
+   63  ls
+   64  uptime
+   65  uptime >> /home/bilo/EVIDENCE/systeminfo.txt 
+   66  ifconfig
+   67  ip addr
+   68  ip a
+   69  ifconfig
+   70  sudo apt install net-tools
+   71  ifconfig
+   72  ifconfig > /home/bilo/EVIDENCE/networkinfo.txt
+   73  netmap
+   74  netstat
+   75  nmap
+   76  ip
+   77  nc
+   78  nc port
+   79  sudo netstat -tuln
+   80  sudo netstat -tuln >> /home/bilo/EVIDENCE/networkinfo.txt 
+   81  clear
+   82  ifconfig
+   83  clear
+   84  top
+   85  cat top 
+   86  top > /home/bilo/EVIDENCE/runningproc.txt
+   87  lsmod
+   88  ls
+   89* lsmod 
+   90  clear
+   91  lsmod
+   92  modinfo
+   93  lsmod /proc/modules
+   94  lsmod
+   95  lsmod > /home/bilo/EVIDENCE/loadedmodules.txt
+   96  modinfo 
+   97  modinfo <kernel_module>
+   98  cat /var/log/auth.log 
+   99  cat /var/log/auth.log | user
+  100  cat /var/log/auth.log | fuser
+  101  cat /var/log/auth.log 
+  102  cat /var/log/auth.log > /home/bilo/EVIDENCE/userauth.log
+  103  uname -r
+  104  hostnamectl
+  105  uname -r > /home/bilo/EVIDENCE/kernelversion.txt 
+  106  history 
+  107  history > /home/bilo/EVIDENCE/history.log

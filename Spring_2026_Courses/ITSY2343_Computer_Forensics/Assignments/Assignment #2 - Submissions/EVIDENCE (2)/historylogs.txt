@@ -1,0 +1,81 @@
+type nul > activeapps.txt
+ tasklist > activeapps.txt
+type activeapps.txt
+wmic product get name, version /format:htable > apps.html
+dir
+ipconfig
+ ipconfig > networkinfo.txt
+type networkinfo.txt
+netstat -ano >> networkinfo.txt
+type networkinfo.txt
+systeminfo
+systeminfo > runningmem.txt
+type runningmem.txt
+wevtutil
+dir
+wevtutil
+wevtutil el
+wevtutil qe Security /f:text
+cd home
+cd ..
+wevtutil qe Security /f:text
+sudo 
+sudo config
+runas /user:Administrator
+wevtutil qe Security /f:text
+whoami /groups
+cls
+dir
+wevtutil qe Security /q:"*[System[(EventID=4624 or EventID=4625 or EventID=4634 or EventID=4648)]]" /f:text > EVIDENCE\userauth.log
+cd
+cd evidence
+cd desktop
+wevtutil qe Security /q:"*[System[(EventID=4624 or EventID=4625 or EventID=4634 or EventID=4648)]]" /f:text > EVIDENCE\userauth.log
+cd ..
+dir
+cd Windows
+dir
+wevtutil qe Security /f:text
+cd system32
+wevtutil qe Security /f:text
+ver
+cd..
+dir
+cd Users
+dir
+cd john doe
+cd desktop
+cd EVIDENCE
+ver > windowsversion.txt
+doskey /history >historylogs.txt
+wevtutil qe Security /f:text
+cls
+wevtutil qe Security /f:text | findstr /i "4624 4625 4634 4648"
+cd evidence
+cd desktop
+dir
+cd john doe
+cd this pc
+wevtutil qe Security /q:"*[System[(EventID=4624 or EventID=4625 or EventID=4634 or EventID=4648)]]" /f:text > EVIDENCE\userauth.log
+cd desktop
+dir |findstr user
+cd
+cd ..
+dir
+dir |findstr user
+cd Evidence
+cd desktop
+cd ..
+dir
+cd..
+ cd ..
+cd users
+dir
+cd John Doe
+cd Desktop
+wevtutil qe Security /q:"*[System[(EventID=4624 or EventID=4625 or EventID=4634 or EventID=4648)]]" /f:text > EVIDENCE\userauth.log
+type userauth
+cd EVIDENCE
+type userauth.log
+wevtutil qe Security /q:"*[System[(EventID=4624 or EventID=4625 or EventID=4634 or EventID=4648)]]" /f:text > EVIDENCE\userauth.log
+doskey /history >> historylogs.txt

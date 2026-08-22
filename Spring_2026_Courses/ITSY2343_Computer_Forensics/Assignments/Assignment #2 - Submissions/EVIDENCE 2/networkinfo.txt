@@ -1,0 +1,78 @@
+
+Windows IP Configuration
+
+
+Ethernet adapter Ethernet0:
+
+   Connection-specific DNS Suffix  . : localdomain
+   Link-local IPv6 Address . . . . . : fe80::2544:b17e:21a0:ccca%10
+   IPv4 Address. . . . . . . . . . . : 192.168.5.131
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.5.2
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:3389           0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:5040           0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:7680           0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49664          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49665          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49666          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49667          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49668          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49669          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49674          0.0.0.0:0              LISTENING
+  TCP    0.0.0.0:49716          0.0.0.0:0              LISTENING
+  TCP    192.168.5.131:139      0.0.0.0:0              LISTENING
+  TCP    192.168.5.131:49704    104.208.203.89:443     ESTABLISHED
+  TCP    192.168.5.131:49780    23.215.55.53:443       CLOSE_WAIT
+  TCP    192.168.5.131:49785    23.11.33.159:80        CLOSE_WAIT
+  TCP    192.168.5.131:49902    40.79.141.153:443      TIME_WAIT
+  TCP    192.168.5.131:49903    40.79.141.153:443      TIME_WAIT
+  TCP    192.168.5.131:49904    23.11.33.159:80        TIME_WAIT
+  TCP    192.168.5.131:49905    40.79.141.153:443      TIME_WAIT
+  TCP    192.168.5.131:49906    52.137.106.217:443     TIME_WAIT
+  TCP    192.168.5.131:49907    13.107.246.57:443      TIME_WAIT
+  TCP    192.168.5.131:49908    4.155.94.154:443       TIME_WAIT
+  TCP    192.168.5.131:49911    4.155.94.154:443       TIME_WAIT
+  TCP    192.168.5.131:49912    4.155.94.154:443       TIME_WAIT
+  TCP    192.168.5.131:49914    52.137.106.217:443     TIME_WAIT
+  TCP    192.168.5.131:49917    20.118.138.130:443     TIME_WAIT
+  TCP    [::]:135               [::]:0                 LISTENING
+  TCP    [::]:445               [::]:0                 LISTENING
+  TCP    [::]:3389              [::]:0                 LISTENING
+  TCP    [::]:7680              [::]:0                 LISTENING
+  TCP    [::]:49664             [::]:0                 LISTENING
+  TCP    [::]:49665             [::]:0                 LISTENING
+  TCP    [::]:49666             [::]:0                 LISTENING
+  TCP    [::]:49667             [::]:0                 LISTENING
+  TCP    [::]:49668             [::]:0                 LISTENING
+  TCP    [::]:49669             [::]:0                 LISTENING
+  TCP    [::]:49674             [::]:0                 LISTENING
+  TCP    [::]:49716             [::]:0                 LISTENING
+  TCP    [::1]:42050            [::]:0                 LISTENING
+  UDP    0.0.0.0:500            *:*                    
+  UDP    0.0.0.0:3389           *:*                    
+  UDP    0.0.0.0:4500           *:*                    
+  UDP    0.0.0.0:5050           *:*                    
+  UDP    0.0.0.0:5353           *:*                    
+  UDP    0.0.0.0:5355           *:*                    
+  UDP    127.0.0.1:1900         *:*                    
+  UDP    127.0.0.1:54213        *:*                    
+  UDP    127.0.0.1:59159        *:*                    
+  UDP    192.168.5.131:137      *:*                    
+  UDP    192.168.5.131:138      *:*                    
+  UDP    192.168.5.131:1900     *:*                    
+  UDP    192.168.5.131:59158    *:*                    
+  UDP    [::]:500               *:*                    
+  UDP    [::]:3389              *:*                    
+  UDP    [::]:4500              *:*                    
+  UDP    [::]:5353              *:*                    
+  UDP    [::]:5355              *:*                    
+  UDP    [::1]:1900             *:*                    
+  UDP    [::1]:59157            *:*                    
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:1900  *:*                    
+  UDP    [fe80::2544:b17e:21a0:ccca%10]:59156  *:*                    

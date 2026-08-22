@@ -1,0 +1,6 @@
+OS Name:                   Microsoft Windows 10 Pro
+OS Version:                10.0.18363 N/A Build 18363
+OS Manufacturer:           Microsoft Corporation
+OS Configuration:          Standalone Workstation
+OS Build Type:             Multiprocessor Free
+BIOS Version:              Phoenix Technologies LTD 6.00, 3/24/2025

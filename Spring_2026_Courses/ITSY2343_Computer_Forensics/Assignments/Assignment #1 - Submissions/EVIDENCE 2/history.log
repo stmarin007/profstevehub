@@ -1,0 +1,101 @@
+    1  cd desktop
+    2  cd Desktop
+    3  mkdir EVIDENCE
+    4  ls dir
+    5  dir
+    6  rm -r
+    7  rm -r EVIDENCE
+    8  rm -r freemen.txt
+    9  rm freemen.txt
+   10  ls dir
+   11  dir
+   12  rm freemen.txt
+   13  rm -r freemen.txt
+   14  clear
+   15  rm -rf
+   16  clear
+   17  dir
+   18  rm freemen.txt
+   19  rm *.txt
+   20  dir
+   21  clear
+   22  mkdir EVIDENCE
+   23  dir
+   24  df
+   25  df >> diskspace.txt 
+   26  cat diskspace.txt
+   27  mv diskspace EVIDENCE
+   28  mv diskspace.txt EVIDENCE
+   29  dir
+   30  cd EVIDENCE
+   31  DIR
+   32  dir
+   33  cd ..
+   34  free
+   35  free >> freemem.txt
+   36  cat freemem.txt
+   37  mv freemem.txt EVIDENCE
+   38  cd EVIDENCE
+   39  dir
+   40  cd ..
+   41  hostname
+   42  systemtimectl
+   43  systeminfoctl
+   44  hostname > EVIDENCE/systeminfo.txt && date >> EVIDENCE/systeminfo.txt && timedatectl | grep "Time zone" >> EVIDENCE/systeminfo.txt
+   45  cd EVIDENCE
+   46  dir
+   47  cat systeminfo.txt
+   48  cd ..
+   49  uptime > EVIDENCE/systeminfo.txt
+   50  cd EVIDENCE
+   51  dir
+   52  cat systeminfo.txt
+   53  rm systeminfo.txt
+   54  dir
+   55  hostname > EVIDENCE/systeminfo.txt && date >> EVIDENCE/systeminfo.txt && timedatectl | grep "Time zone" >> EVIDENCE/systeminfo.txt && uptime >> EVIDENCE/systeminfo.txt
+   56  hostname > EVIDENCE/systeminfo.txt && date >> EVIDENCE/systeminfo.txt && timedatectl | grep "Time zone" >> EVIDENCE/systeminfo.txt
+   57  dir
+   58  systeminfo.txt
+   59  cd systeminfo.txt
+   60  cat systeminfo.txt
+   61  dilr
+   62  dir
+   63  hostname > EVIDENCE/systeminfo.txt && date >> EVIDENCE/systeminfo.txt && timedatectl | grep "Time zone" >> EVIDENCE/systeminfo.txt && uptime >> EVIDENCE/systeminfo.txt
+   64  cd ..
+   65  hostname > EVIDENCE/systeminfo.txt && date >> EVIDENCE/systeminfo.txt && timedatectl | grep "Time zone" >> EVIDENCE/systeminfo.txt && uptime >> EVIDENCE/systeminfo.txt
+   66  uptime >> EVIDENCE/systeminfo.txt
+   67  cd EVIDENCE
+   68  DIR
+   69  dir
+   70  cat systeminfo.txt
+   71  ip
+   72  ifconfig
+   73  cd ..
+   74  ifconfig
+   75  sudo apt install net-tools
+   76  uptime
+   77  cat systeminfo.txt
+   78  cd EVIDENCE
+   79  cat systeminfo.txt
+   80  cd ..
+   81  ip addr show
+   82  curl ifconfig.me
+   83  ifconfig
+   84  sudo apt install net-tools
+   85  ifconfig
+   86  ip addr show
+   87  hostname -I> EVIDENCE/networkinfo.txt
+   88  ss -tuln >> EVIDENCE/networkinfo.txt
+   89  cd EVIDENCE
+   90  cat networkinfo.txt
+   91  dir
+   92  cd .
+   93  cd..
+   94  cd ..
+   95  ps aux > EVIDENCE/runningproc.txt
+   96  lsmod > EVIDENCE/loadedmodules.txt
+   97  cp /var/log/auth.log EVIDENCE/userauth.log
+   98  cp /var/log/secure EVIDENCE/userauth.log
+   99  uname -a EVIDENCE/maximolinux.txt
+  100  uname -a > EVIDENCE/maximolinux.txt
+  101  history > EVIDENCE/history.log

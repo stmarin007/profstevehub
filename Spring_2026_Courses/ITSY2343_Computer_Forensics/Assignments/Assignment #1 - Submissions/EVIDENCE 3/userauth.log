@@ -1,0 +1,55 @@
+2026-04-18T17:03:12.786721-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: New seat seat0.
+2026-04-18T17:03:12.786725-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: Watching system buttons on /dev/input/event0 (Power Button)
+2026-04-18T17:03:12.786729-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: Watching system buttons on /dev/input/event1 (AT Translated Set 2 keyboard)
+2026-04-18T17:03:12.869004-05:00 student-VMware-Virtual-Platform polkitd[1340]: Loading rules from directory /etc/polkit-1/rules.d
+2026-04-18T17:03:12.875653-05:00 student-VMware-Virtual-Platform polkitd[1340]: Loading rules from directory /usr/share/polkit-1/rules.d
+2026-04-18T17:03:12.923502-05:00 student-VMware-Virtual-Platform polkitd[1340]: Finished loading, compiling and executing 16 rules
+2026-04-18T17:03:12.926962-05:00 student-VMware-Virtual-Platform polkitd[1340]: Acquired the name org.freedesktop.PolicyKit1 on the system bus
+2026-04-18T17:03:14.157332-05:00 student-VMware-Virtual-Platform gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=120) by (uid=0)
+2026-04-18T17:03:14.211299-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: New session c1 of user gdm.
+2026-04-18T17:03:14.263498-05:00 student-VMware-Virtual-Platform (systemd): pam_unix(systemd-user:session): session opened for user gdm(uid=120) by gdm(uid=0)
+2026-04-18T17:03:18.324841-05:00 student-VMware-Virtual-Platform polkitd[1340]: Registered Authentication Agent for unix-session:c1 (system bus name :1.38 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-18T17:03:27.165161-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:auth): authentication failure; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=student
+2026-04-18T17:03:38.094982-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unable to locate daemon control file
+2026-04-18T17:03:38.095096-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: stashed password to try later in open session
+2026-04-18T17:03:38.109379-05:00 student-VMware-Virtual-Platform gdm-password]: pam_unix(gdm-password:session): session opened for user student(uid=1000) by student(uid=0)
+2026-04-18T17:03:38.128488-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: New session 2 of user student.
+2026-04-18T17:03:38.175357-05:00 student-VMware-Virtual-Platform (systemd): pam_unix(systemd-user:session): session opened for user student(uid=1000) by student(uid=0)
+2026-04-18T17:03:38.629309-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-18T17:03:39.904906-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2517]: discover_other_daemon: 1
+2026-04-18T17:03:39.908336-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2262]: The Secret Service was already initialized
+2026-04-18T17:03:39.908369-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2518]: discover_other_daemon: 1
+2026-04-18T17:03:39.909154-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2262]: The PKCS#11 component was already initialized
+2026-04-18T17:03:39.909509-05:00 student-VMware-Virtual-Platform gnome-keyring-daemon[2520]: discover_other_daemon: 1
+2026-04-18T17:03:43.517298-05:00 student-VMware-Virtual-Platform polkitd[1340]: Registered Authentication Agent for unix-session:2 (system bus name :1.76 [/usr/bin/gnome-shell], object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+2026-04-18T17:03:45.539303-05:00 student-VMware-Virtual-Platform gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+2026-04-18T17:03:45.572444-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: Session c1 logged out. Waiting for processes to exit.
+2026-04-18T17:03:45.595462-05:00 student-VMware-Virtual-Platform polkitd[1340]: Unregistered Authentication Agent for unix-session:c1 (system bus name :1.38, object path /org/freedesktop/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8) (disconnected from bus)
+2026-04-18T17:03:45.614182-05:00 student-VMware-Virtual-Platform systemd-logind[1391]: Removed session c1.
+2026-04-18T17:03:55.729632-05:00 student-VMware-Virtual-Platform (sd-pam): pam_unix(systemd-user:session): session closed for user gdm
+2026-04-18T17:05:01.297439-05:00 student-VMware-Virtual-Platform CRON[3638]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:05:01.307185-05:00 student-VMware-Virtual-Platform CRON[3638]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:05:48.152673-05:00 student-VMware-Virtual-Platform dbus-daemon[2267]: [session uid=1000 pid=2267] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-18T17:15:01.316321-05:00 student-VMware-Virtual-Platform CRON[4329]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:15:01.321200-05:00 student-VMware-Virtual-Platform CRON[4329]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:16:03.014235-05:00 student-VMware-Virtual-Platform gdm-password]: gkr-pam: unlocked login keyring
+2026-04-18T17:17:01.328423-05:00 student-VMware-Virtual-Platform CRON[4450]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:17:01.336180-05:00 student-VMware-Virtual-Platform CRON[4450]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:18:03.776870-05:00 student-VMware-Virtual-Platform dbus-daemon[2267]: [session uid=1000 pid=2267] Failed to activate service 'org.freedesktop.Tracker3.Miner.Files': timed out (service_start_timeout=120000ms)
+2026-04-18T17:19:05.573581-05:00 student-VMware-Virtual-Platform dbus-daemon[1327]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+2026-04-18T17:25:01.349383-05:00 student-VMware-Virtual-Platform CRON[4570]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:25:01.355177-05:00 student-VMware-Virtual-Platform CRON[4570]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:30:01.385260-05:00 student-VMware-Virtual-Platform CRON[4597]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:30:01.393301-05:00 student-VMware-Virtual-Platform CRON[4597]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:35:01.403053-05:00 student-VMware-Virtual-Platform CRON[4627]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:35:01.407915-05:00 student-VMware-Virtual-Platform CRON[4627]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:36:22.437422-05:00 student-VMware-Virtual-Platform sudo:  student : TTY=pts/0 ; PWD=/home/student/Desktop/EVIDENCE ; USER=root ; COMMAND=/usr/bin/apt install net-tools
+2026-04-18T17:36:22.439799-05:00 student-VMware-Virtual-Platform sudo: pam_unix(sudo:session): session opened for user root(uid=0) by student(uid=1000)
+2026-04-18T17:36:30.890716-05:00 student-VMware-Virtual-Platform sudo: pam_unix(sudo:session): session closed for user root
+2026-04-18T17:39:10.180614-05:00 student-VMware-Virtual-Platform sudo:  student : TTY=pts/0 ; PWD=/home/student/Desktop/EVIDENCE ; USER=root ; COMMAND=/usr/bin/apt install nmap
+2026-04-18T17:39:10.181689-05:00 student-VMware-Virtual-Platform sudo: pam_unix(sudo:session): session opened for user root(uid=0) by student(uid=1000)
+2026-04-18T17:39:22.809308-05:00 student-VMware-Virtual-Platform sudo: pam_unix(sudo:session): session closed for user root
+2026-04-18T17:45:01.430014-05:00 student-VMware-Virtual-Platform CRON[4989]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:45:01.442275-05:00 student-VMware-Virtual-Platform CRON[4989]: pam_unix(cron:session): session closed for user root
+2026-04-18T17:55:01.455023-05:00 student-VMware-Virtual-Platform CRON[5162]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+2026-04-18T17:55:01.460178-05:00 student-VMware-Virtual-Platform CRON[5162]: pam_unix(cron:session): session closed for user root
