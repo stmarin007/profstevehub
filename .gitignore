@@ -56,3 +56,7 @@ desktop.ini
 .env*.local
 *.pem
 *.key
+
+# API build artifacts
+api/node_modules
+api/dist
