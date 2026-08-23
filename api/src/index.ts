@@ -8,6 +8,7 @@ import './functions/instructor-codes';
 import './functions/instructor-delete-code';
 import './functions/instructor-students';
 import './functions/instructor-points';
+import './functions/instructor-delete-point';
 import './functions/instructor-announcements';
 import './functions/instructor-schedule';
 import './functions/student-courses';

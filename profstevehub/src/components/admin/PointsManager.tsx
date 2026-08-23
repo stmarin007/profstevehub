@@ -114,13 +114,17 @@ export default function PointsManager() {
   const handleDelete = async (event: ApiEvent) => {
     setDeleting(event.id);
     try {
-      await fetch('/api/instructor/points', {
-        method: 'DELETE',
+      const r = await fetch('/api/instructor/delete-point', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ courseId: event.sectionId, eventId: event.id }),
       });
-      // Remove from local state immediately — no need to re-fetch
-      setEvents((prev) => prev.filter((e) => e.id !== event.id));
+      if (r.ok) {
+        setEvents((prev) => prev.filter((e) => e.id !== event.id));
+      } else {
+        const err = await r.json().catch(() => ({ error: 'Unknown error' }));
+        alert(`Failed to delete: ${err.error ?? 'Unknown error'}`);
+      }
     } finally {
       setDeleting(null);
       setDeleteId(null);

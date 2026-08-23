@@ -68,3 +68,15 @@ body {
 .animate-slide-in-left {
   animation: slide-in-left 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
+
+/* Confetti celebration */
+@keyframes confetti-fall {
+  0%   { transform: translateY(0)    translateX(0)              rotate(0deg);   opacity: 1; }
+  100% { transform: translateY(110vh) translateX(var(--swing, 0px)) rotate(720deg); opacity: 0; }
+}
+.confetti-piece {
+  position: fixed;
+  top: -12px;
+  pointer-events: none;
+  animation: confetti-fall linear forwards;
+}

@@ -1,10 +1,53 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { POINT_CATEGORIES } from '../mock-data';
 import { useAuthStore } from '../store';
 import { formatDate } from '../lib';
 import { Star, TrendingUp, Zap, RefreshCw } from 'lucide-react';
 
-// Real milestone tiers — actual course policy
+// ── Confetti ──────────────────────────────────────────────────────────────────
+const CONFETTI_COLORS = [
+  '#f59e0b','#ef4444','#3b82f6','#10b981',
+  '#8b5cf6','#ec4899','#14b8a6','#f97316','#facc15',
+];
+
+function Confetti({ show }: { show: boolean }) {
+  const particles = useMemo(() =>
+    Array.from({ length: 110 }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      delay: Math.random() * 1.2,
+      duration: 2.2 + Math.random() * 2,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      size: 5 + Math.random() * 9,
+      isCircle: Math.random() > 0.5,
+      swing: Math.round((Math.random() - 0.5) * 220),
+    })), []);
+
+  if (!show) return null;
+
+  return (
+    <div className="fixed inset-0 overflow-hidden pointer-events-none z-50">
+      {particles.map((p) => (
+        <div
+          key={p.id}
+          className="confetti-piece"
+          style={{
+            left: `${p.left}%`,
+            width:  `${p.size}px`,
+            height: `${p.size}px`,
+            backgroundColor: p.color,
+            borderRadius: p.isCircle ? '50%' : '2px',
+            animationDuration: `${p.duration}s`,
+            animationDelay:    `${p.delay}s`,
+            '--swing': `${p.swing}px`,
+          } as React.CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ── Milestone tiers ───────────────────────────────────────────────────────────
 const MILESTONES = [
   { threshold: 10,  label: 'Rookie Defender',  icon: '🛡️', bonus: false },
   { threshold: 25,  label: 'Cyber Analyst',     icon: '🔍', bonus: false },
@@ -28,8 +71,9 @@ export default function ExtraPointsPage() {
   const { user, activeSection } = useAuthStore();
   const isInstructor = user?.role === 'instructor';
 
-  const [events, setEvents]   = useState<PointEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents]         = useState<PointEvent[]>([]);
+  const [loading, setLoading]       = useState(true);
+  const [showConfetti, setConfetti] = useState(false);
 
   async function loadPoints() {
     setLoading(true);
@@ -62,8 +106,23 @@ export default function ExtraPointsPage() {
     return acc;
   }, {});
 
+  // Confetti: fire for students when total > last seen total
+  useEffect(() => {
+    if (loading || isInstructor || total === 0) return;
+    const key = `psh-pts-seen-${user?.username ?? ''}-${activeSection?.sectionId ?? ''}`;
+    const lastSeen = Number(localStorage.getItem(key) ?? 0);
+    if (total > lastSeen) {
+      localStorage.setItem(key, String(total));
+      setConfetti(true);
+      const t = setTimeout(() => setConfetti(false), 4200);
+      return () => clearTimeout(t);
+    }
+  }, [loading, total]);
+
   return (
-    <div className="space-y-6">
+    <>
+      <Confetti show={showConfetti} />
+      <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -259,5 +318,6 @@ export default function ExtraPointsPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }
