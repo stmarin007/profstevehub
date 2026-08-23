@@ -13,3 +13,4 @@ import './functions/student-courses';
 import './functions/student-points';
 import './functions/student-announcements';
 import './functions/student-schedule';
+import './functions/student-add-course';

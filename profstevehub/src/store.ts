@@ -31,6 +31,7 @@ interface AuthState {
   pickSection: (section: CourseSection) => void;
   returnToCoursePicker: () => void;
   setInstructorView: (v: InstructorView) => void;
+  addCourseWithCode: (code: string) => Promise<{ courseName: string }>;
   logout: () => Promise<void>;
 
   // Dev-only quick access (hidden in production by import.meta.env.DEV)
@@ -160,6 +161,30 @@ export const useAuthStore = create<AuthState>((set) => ({
   pickSection: (section) => set({ activeSection: section, needsCoursePick: false }),
   returnToCoursePicker: () => set({ activeSection: null, needsCoursePick: true }),
   setInstructorView: (v) => set({ instructorView: v }),
+
+  addCourseWithCode: async (code) => {
+    const res = await fetch('/api/student/add-course', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error ?? 'Failed to activate code');
+    }
+    const { courseId, courseName } = await res.json() as { courseId: string; courseName: string };
+    // Map to CourseSection and append to available sections
+    const newSection = ALL_SECTIONS.find(s => s.sectionId === courseId);
+    if (newSection) {
+      set(state => ({
+        availableSections: state.availableSections.some(s => s.sectionId === courseId)
+          ? state.availableSections
+          : [...state.availableSections, newSection],
+        needsCoursePick: true,
+      }));
+    }
+    return { courseName };
+  },
 
   logout: async () => {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
