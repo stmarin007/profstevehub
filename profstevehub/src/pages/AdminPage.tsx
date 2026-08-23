@@ -115,8 +115,17 @@ function CodesTab() {
 
   async function deleteCode(code: string) {
     if (!confirm(`Delete code ${code}? This cannot be undone.`)) return;
-    const r = await fetch(`/api/instructor/codes?code=${encodeURIComponent(code)}`, { method: 'DELETE' });
-    if (r.ok) setCodes((prev) => prev.filter((c) => c.rowKey !== code));
+    const r = await fetch('/api/instructor/codes', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (r.ok) {
+      setCodes((prev) => prev.filter((c) => c.rowKey !== code));
+    } else {
+      const err = await r.json().catch(() => ({ error: 'Unknown error' }));
+      alert(`Failed to delete code: ${err.error ?? 'Unknown error'}`);
+    }
   }
 
   const filtered = filter === 'all' ? codes : codes.filter((c) => c.courseId === filter);
