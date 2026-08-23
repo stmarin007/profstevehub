@@ -20,7 +20,8 @@
   --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
 }
 
-html, body {
+html, body, #root {
+  max-width: 100vw;
   overflow-x: hidden;
 }
 
