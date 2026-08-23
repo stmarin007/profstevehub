@@ -4,44 +4,83 @@ import { useAuthStore } from '../store';
 import { formatDate } from '../lib';
 import { Star, TrendingUp, Zap, RefreshCw } from 'lucide-react';
 
-// ── Confetti ──────────────────────────────────────────────────────────────────
+// ── Confetti / Celebration ────────────────────────────────────────────────────
 const CONFETTI_COLORS = [
   '#f59e0b','#ef4444','#3b82f6','#10b981',
-  '#8b5cf6','#ec4899','#14b8a6','#f97316','#facc15',
+  '#8b5cf6','#ec4899','#14b8a6','#f97316','#facc15','#a3e635',
 ];
+const STAR_COLORS  = ['#fbbf24','#f59e0b','#ffffff','#fde68a','#34d399','#60a5fa','#c4b5fd'];
+const CYBR_EMOJIS  = ['🔒','🛡️','💻','🔑','⚡','🎯','🏆','🚀','🔐','💡','🌐','👾'];
+
+const WRAPPER: React.CSSProperties = {
+  position: 'fixed', inset: 0, overflow: 'hidden',
+  pointerEvents: 'none', zIndex: 9999,
+};
 
 function Confetti({ show }: { show: boolean }) {
-  const particles = useMemo(() =>
-    Array.from({ length: 110 }, (_, i) => ({
-      id: i,
-      left: Math.random() * 100,
-      delay: Math.random() * 1.2,
-      duration: 2.2 + Math.random() * 2,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-      size: 5 + Math.random() * 9,
-      isCircle: Math.random() > 0.5,
-      swing: Math.round((Math.random() - 0.5) * 220),
-    })), []);
+  // Re-randomises every time the component mounts (i.e. each new award)
+  const type = useMemo(() => Math.floor(Math.random() * 3), []);
+
+  const confettiPcs = useMemo(() => Array.from({ length: 120 }, (_, i) => ({
+    id: i, x: Math.random() * 100, delay: Math.random() * 1.4,
+    dur: 2.5 + Math.random() * 2.5,
+    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    w: Math.round(6 + Math.random() * 8), h: Math.round(6 + Math.random() * 8),
+    br: Math.random() > 0.5 ? '50%' : '3px',
+  })), []);
+
+  const starPcs = useMemo(() => Array.from({ length: 65 }, (_, i) => ({
+    id: i, x: Math.random() * 100, y: Math.random() * 90,
+    delay: Math.random() * 2, dur: 1.6 + Math.random() * 2,
+    color: STAR_COLORS[i % STAR_COLORS.length],
+    size: Math.round(14 + Math.random() * 22),
+  })), []);
+
+  const emojiPcs = useMemo(() => Array.from({ length: 45 }, (_, i) => ({
+    id: i, x: 4 + Math.random() * 88, delay: Math.random() * 2.2,
+    dur: 3 + Math.random() * 2.5,
+    emoji: CYBR_EMOJIS[i % CYBR_EMOJIS.length],
+    size: Math.round(22 + Math.random() * 26),
+  })), []);
 
   if (!show) return null;
 
+  // ── Type 1: gold stars twinkle across the whole screen ──────────────────────
+  if (type === 1) return (
+    <div style={WRAPPER}>
+      {starPcs.map((p) => (
+        <div key={p.id} style={{
+          position: 'absolute', left: `${p.x}%`, top: `${p.y}%`,
+          fontSize: `${p.size}px`, lineHeight: 1, color: p.color,
+          animation: `star-twinkle ${p.dur}s ${p.delay}s ease-in-out forwards`,
+        }}>★</div>
+      ))}
+    </div>
+  );
+
+  // ── Type 2: cybersecurity emojis float up from the bottom ────────────────────
+  if (type === 2) return (
+    <div style={WRAPPER}>
+      {emojiPcs.map((p) => (
+        <div key={p.id} style={{
+          position: 'absolute', left: `${p.x}%`, bottom: '-48px',
+          fontSize: `${p.size}px`, lineHeight: 1,
+          animation: `emoji-rise ${p.dur}s ${p.delay}s ease-out forwards`,
+        }}>{p.emoji}</div>
+      ))}
+    </div>
+  );
+
+  // ── Type 0 (default): classic confetti rain from the top ─────────────────────
   return (
-    <div className="fixed inset-0 overflow-hidden pointer-events-none z-50">
-      {particles.map((p) => (
-        <div
-          key={p.id}
-          className="confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            width:  `${p.size}px`,
-            height: `${p.size}px`,
-            backgroundColor: p.color,
-            borderRadius: p.isCircle ? '50%' : '2px',
-            animationDuration: `${p.duration}s`,
-            animationDelay:    `${p.delay}s`,
-            '--swing': `${p.swing}px`,
-          } as React.CSSProperties}
-        />
+    <div style={WRAPPER}>
+      {confettiPcs.map((p) => (
+        <div key={p.id} style={{
+          position: 'absolute', left: `${p.x}%`, top: '-14px',
+          width: `${p.w}px`, height: `${p.h}px`,
+          backgroundColor: p.color, borderRadius: p.br,
+          animation: `confetti-fall ${p.dur}s ${p.delay}s linear forwards`,
+        }} />
       ))}
     </div>
   );

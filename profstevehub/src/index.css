@@ -71,12 +71,26 @@ body {
 
 /* Confetti celebration */
 @keyframes confetti-fall {
-  0%   { transform: translateY(0)    translateX(0)              rotate(0deg);   opacity: 1; }
-  100% { transform: translateY(110vh) translateX(var(--swing, 0px)) rotate(720deg); opacity: 0; }
+  0%   { transform: translateY(0)     rotate(0deg);   opacity: 1; }
+  100% { transform: translateY(120vh) rotate(720deg); opacity: 0; }
 }
-.confetti-piece {
-  position: fixed;
-  top: -12px;
-  pointer-events: none;
-  animation: confetti-fall linear forwards;
+
+@keyframes star-twinkle {
+  0%   { transform: scale(0) rotate(0deg);   opacity: 0; }
+  35%  { transform: scale(1.4) rotate(180deg); opacity: 1; }
+  70%  { transform: scale(1) rotate(360deg);  opacity: 1; }
+  100% { transform: scale(0) rotate(540deg);  opacity: 0; }
+}
+
+@keyframes emoji-rise {
+  0%   { transform: translateY(0) scale(0.4); opacity: 0; }
+  12%  { transform: translateY(-40px) scale(1); opacity: 1; }
+  100% { transform: translateY(-88vh) scale(0.9); opacity: 0; }
+}
+
+/* Prevent mobile browser auto-zoom on input focus (font-size must be ≥16px) */
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
 }
