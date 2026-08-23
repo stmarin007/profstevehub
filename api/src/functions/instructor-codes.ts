@@ -59,11 +59,32 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     return { status: 201, jsonBody: enrollmentCode };
   }
 
+  // DELETE — remove a code (only unused codes)
+  if (req.method === 'DELETE') {
+    const code = req.query.get('code')?.toUpperCase().trim();
+    if (!code) return { status: 400, jsonBody: { error: 'code query param required' } };
+
+    let existing: EnrollmentCode;
+    try {
+      existing = await codesTable().getEntity<EnrollmentCode>('codes', code);
+    } catch {
+      return { status: 404, jsonBody: { error: 'Code not found' } };
+    }
+
+    // Only allow deleting own codes
+    if (existing.createdBy !== user.email) {
+      return { status: 403, jsonBody: { error: 'Not your code' } };
+    }
+
+    await codesTable().deleteEntity('codes', code);
+    return { status: 200, jsonBody: { ok: true } };
+  }
+
   return { status: 405, jsonBody: { error: 'Method not allowed' } };
 }
 
 app.http('instructor-codes', {
-  methods: ['GET', 'POST'],
+  methods: ['GET', 'POST', 'DELETE'],
   authLevel: 'anonymous',
   route: 'instructor/codes',
   handler,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users } from 'lucide-react';
+import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2 } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
 import ScheduleEditor from '../components/admin/ScheduleEditor';
@@ -113,6 +113,12 @@ function CodesTab() {
     setTimeout(() => setCopied(null), 2000);
   }
 
+  async function deleteCode(code: string) {
+    if (!confirm(`Delete code ${code}? This cannot be undone.`)) return;
+    const r = await fetch(`/api/instructor/codes?code=${encodeURIComponent(code)}`, { method: 'DELETE' });
+    if (r.ok) setCodes((prev) => prev.filter((c) => c.rowKey !== code));
+  }
+
   const filtered = filter === 'all' ? codes : codes.filter((c) => c.courseId === filter);
   const active = codes.filter((c) => codeStatus(c) === 'active').length;
   const used   = codes.filter((c) => codeStatus(c) === 'used').length;
@@ -193,7 +199,7 @@ function CodesTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-700">
-                {['Code', 'Course', 'Status', 'Expires', 'Redeemed By', 'Copy'].map(h => (
+                {['Code', 'Course', 'Status', 'Expires', 'Redeemed By', 'Actions'].map(h => (
                   <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3">{h}</th>
                 ))}
               </tr>
@@ -223,14 +229,20 @@ function CodesTab() {
                       })() : <span className="text-slate-600">—</span>}
                     </td>
                     <td className="px-4 py-3">
-                      {status === 'active' && (
-                        <button onClick={() => copy(c.rowKey)}
-                          className="text-slate-400 hover:text-slate-200 transition-colors">
-                          {copied === c.rowKey
-                            ? <Check className="w-4 h-4 text-emerald-400" />
-                            : <Copy className="w-4 h-4" />}
+                      <div className="flex items-center gap-2">
+                        {status === 'active' && (
+                          <button onClick={() => copy(c.rowKey)}
+                            className="text-slate-400 hover:text-slate-200 transition-colors" title="Copy code">
+                            {copied === c.rowKey
+                              ? <Check className="w-4 h-4 text-emerald-400" />
+                              : <Copy className="w-4 h-4" />}
+                          </button>
+                        )}
+                        <button onClick={() => deleteCode(c.rowKey)}
+                          className="text-slate-600 hover:text-red-400 transition-colors" title="Delete code">
+                          <Trash2 className="w-4 h-4" />
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 );

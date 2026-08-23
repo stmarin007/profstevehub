@@ -3,6 +3,9 @@ import { codesTable, studentCoursesTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 import type { EnrollmentCode, StudentCourse } from '../lib/types';
 
+// Valid code format: PREFIX-XXXX-XXXX (e.g. CYBR-AB12-CD34)
+const CODE_PATTERN = /^[A-Z]{2,6}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   await ensureTables();
 
@@ -11,19 +14,29 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     return { status: 403, jsonBody: { error: 'Student access required' } };
   }
 
-  const body = await req.json() as { code?: string };
-  const code = (body.code ?? '').toUpperCase().trim();
+  let body: { code?: string };
+  try {
+    body = await req.json() as { code?: string };
+  } catch {
+    return { status: 400, jsonBody: { error: 'Invalid request body' } };
+  }
+
+  // Sanitize: keep only letters, numbers, hyphens
+  const code = (body.code ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '').trim();
 
   if (!code) {
     return { status: 400, jsonBody: { error: 'Enrollment code is required' } };
   }
+  if (!CODE_PATTERN.test(code)) {
+    return { status: 400, jsonBody: { error: 'Invalid code format. It should look like CYBR-AB12-CD34.' } };
+  }
 
-  // Validate the code
+  // Validate the code exists in Table Storage
   let enrollmentCode: EnrollmentCode;
   try {
     enrollmentCode = await codesTable().getEntity<EnrollmentCode>('codes', code);
   } catch {
-    return { status: 400, jsonBody: { error: 'Invalid enrollment code. Check with your instructor.' } };
+    return { status: 400, jsonBody: { error: 'Enrollment code not found. Check with your instructor.' } };
   }
 
   if (enrollmentCode.used) {
@@ -46,15 +59,21 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     courseName: enrollmentCode.courseName,
     enrolledAt: new Date().toISOString(),
   };
-  await studentCoursesTable().upsertEntity(courseEnrollment, 'Replace');
+  try {
+    await studentCoursesTable().upsertEntity(courseEnrollment, 'Replace');
+  } catch {
+    return { status: 500, jsonBody: { error: 'Failed to enroll in course. Please try again.' } };
+  }
 
   // Mark code as used
-  await codesTable().updateEntity({
-    partitionKey: 'codes',
-    rowKey: code,
-    used: true,
-    usedBy: user.email,
-  }, 'Merge');
+  try {
+    await codesTable().updateEntity({
+      partitionKey: 'codes',
+      rowKey: code,
+      used: true,
+      usedBy: user.email,
+    }, 'Merge');
+  } catch { /* non-fatal — enrollment already succeeded */ }
 
   return {
     status: 200,
