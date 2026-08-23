@@ -67,6 +67,7 @@ function StatCard({ label, value, sub, color }: { label: string; value: string |
 // ── Enrollment Codes Tab ─────────────────────────────────────────────────────
 function CodesTab() {
   const [codes, setCodes]           = useState<Code[]>([]);
+  const [students, setStudents]     = useState<Student[]>([]);
   const [loading, setLoading]       = useState(true);
   const [generating, setGenerating] = useState<string | null>(null);
   const [copied, setCopied]         = useState<string | null>(null);
@@ -76,12 +77,19 @@ function CodesTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch('/api/instructor/codes');
-      if (r.ok) setCodes(await r.json());
+      const [codesRes, studentsRes] = await Promise.all([
+        fetch('/api/instructor/codes'),
+        fetch('/api/instructor/students'),
+      ]);
+      if (codesRes.ok)    setCodes(await codesRes.json());
+      if (studentsRes.ok) setStudents(await studentsRes.json());
     } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // email → student name lookup
+  const studentByEmail = new Map(students.map(s => [s.email, s]));
 
   async function generate(courseId: string) {
     setGenerating(courseId);
@@ -201,7 +209,19 @@ function CodesTab() {
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_BADGE[status]}`}>{status}</span>
                     </td>
                     <td className="px-4 py-3 text-slate-400 text-xs">{new Date(c.expiresAt).toLocaleDateString()}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-400">{c.usedBy || <span className="text-slate-600">—</span>}</td>
+                    <td className="px-4 py-3 text-xs">
+                      {c.usedBy ? (() => {
+                        const s = studentByEmail.get(c.usedBy);
+                        return s ? (
+                          <div>
+                            <p className="text-slate-200 font-medium">{s.firstName} {s.lastName}</p>
+                            <p className="text-slate-500 font-mono">{c.usedBy}</p>
+                          </div>
+                        ) : (
+                          <span className="font-mono text-slate-400">{c.usedBy}</span>
+                        );
+                      })() : <span className="text-slate-600">—</span>}
+                    </td>
                     <td className="px-4 py-3">
                       {status === 'active' && (
                         <button onClick={() => copy(c.rowKey)}
