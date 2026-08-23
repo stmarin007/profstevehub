@@ -164,10 +164,11 @@ export default function LoginPage() {
             {tab === 'signin' ? (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1.5">Email</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5">Email or Username</label>
+                  <input type="text" value={email} onChange={(e) => setEmail(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSignIn()}
-                    placeholder="you@example.com"
+                    autoComplete="username"
+                    placeholder="you@example.com or yourusername"
                     className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3.5 py-2.5 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30" />
                 </div>
                 <div>
