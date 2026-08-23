@@ -128,9 +128,10 @@ function CodesTab() {
     }
   }
 
-  const filtered = filter === 'all' ? codes : codes.filter((c) => c.courseId === filter);
-  const active = codes.filter((c) => codeStatus(c) === 'active').length;
-  const used   = codes.filter((c) => codeStatus(c) === 'used').length;
+  const filtered        = filter === 'all' ? codes : codes.filter((c) => c.courseId === filter);
+  const active          = codes.filter((c) => codeStatus(c) === 'active').length;
+  const used            = codes.filter((c) => codeStatus(c) === 'used').length;
+  const uniqueStudents  = new Set(codes.filter((c) => c.usedBy).map((c) => c.usedBy!)).size;
 
   return (
     <div className="space-y-4">
@@ -182,14 +183,18 @@ function CodesTab() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
           <p className="text-xs text-slate-400 mb-1">Active Codes</p>
           <p className="text-2xl font-bold text-emerald-400">{active}</p>
         </div>
         <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
+          <p className="text-xs text-slate-400 mb-1">Redeemed Codes</p>
+          <p className="text-2xl font-bold text-amber-400">{used}</p>
+        </div>
+        <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
           <p className="text-xs text-slate-400 mb-1">Students Enrolled</p>
-          <p className="text-2xl font-bold text-blue-400">{used}</p>
+          <p className="text-2xl font-bold text-blue-400">{uniqueStudents}</p>
         </div>
       </div>
 
