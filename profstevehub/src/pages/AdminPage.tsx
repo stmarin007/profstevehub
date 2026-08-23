@@ -115,8 +115,8 @@ function CodesTab() {
 
   async function deleteCode(code: string) {
     if (!confirm(`Delete code ${code}? This cannot be undone.`)) return;
-    const r = await fetch('/api/instructor/codes', {
-      method: 'DELETE',
+    const r = await fetch('/api/instructor/delete-code', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
     });

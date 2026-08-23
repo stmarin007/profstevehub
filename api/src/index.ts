@@ -5,6 +5,7 @@ import './functions/auth-me';
 import './functions/auth-logout';
 import './functions/auth-setup';
 import './functions/instructor-codes';
+import './functions/instructor-delete-code';
 import './functions/instructor-students';
 import './functions/instructor-points';
 import './functions/instructor-announcements';
