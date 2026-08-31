@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2 } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
@@ -37,9 +37,19 @@ interface Student {
   username: string;
   firstName: string;
   lastName: string;
+  mustChangePassword: boolean;
   courseId: string;
   courseName: string;
   enrolledAt: string;
+}
+
+interface GroupedStudent {
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  mustChangePassword: boolean;
+  courses: { courseId: string; courseName: string; enrolledAt: string }[];
 }
 
 function codeStatus(c: Code): 'active' | 'used' | 'expired' {
@@ -275,8 +285,7 @@ function StudentsTab() {
   const [loading, setLoading]   = useState(true);
   const [filter, setFilter]     = useState('all');
 
-  // Reset password state: email → temp password (shown after reset)
-  const [resetting, setResetting]   = useState<string | null>(null); // email being reset
+  const [resetting, setResetting]   = useState<string | null>(null);
   const [tempPasswords, setTempPws] = useState<Record<string, string>>({});
   const [copied, setCopied]         = useState<string | null>(null);
 
@@ -284,13 +293,43 @@ function StudentsTab() {
     setLoading(true);
     try {
       const r = await fetch('/api/instructor/students');
-      if (r.ok) setStudents(await r.json());
+      if (r.ok) {
+        const data: Student[] = await r.json();
+        setStudents(data);
+        // Clear temp passwords for students who have already changed theirs
+        setTempPws((prev) => {
+          const next = { ...prev };
+          data.forEach((s) => { if (!s.mustChangePassword) delete next[s.email]; });
+          return next;
+        });
+      }
     } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = filter === 'all' ? students : students.filter((s) => s.courseId === filter);
+  // Group flat enrollment rows → one entry per student
+  const grouped: GroupedStudent[] = useMemo(() => {
+    const map = new Map<string, GroupedStudent>();
+    for (const s of students) {
+      // Apply course filter
+      if (filter !== 'all' && s.courseId !== filter) continue;
+      if (!map.has(s.email)) {
+        map.set(s.email, {
+          email: s.email, username: s.username,
+          firstName: s.firstName, lastName: s.lastName,
+          mustChangePassword: s.mustChangePassword,
+          courses: [],
+        });
+      }
+      map.get(s.email)!.courses.push({
+        courseId: s.courseId, courseName: s.courseName, enrolledAt: s.enrolledAt,
+      });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`)
+    );
+  }, [students, filter]);
 
   async function resetPassword(email: string) {
     setResetting(email);
@@ -303,6 +342,10 @@ function StudentsTab() {
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         setTempPws((prev) => ({ ...prev, [email]: data.tempPassword }));
+        // Mark locally so the indicator shows immediately
+        setStudents((prev) =>
+          prev.map((s) => s.email === email ? { ...s, mustChangePassword: true } : s)
+        );
       } else {
         alert(`Reset failed: ${data.error ?? 'Unknown error'}`);
       }
@@ -323,6 +366,7 @@ function StudentsTab() {
 
   return (
     <div className="space-y-4">
+      {/* Filters + refresh */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex gap-2 flex-wrap">
           {[{ id: 'all', label: 'All' }, ...COURSES.map(c => ({ id: c.id, label: c.label.split('—')[0].trim() }))].map(f => (
@@ -345,43 +389,59 @@ function StudentsTab() {
         <div className="flex items-center justify-center py-12 text-slate-500">
           <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading…
         </div>
-      ) : filtered.length === 0 ? (
+      ) : grouped.length === 0 ? (
         <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
           <Users className="w-8 h-8 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-400 text-sm">No students enrolled yet.</p>
         </div>
       ) : (
         <div className="space-y-2">
-          {filtered.map((s) => (
-            <div key={`${s.email}-${s.courseId}`}
-              className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 space-y-2">
-              {/* Student info row */}
-              <div className="flex items-center justify-between gap-3 flex-wrap">
+          {grouped.map((s) => (
+            <div key={s.email} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 space-y-2">
+
+              {/* Header row: name + reset button */}
+              <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
                   <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
                   <p className="text-cyan-400 font-mono text-xs">{s.username}
-                    <span className="text-slate-500 font-sans ml-2">· {s.courseName?.split('—')[0]?.trim() ?? s.courseId}</span>
-                    <span className="text-slate-600 ml-2">· {new Date(s.enrolledAt).toLocaleDateString()}</span>
+                    <span className="text-slate-500 font-sans ml-2">· {s.email}</span>
                   </p>
-                  <p className="text-slate-500 text-xs">{s.email}</p>
+
+                  {/* Course pills */}
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {s.courses.map((c) => (
+                      <span key={c.courseId}
+                        className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">
+                        {c.courseName?.split('—')[0]?.trim() ?? c.courseId}
+                        <span className="text-slate-500">· {new Date(c.enrolledAt).toLocaleDateString()}</span>
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <button
-                  onClick={() => resetPassword(s.email)}
-                  disabled={resetting === s.email}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-amber-600/20 border border-amber-500/30 text-amber-400 hover:bg-amber-600/30 disabled:opacity-50 transition-colors shrink-0"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  {resetting === s.email ? 'Resetting…' : 'Reset Password'}
-                </button>
+
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <button
+                    onClick={() => resetPassword(s.email)}
+                    disabled={resetting === s.email}
+                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-amber-600/20 border border-amber-500/30 text-amber-400 hover:bg-amber-600/30 disabled:opacity-50 transition-colors"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    {resetting === s.email ? 'Resetting…' : 'Reset Password'}
+                  </button>
+                  {/* Pending indicator */}
+                  {s.mustChangePassword && !tempPasswords[s.email] && (
+                    <span className="text-xs text-amber-500/70">⚠ Awaiting password change</span>
+                  )}
+                </div>
               </div>
 
-              {/* Temp password panel (shown after reset) */}
-              {tempPasswords[s.email] && (
+              {/* Temp password panel — only while mustChangePassword is still true */}
+              {tempPasswords[s.email] && s.mustChangePassword && (
                 <div className="bg-slate-900 border border-amber-500/20 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs text-slate-400 mb-0.5">Temporary password — share with student:</p>
                     <p className="font-mono text-amber-300 font-bold tracking-widest text-sm">{tempPasswords[s.email]}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">Student must change this on first login.</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Will disappear once the student logs in and sets a new password.</p>
                   </div>
                   <button
                     onClick={() => copyToClipboard(s.email, tempPasswords[s.email])}

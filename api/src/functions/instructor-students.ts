@@ -27,6 +27,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           username: u.username,
           firstName: u.firstName,
           lastName: u.lastName,
+          mustChangePassword: u.mustChangePassword ?? false,
           courseId: e.rowKey,
           courseName: e.courseName,
           enrolledAt: e.enrolledAt,
