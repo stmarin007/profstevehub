@@ -399,6 +399,19 @@ const SESSION_ICON: Record<Session['sessionType'], React.ReactNode> = {
   capstone:    <GraduationCap className="w-3.5 h-3.5 text-amber-400"/>,
 };
 
+// ── Course color config ────────────────────────────────────────────────────
+// Each course has its own accent used for calendar event blocks.
+// Keeps CYBR 4310 and ITSY 2301 visually distinct at a glance.
+const COURSE_CLR = {
+  'cy4310':   { eventBg: 'bg-sky-600',    dot: 'bg-sky-400',    label: 'CYBR 4310' },
+  'itsy2301': { eventBg: 'bg-violet-600', dot: 'bg-violet-400', label: 'ITSY 2301' },
+} as const;
+
+/** Derives the course key from a session ID ('cy-*' → cy4310, 'ns-*' → itsy2301) */
+function sessionCourse(id: string): keyof typeof COURSE_CLR {
+  return id.startsWith('cy') ? 'cy4310' : 'itsy2301';
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 function parseTimeMins(t: string): number {
   const [time, period] = t.split(' ');
@@ -434,7 +447,7 @@ function formatHour(h: number): string {
 
 interface WeekViewProps { sessions: Session[]; onSessionClick: (id: string) => void; courseKey: 'cy4310' | 'itsy2301'; }
 
-function WeekCalendarView({ sessions, onSessionClick, courseKey }: WeekViewProps) {
+function WeekCalendarView({ sessions, onSessionClick, courseKey: _courseKey }: WeekViewProps) {
   const today = useMemo(() => { const d=new Date(); d.setHours(0,0,0,0); return d; }, []);
   const [weekStart, setWeekStart] = useState<Date>(() => {
     // Default to the week containing the first upcoming session, or today
@@ -525,8 +538,11 @@ function WeekCalendarView({ sessions, onSessionClick, courseKey }: WeekViewProps
                   {day.getDate()}
                 </div>
                 {hasSessions && (
-                  <div className="flex justify-center mt-0.5">
-                    <span className={cn('w-1.5 h-1.5 rounded-full', courseKey==='cy4310' ? 'bg-blue-400' : 'bg-cyan-400')} />
+                  <div className="flex justify-center gap-0.5 mt-0.5">
+                    {/* Show a dot per unique course present on that day */}
+                    {Array.from(new Set(sessions.filter(s => sameDay(s.date, day)).map(s => sessionCourse(s.id)))).map(ck => (
+                      <span key={ck} className={cn('w-1.5 h-1.5 rounded-full', COURSE_CLR[ck].dot)} />
+                    ))}
                   </div>
                 )}
               </div>
@@ -579,8 +595,11 @@ function WeekCalendarView({ sessions, onSessionClick, courseKey }: WeekViewProps
                     const endMins   = parseTimeMins(s.endTime);
                     const top    = (startMins / 60 - GRID_START_H) * ROW_H;
                     const height = ((endMins - startMins) / 60) * ROW_H;
-                    const fmtCfg = FMT[s.format];
-                    const eventColor = s.sessionType === 'intro' ? 'bg-yellow-600' : s.sessionType === 'capstone' ? 'bg-amber-600' : fmtCfg.eventBg;
+                    const courseClr = COURSE_CLR[sessionCourse(s.id)];
+                    const eventColor = s.sessionType === 'intro' ? `${courseClr.eventBg} ring-2 ring-yellow-400/40`
+                                     : s.sessionType === 'capstone' ? `${courseClr.eventBg} ring-2 ring-amber-400/40`
+                                     : s.sessionType === 'exam' ? `${courseClr.eventBg} ring-2 ring-red-400/40`
+                                     : courseClr.eventBg;
 
                     return (
                       <button key={s.id}
@@ -647,7 +666,7 @@ function WeekCalendarView({ sessions, onSessionClick, courseKey }: WeekViewProps
               </span>
               <div className="mt-0.5 space-y-0.5">
                 {daySessions.slice(0,2).map(s => {
-                  const c = s.sessionType==='intro' ? 'bg-yellow-600' : s.sessionType==='capstone' ? 'bg-amber-600' : FMT[s.format].eventBg;
+                  const c = COURSE_CLR[sessionCourse(s.id)].eventBg;
                   return (
                     <button key={s.id} onClick={() => onSessionClick(s.id)}
                       className={cn('w-full text-left text-xs text-white px-1 py-0.5 rounded truncate font-medium', c)}>
@@ -1066,11 +1085,17 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Instructor 'all' mode banner */}
+      {/* Instructor 'all' mode banner — shows color legend */}
       {showBothForInstructor && (
-        <div className="flex items-center gap-3 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3">
-          <span className="w-2 h-2 rounded-full bg-blue-400 shrink-0" />
-          <span className="text-xs text-slate-300 font-medium">Showing all courses combined — use the toggle above to filter by course</span>
+        <div className="flex items-center gap-4 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 flex-wrap">
+          <span className="text-xs text-slate-400">Showing all courses:</span>
+          {(Object.entries(COURSE_CLR) as [keyof typeof COURSE_CLR, typeof COURSE_CLR[keyof typeof COURSE_CLR]][]).map(([, clr]) => (
+            <span key={clr.label} className="flex items-center gap-1.5 text-xs text-slate-300 font-medium">
+              <span className={`w-3 h-3 rounded-sm ${clr.eventBg}`} />
+              {clr.label}
+            </span>
+          ))}
+          <span className="text-xs text-slate-500 ml-auto">Use the toggle above to filter by course</span>
         </div>
       )}
 
