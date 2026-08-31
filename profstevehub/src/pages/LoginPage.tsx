@@ -190,6 +190,13 @@ export default function LoginPage() {
                 </button>
                 <p className="text-center text-xs text-slate-500">
                   Need access? <span className="text-blue-400 cursor-pointer hover:underline">Contact Prof. Steve</span>
+                  {' · '}
+                  <span
+                    className="text-slate-400 hover:text-slate-200 cursor-pointer hover:underline"
+                    onClick={() => alert('Contact your instructor to reset your password. They can generate a temporary password from the Admin Panel → Students tab.')}
+                  >
+                    Forgot password?
+                  </span>
                 </p>
               </>
             ) : (

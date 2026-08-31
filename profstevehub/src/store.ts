@@ -11,6 +11,7 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   role: 'student' | 'instructor';
+  mustChangePassword?: boolean;
 }
 
 interface AuthState {

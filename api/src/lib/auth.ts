@@ -37,6 +37,7 @@ export async function createSession(user: PublicUser): Promise<string> {
     lastName: user.lastName,
     role: user.role,
     expiresAt,
+    mustChangePassword: user.mustChangePassword ?? false,
   };
 
   await sessionsTable().createEntity(session);
@@ -62,6 +63,7 @@ export async function getSessionUser(req: HttpRequest): Promise<PublicUser | nul
       firstName: session.firstName,
       lastName: session.lastName,
       role: session.role as 'student' | 'instructor',
+      mustChangePassword: session.mustChangePassword ?? false,
     };
   } catch {
     return null;

@@ -4,6 +4,7 @@ import { useAuthStore } from './store';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
 import CourseSelectorPage from './pages/CourseSelectorPage';
+import ChangePasswordPage from './pages/ChangePasswordPage';
 import HomePage from './pages/HomePage';
 import SchedulePage from './pages/SchedulePage';
 import LearnPage from './pages/LearnPage';
@@ -18,13 +19,14 @@ import CodesPage from './pages/instructor/CodesPage';
 
 /**
  * Guards authenticated routes.
+ * If the user must change their password they are always redirected there first.
  * Students who haven't picked a course yet are redirected to the course selector.
- * Unauthenticated users are sent to login.
  */
 function ProtectedRoute({ children, requireInstructor = false }: { children: React.ReactNode; requireInstructor?: boolean }) {
   const { isAuthenticated, needsCoursePick, user } = useAuthStore();
 
   if (!isAuthenticated) return <Navigate to="/" replace />;
+  if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
   if (needsCoursePick) return <Navigate to="/select-course" replace />;
   if (requireInstructor && user?.role !== 'instructor') return <Navigate to="/home" replace />;
 
@@ -32,7 +34,7 @@ function ProtectedRoute({ children, requireInstructor = false }: { children: Rea
 }
 
 export default function App() {
-  const { isAuthenticated, needsCoursePick, isLoading, restoreSession } = useAuthStore();
+  const { isAuthenticated, needsCoursePick, isLoading, restoreSession, user } = useAuthStore();
 
   // Restore session from HttpOnly cookie on app load
   useEffect(() => { restoreSession(); }, [restoreSession]);
@@ -54,6 +56,7 @@ export default function App() {
           path="/"
           element={
             !isAuthenticated ? <LoginPage /> :
+            user?.mustChangePassword ? <Navigate to="/change-password" replace /> :
             needsCoursePick ? <Navigate to="/select-course" replace /> :
             <Navigate to="/home" replace />
           }
@@ -64,7 +67,17 @@ export default function App() {
           path="/select-course"
           element={
             !isAuthenticated ? <Navigate to="/" replace /> :
+            user?.mustChangePassword ? <Navigate to="/change-password" replace /> :
             <CourseSelectorPage />
+          }
+        />
+
+        {/* Password change — required when mustChangePassword is true */}
+        <Route
+          path="/change-password"
+          element={
+            !isAuthenticated ? <Navigate to="/" replace /> :
+            <ChangePasswordPage />
           }
         />
 

@@ -8,6 +8,7 @@ export interface User {
   passwordHash: string;
   role: 'student' | 'instructor';
   createdAt: string;
+  mustChangePassword?: boolean;
 }
 
 export interface UsernameIndex {
@@ -26,6 +27,7 @@ export interface Session {
   lastName: string;
   role: string;
   expiresAt: string;
+  mustChangePassword?: boolean;
 }
 
 export interface EnrollmentCode {
@@ -54,4 +56,5 @@ export interface PublicUser {
   firstName: string;
   lastName: string;
   role: 'student' | 'instructor';
+  mustChangePassword?: boolean;
 }

@@ -275,6 +275,11 @@ function StudentsTab() {
   const [loading, setLoading]   = useState(true);
   const [filter, setFilter]     = useState('all');
 
+  // Reset password state: email → temp password (shown after reset)
+  const [resetting, setResetting]   = useState<string | null>(null); // email being reset
+  const [tempPasswords, setTempPws] = useState<Record<string, string>>({});
+  const [copied, setCopied]         = useState<string | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -286,6 +291,35 @@ function StudentsTab() {
   useEffect(() => { load(); }, [load]);
 
   const filtered = filter === 'all' ? students : students.filter((s) => s.courseId === filter);
+
+  async function resetPassword(email: string) {
+    setResetting(email);
+    try {
+      const r = await fetch('/api/instructor/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setTempPws((prev) => ({ ...prev, [email]: data.tempPassword }));
+      } else {
+        alert(`Reset failed: ${data.error ?? 'Unknown error'}`);
+      }
+    } finally {
+      setResetting(null);
+    }
+  }
+
+  async function copyToClipboard(email: string, pw: string) {
+    try {
+      await navigator.clipboard.writeText(pw);
+      setCopied(email);
+      setTimeout(() => setCopied(null), 2000);
+    } catch {
+      alert(`Temp password: ${pw}`);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -317,27 +351,48 @@ function StudentsTab() {
           <p className="text-slate-400 text-sm">No students enrolled yet.</p>
         </div>
       ) : (
-        <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-700">
-                {['Name', 'Username', 'Email', 'Course', 'Enrolled'].map(h => (
-                  <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700/50">
-              {filtered.map((s) => (
-                <tr key={`${s.email}-${s.courseId}`} className="hover:bg-slate-700/30">
-                  <td className="px-4 py-3 text-slate-200 text-sm font-medium">{s.firstName} {s.lastName}</td>
-                  <td className="px-4 py-3 font-mono text-cyan-400 text-xs">{s.username}</td>
-                  <td className="px-4 py-3 text-slate-400 text-xs">{s.email}</td>
-                  <td className="px-4 py-3 text-slate-400 text-xs">{s.courseName?.split('—')[0]?.trim() ?? s.courseId}</td>
-                  <td className="px-4 py-3 text-slate-400 text-xs">{new Date(s.enrolledAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-2">
+          {filtered.map((s) => (
+            <div key={`${s.email}-${s.courseId}`}
+              className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 space-y-2">
+              {/* Student info row */}
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
+                  <p className="text-cyan-400 font-mono text-xs">{s.username}
+                    <span className="text-slate-500 font-sans ml-2">· {s.courseName?.split('—')[0]?.trim() ?? s.courseId}</span>
+                    <span className="text-slate-600 ml-2">· {new Date(s.enrolledAt).toLocaleDateString()}</span>
+                  </p>
+                  <p className="text-slate-500 text-xs">{s.email}</p>
+                </div>
+                <button
+                  onClick={() => resetPassword(s.email)}
+                  disabled={resetting === s.email}
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-amber-600/20 border border-amber-500/30 text-amber-400 hover:bg-amber-600/30 disabled:opacity-50 transition-colors shrink-0"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {resetting === s.email ? 'Resetting…' : 'Reset Password'}
+                </button>
+              </div>
+
+              {/* Temp password panel (shown after reset) */}
+              {tempPasswords[s.email] && (
+                <div className="bg-slate-900 border border-amber-500/20 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-slate-400 mb-0.5">Temporary password — share with student:</p>
+                    <p className="font-mono text-amber-300 font-bold tracking-widest text-sm">{tempPasswords[s.email]}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Student must change this on first login.</p>
+                  </div>
+                  <button
+                    onClick={() => copyToClipboard(s.email, tempPasswords[s.email])}
+                    className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors shrink-0"
+                  >
+                    {copied === s.email ? '✓ Copied' : 'Copy'}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

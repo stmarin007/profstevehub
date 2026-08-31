@@ -45,6 +45,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     firstName: user.firstName,
     lastName: user.lastName,
     role: user.role,
+    mustChangePassword: user.mustChangePassword ?? false,
   });
 
   return {
@@ -57,6 +58,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.role,
+      mustChangePassword: user.mustChangePassword ?? false,
     },
   };
 }
