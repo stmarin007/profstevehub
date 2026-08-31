@@ -461,6 +461,720 @@ function StudentsTab() {
   );
 }
 
+// ── Grades Tab ───────────────────────────────────────────────────────────────
+interface RubricCat {
+  id: string;
+  name: string;
+  weight: number;
+}
+
+interface StudentGradeRow {
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  grades: Record<string, { earned: number; max: number }>;
+}
+
+function GradesTab() {
+  const [course, setCourse]           = useState(COURSES[0].id);
+  const [rubric, setRubric]           = useState<RubricCat[]>([]);
+  const [students, setStudents]       = useState<StudentGradeRow[]>([]);
+  const [loading, setLoading]         = useState(true);
+  const [saving, setSaving]           = useState(false);
+  const [savingGrade, setSavingGrade] = useState<string | null>(null);
+  const [savedMsg, setSavedMsg]       = useState('');
+
+  async function loadAll(courseId: string) {
+    setLoading(true);
+    try {
+      const [rRes, gRes] = await Promise.all([
+        fetch(`/api/instructor/rubric?courseId=${courseId}`),
+        fetch(`/api/instructor/grades?courseId=${courseId}`),
+      ]);
+      if (rRes.ok) setRubric(await rRes.json());
+      if (gRes.ok) setStudents(await gRes.json());
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { loadAll(course); }, [course]);
+
+  function updateCat(id: string, field: 'name' | 'weight', value: string | number) {
+    setRubric((prev) => prev.map((c) => c.id === id ? { ...c, [field]: value } : c));
+  }
+
+  function addCat() {
+    setRubric((prev) => [...prev, { id: `new-${Date.now()}`, name: '', weight: 0 }]);
+  }
+
+  function removeCat(id: string) {
+    setRubric((prev) => prev.filter((c) => c.id !== id));
+  }
+
+  const totalWeight = rubric.reduce((s, c) => s + Number(c.weight), 0);
+  const weightOk    = Math.abs(totalWeight - 100) < 0.01;
+
+  async function saveRubric() {
+    setSaving(true);
+    try {
+      const r = await fetch('/api/instructor/rubric', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, categories: rubric }),
+      });
+      if (r.ok) { setSavedMsg('Rubric saved!'); setTimeout(() => setSavedMsg(''), 2500); }
+      else alert('Failed to save rubric');
+    } finally { setSaving(false); }
+  }
+
+  async function saveGrade(email: string, catId: string, earned: number, max: number) {
+    const key = `${email}-${catId}`;
+    setSavingGrade(key);
+    try {
+      await fetch('/api/instructor/set-grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, email, categoryId: catId, earned, max }),
+      });
+    } finally { setSavingGrade(null); }
+  }
+
+  function computeWeighted(row: StudentGradeRow): string {
+    let tw = 0; let ws = 0;
+    for (const cat of rubric) {
+      const g = row.grades[cat.id];
+      if (g && g.max > 0) { tw += cat.weight; ws += (g.earned / g.max) * cat.weight; }
+    }
+    if (tw === 0) return '—';
+    return ((ws / tw) * 100).toFixed(1) + '%';
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Course selector */}
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        {COURSES.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setCourse(c.id)}
+            className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
+              course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
+            }`}
+          >
+            {c.label.split('—')[0].trim()}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-12 text-slate-500">
+          <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading…
+        </div>
+      ) : (
+        <>
+          {/* Rubric Editor */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-700 flex items-center justify-between">
+              <h3 className="font-semibold text-slate-100">Edit Rubric</h3>
+              <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                weightOk
+                  ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                  : 'text-red-400 bg-red-500/10 border-red-500/30'
+              }`}>
+                Total: {totalWeight.toFixed(0)}% {weightOk ? '✓' : '⚠ must = 100'}
+              </span>
+            </div>
+            <div className="p-5 space-y-2">
+              {rubric.map((cat) => (
+                <div key={cat.id} className="flex items-center gap-2 flex-wrap">
+                  <input
+                    value={cat.name}
+                    onChange={(e) => updateCat(cat.id, 'name', e.target.value)}
+                    placeholder="Category name"
+                    className="flex-1 min-w-40 bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number" min={0} max={100}
+                      value={cat.weight}
+                      onChange={(e) => updateCat(cat.id, 'weight', Number(e.target.value))}
+                      className="w-20 bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
+                    />
+                    <span className="text-slate-400 text-sm">%</span>
+                  </div>
+                  <button
+                    onClick={() => removeCat(cat.id)}
+                    className="p-2 text-slate-600 hover:text-red-400 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={addCat}
+                className="flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300 transition-colors mt-2"
+              >
+                <Plus className="w-4 h-4" /> Add Category
+              </button>
+            </div>
+            <div className="px-5 py-3 border-t border-slate-700 flex items-center gap-3">
+              <button
+                onClick={saveRubric}
+                disabled={saving || !weightOk}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-medium transition-colors"
+              >
+                {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                Save Rubric
+              </button>
+              {savedMsg && <span className="text-xs text-emerald-400">{savedMsg}</span>}
+            </div>
+          </div>
+
+          {/* Grade Entry */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-700">
+              <h3 className="font-semibold text-slate-100">Grade Entry</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Enter points earned per student per category, then hit ✓ to save.</p>
+            </div>
+            {students.length === 0 ? (
+              <div className="p-12 text-center">
+                <Users className="w-8 h-8 text-slate-600 mx-auto mb-3" />
+                <p className="text-slate-400 text-sm">No students enrolled in this course yet.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-700/50">
+                {students.map((s) => {
+                  const localGrades: Record<string, { earned: number; max: number }> = {};
+                  rubric.forEach((cat) => {
+                    localGrades[cat.id] = { ...(s.grades[cat.id] ?? { earned: 0, max: 0 }) };
+                  });
+                  return (
+                    <div key={s.email} className="px-5 py-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-slate-100 text-sm font-medium">{s.firstName} {s.lastName}</p>
+                          <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                        </div>
+                        <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/30">
+                          {computeWeighted(s)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {rubric.map((cat) => {
+                          const g = localGrades[cat.id];
+                          const key = `${s.email}-${cat.id}`;
+                          return (
+                            <div key={cat.id} className="bg-slate-900 rounded-xl px-3 py-2.5 flex items-center gap-2">
+                              <span className="text-xs text-slate-400 flex-1 truncate">{cat.name}</span>
+                              <input
+                                type="number" min={0}
+                                defaultValue={g.earned}
+                                onChange={(e) => { g.earned = Number(e.target.value); }}
+                                className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1 text-slate-100 text-xs focus:outline-none focus:border-blue-500 text-center"
+                              />
+                              <span className="text-slate-500 text-xs">/</span>
+                              <input
+                                type="number" min={0}
+                                defaultValue={g.max}
+                                onChange={(e) => { g.max = Number(e.target.value); }}
+                                className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1 text-slate-100 text-xs focus:outline-none focus:border-blue-500 text-center"
+                              />
+                              <button
+                                onClick={() => saveGrade(s.email, cat.id, g.earned, g.max)}
+                                disabled={savingGrade === key}
+                                className="p-1 text-slate-500 hover:text-emerald-400 disabled:opacity-50 transition-colors"
+                                title="Save"
+                              >
+                                {savingGrade === key ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Quizzes Tab ───────────────────────────────────────────────────────────────
+type QuestionType = 'multiple_choice' | 'text_input';
+
+interface QuizQuestionDraft {
+  id: string;
+  text: string;
+  imageUrl?: string;
+  type: QuestionType;
+  options: string[];
+  correctOptionIndex: number;
+  correctText: string;
+  points: number;
+  explanation: string;
+}
+
+interface QuizDraft {
+  id?: string;
+  title: string;
+  description: string;
+  availableFrom: string;
+  availableTo: string;
+  published: boolean;
+  questions: QuizQuestionDraft[];
+}
+
+interface QuizListItem {
+  id: string;
+  title: string;
+  published: boolean;
+  availableFrom: string;
+  availableTo: string;
+  questionCount: number;
+  submissionCount: number;
+  courseId: string;
+}
+
+async function uploadImage(file: File): Promise<string> {
+  const data = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(',')[1]);
+    reader.readAsDataURL(file);
+  });
+  const r = await fetch('/api/instructor/upload-image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: file.name, contentType: file.type, data }),
+  });
+  const result = await r.json();
+  return result.url;
+}
+
+function emptyQuestion(): QuizQuestionDraft {
+  return {
+    id: `q-${Date.now()}-${Math.random()}`,
+    text: '',
+    type: 'multiple_choice',
+    options: ['', '', '', ''],
+    correctOptionIndex: 0,
+    correctText: '',
+    points: 1,
+    explanation: '',
+  };
+}
+
+function emptyDraft(): QuizDraft {
+  return {
+    title: '',
+    description: '',
+    availableFrom: '',
+    availableTo: '',
+    published: false,
+    questions: [emptyQuestion()],
+  };
+}
+
+function QuizBuilder({ course, initial: _initial, onBack }: { course: string; initial?: QuizListItem; onBack: () => void }) {
+  const [draft, setDraft]         = useState<QuizDraft>(emptyDraft());
+  const [saving, setSaving]       = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+
+  function setField<K extends keyof QuizDraft>(field: K, value: QuizDraft[K]) {
+    setDraft((d) => ({ ...d, [field]: value }));
+  }
+
+  function updateQ(idx: number, patch: Partial<QuizQuestionDraft>) {
+    setDraft((d) => {
+      const qs = [...d.questions];
+      qs[idx] = { ...qs[idx], ...patch };
+      return { ...d, questions: qs };
+    });
+  }
+
+  function addQ() {
+    if (draft.questions.length >= 10) return;
+    setDraft((d) => ({ ...d, questions: [...d.questions, emptyQuestion()] }));
+  }
+
+  function removeQ(idx: number) {
+    setDraft((d) => ({ ...d, questions: d.questions.filter((_, i) => i !== idx) }));
+  }
+
+  async function handleImageUpload(qIdx: number, file: File) {
+    const key = draft.questions[qIdx].id;
+    setUploading(key);
+    try {
+      const url = await uploadImage(file);
+      updateQ(qIdx, { imageUrl: url });
+    } catch {
+      alert('Image upload failed');
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function save(publish: boolean) {
+    setSaving(true);
+    try {
+      const payload = {
+        ...draft,
+        courseId: course,
+        published: publish,
+        questions: draft.questions.map((q) => ({
+          ...q,
+          correctAnswer: q.type === 'multiple_choice' ? q.correctOptionIndex : q.correctText,
+        })),
+      };
+      const r = await fetch('/api/instructor/save-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (r.ok) onBack();
+      else alert('Failed to save quiz');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <button onClick={onBack} className="p-2 rounded-lg border border-slate-700 text-slate-400 hover:text-slate-100 hover:border-slate-500 transition-colors">
+          ← Back
+        </button>
+        <h3 className="font-semibold text-slate-100">Quiz Builder</h3>
+      </div>
+
+      {/* Meta fields */}
+      <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
+        <div>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Title</label>
+          <input
+            value={draft.title}
+            onChange={(e) => setField('title', e.target.value)}
+            placeholder="Quiz title"
+            className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Description <span className="text-slate-600 normal-case font-normal">(optional, markdown supported)</span></label>
+          <textarea
+            value={draft.description}
+            onChange={(e) => setField('description', e.target.value)}
+            rows={3}
+            placeholder="Instructions or description…"
+            className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Available From</label>
+            <input
+              type="datetime-local"
+              value={draft.availableFrom}
+              onChange={(e) => setField('availableFrom', e.target.value)}
+              className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Available Until</label>
+            <input
+              type="datetime-local"
+              value={draft.availableTo}
+              onChange={(e) => setField('availableTo', e.target.value)}
+              className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
+            />
+          </div>
+        </div>
+        <label className="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={draft.published}
+            onChange={(e) => setField('published', e.target.checked)}
+            className="w-4 h-4 rounded border-slate-600 bg-slate-700 accent-blue-500"
+          />
+          <span className="text-sm text-slate-300">Publish immediately</span>
+        </label>
+      </div>
+
+      {/* Questions */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h4 className="font-semibold text-slate-100 text-sm">Questions ({draft.questions.length}/10)</h4>
+          <button
+            onClick={addQ}
+            disabled={draft.questions.length >= 10}
+            className="flex items-center gap-1.5 text-sm text-blue-400 hover:text-blue-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            <Plus className="w-4 h-4" /> Add Question
+          </button>
+        </div>
+
+        {draft.questions.map((q, idx) => (
+          <div key={q.id} className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Q{idx + 1}</span>
+              <button
+                onClick={() => removeQ(idx)}
+                disabled={draft.questions.length === 1}
+                className="p-1.5 text-slate-600 hover:text-red-400 disabled:opacity-30 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+
+            <textarea
+              value={q.text}
+              onChange={(e) => updateQ(idx, { text: e.target.value })}
+              placeholder="Question text…"
+              rows={2}
+              className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"
+            />
+
+            {/* Image */}
+            <div className="space-y-2">
+              <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Image (optional)</label>
+              <div className="flex items-center gap-3 flex-wrap">
+                <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-600 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-500 cursor-pointer transition-colors ${uploading === q.id ? 'opacity-50' : ''}`}>
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploading === q.id ? 'Uploading…' : 'Upload Image'}
+                  <input
+                    type="file" accept="image/*" className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImageUpload(idx, f); }}
+                  />
+                </label>
+                {q.imageUrl && (
+                  <img src={q.imageUrl} alt="preview" className="max-h-16 rounded-lg border border-slate-600 object-contain" />
+                )}
+              </div>
+            </div>
+
+            {/* Type selector */}
+            <div className="flex gap-2">
+              {(['multiple_choice', 'text_input'] as QuestionType[]).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => updateQ(idx, { type: t })}
+                  className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+                    q.type === t ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-700 border-slate-600 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t === 'multiple_choice' ? 'Multiple Choice' : 'Text Input'}
+                </button>
+              ))}
+            </div>
+
+            {/* Options */}
+            {q.type === 'multiple_choice' && (
+              <div className="space-y-2">
+                <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Options (select correct)</label>
+                {q.options.map((opt, oi) => (
+                  <div key={oi} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name={`correct-${q.id}`}
+                      checked={q.correctOptionIndex === oi}
+                      onChange={() => updateQ(idx, { correctOptionIndex: oi })}
+                      className="accent-blue-500 shrink-0"
+                    />
+                    <input
+                      value={opt}
+                      onChange={(e) => {
+                        const newOpts = [...q.options];
+                        newOpts[oi] = e.target.value;
+                        updateQ(idx, { options: newOpts });
+                      }}
+                      placeholder={`Option ${String.fromCharCode(65 + oi)}`}
+                      className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                ))}
+                {q.options.length < 5 && (
+                  <button
+                    onClick={() => updateQ(idx, { options: [...q.options, ''] })}
+                    className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+                  >
+                    + Add option
+                  </button>
+                )}
+              </div>
+            )}
+
+            {q.type === 'text_input' && (
+              <div>
+                <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Correct Answer</label>
+                <input
+                  value={q.correctText}
+                  onChange={(e) => updateQ(idx, { correctText: e.target.value })}
+                  placeholder="Expected answer text"
+                  className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-4 flex-wrap">
+              <div>
+                <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Points</label>
+                <input
+                  type="number" min={1} value={q.points}
+                  onChange={(e) => updateQ(idx, { points: Number(e.target.value) })}
+                  className="mt-1 w-20 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <div className="flex-1 min-w-48">
+                <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Explanation (optional)</label>
+                <input
+                  value={q.explanation}
+                  onChange={(e) => updateQ(idx, { explanation: e.target.value })}
+                  placeholder="Shown after submission…"
+                  className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Save buttons */}
+      <div className="flex gap-3 flex-wrap">
+        <button
+          onClick={() => save(false)}
+          disabled={saving}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-600 text-slate-300 hover:text-slate-100 hover:border-slate-500 disabled:opacity-50 transition-colors text-sm font-medium"
+        >
+          {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
+          Save Draft
+        </button>
+        <button
+          onClick={() => save(true)}
+          disabled={saving}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
+        >
+          {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+          Publish Quiz
+        </button>
+        <button onClick={onBack} className="px-5 py-2.5 rounded-xl text-slate-500 hover:text-slate-300 transition-colors text-sm">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function QuizzesTab() {
+  const [course, setCourse]       = useState(COURSES[0].id);
+  const [quizzes, setQuizzes]     = useState<QuizListItem[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [building, setBuilding]   = useState(false);
+  const [editTarget, setEditTarget] = useState<QuizListItem | undefined>(undefined);
+
+  async function load(courseId: string) {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/instructor/quizzes?courseId=${courseId}`);
+      if (r.ok) setQuizzes(await r.json());
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(course); }, [course]);
+
+  if (building) {
+    return (
+      <QuizBuilder
+        course={course}
+        initial={editTarget}
+        onBack={() => { setBuilding(false); setEditTarget(undefined); load(course); }}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Course selector */}
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        {COURSES.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setCourse(c.id)}
+            className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
+              course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
+            }`}
+          >
+            {c.label.split('—')[0].trim()}
+          </button>
+        ))}
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h3 className="font-semibold text-slate-100">Quizzes</h3>
+        <div className="flex items-center gap-2">
+          <button onClick={() => load(course)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            onClick={() => { setEditTarget(undefined); setBuilding(true); }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition-colors"
+          >
+            <Plus className="w-4 h-4" /> New Quiz
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-12 text-slate-500">
+          <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading…
+        </div>
+      ) : quizzes.length === 0 ? (
+        <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
+          <p className="text-slate-400 text-sm">No quizzes yet. Click "New Quiz" to create one.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {quizzes.map((q) => (
+            <div key={q.id} className="bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 space-y-3">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <p className="text-slate-100 font-semibold text-sm">{q.title}</p>
+                  <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 flex-wrap">
+                    <span>{q.questionCount} question{q.questionCount !== 1 ? 's' : ''}</span>
+                    <span>{q.submissionCount} submission{q.submissionCount !== 1 ? 's' : ''}</span>
+                    <span>{new Date(q.availableFrom).toLocaleDateString()} → {new Date(q.availableTo).toLocaleDateString()}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                    q.published
+                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                      : 'bg-slate-700 text-slate-400 border-slate-600'
+                  }`}>
+                    {q.published ? 'Published' : 'Draft'}
+                  </span>
+                  <button
+                    onClick={() => { setEditTarget(q); setBuilding(true); }}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-slate-600 text-slate-400 hover:text-slate-100 hover:border-slate-500 transition-colors"
+                  >
+                    Edit
+                  </button>
+                </div>
+              </div>
+              {/* Results placeholder */}
+              <div className="bg-slate-900 rounded-xl px-4 py-3 text-xs text-slate-500 italic border border-slate-700/50">
+                📊 Quiz results endpoint coming soon — submission data will appear here.
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Overview Tab ─────────────────────────────────────────────────────────────
 function OverviewTab() {
   const [stats, setStats] = useState({ enrolled: 0, activeCodes: 0 });
@@ -537,6 +1251,8 @@ export default function AdminPage() {
           <p className="text-slate-600 text-xs">PDF, DOCX, PPTX — max 50 MB</p>
         </div>
       )}
+      {activeTab === 'grades'  && <GradesTab />}
+      {activeTab === 'quizzes' && <QuizzesTab />}
     </div>
   );
 }
