@@ -1,4 +1,5 @@
 import { TableClient, TableServiceClient } from '@azure/data-tables';
+import { BlobServiceClient, ContainerClient } from '@azure/storage-blob';
 
 const connectionString = process.env.STORAGE_CONNECTION_STRING!;
 
@@ -11,20 +12,30 @@ let tablesReady = false;
 export async function ensureTables(): Promise<void> {
   if (tablesReady) return;
   const service = TableServiceClient.fromConnectionString(connectionString);
-  const tables = ['Users', 'UsernameIndex', 'Sessions', 'EnrollmentCodes', 'StudentCourses', 'PointEvents', 'Announcements', 'ScheduleItems'];
+  const tables = [
+    'Users', 'UsernameIndex', 'Sessions', 'EnrollmentCodes',
+    'StudentCourses', 'PointEvents', 'Announcements', 'ScheduleItems',
+    'Rubrics', 'StudentGrades', 'Quizzes', 'QuizSubmissions',
+  ];
   for (const table of tables) {
-    try {
-      await service.createTable(table);
-    } catch (e: any) {
-      if (e.statusCode !== 409) throw e; // 409 = already exists, ok
-    }
+    try { await service.createTable(table); }
+    catch (e: any) { if (e.statusCode !== 409) throw e; }
   }
   tablesReady = true;
 }
 
-export const usersTable          = () => getTableClient('Users');
-export const usernameIndexTable  = () => getTableClient('UsernameIndex');
-export const sessionsTable       = () => getTableClient('Sessions');
-export const codesTable          = () => getTableClient('EnrollmentCodes');
-export const studentCoursesTable = () => getTableClient('StudentCourses');
-export const pointEventsTable    = () => getTableClient('PointEvents');
+export function quizImagesContainer(): ContainerClient {
+  const blobService = BlobServiceClient.fromConnectionString(connectionString);
+  return blobService.getContainerClient('quiz-images');
+}
+
+export const usersTable           = () => getTableClient('Users');
+export const usernameIndexTable   = () => getTableClient('UsernameIndex');
+export const sessionsTable        = () => getTableClient('Sessions');
+export const codesTable           = () => getTableClient('EnrollmentCodes');
+export const studentCoursesTable  = () => getTableClient('StudentCourses');
+export const pointEventsTable     = () => getTableClient('PointEvents');
+export const rubricsTable         = () => getTableClient('Rubrics');
+export const studentGradesTable   = () => getTableClient('StudentGrades');
+export const quizzesTable         = () => getTableClient('Quizzes');
+export const quizSubmissionsTable = () => getTableClient('QuizSubmissions');

@@ -6,7 +6,7 @@ import ScheduleEditor from '../components/admin/ScheduleEditor';
 import PointsManager from '../components/admin/PointsManager';
 import AnnouncementEditor from '../components/admin/AnnouncementEditor';
 
-type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit';
+type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview',      label: 'Overview' },
   { id: 'codes',         label: 'Enrollment Codes' },
@@ -15,6 +15,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'extra-points',  label: 'Extra Points' },
   { id: 'announcements', label: 'Announcements' },
   { id: 'content',       label: 'Content' },
+  { id: 'grades',        label: 'Grades' },
+  { id: 'quizzes',       label: 'Quizzes' },
 ];
 
 const COURSES = [

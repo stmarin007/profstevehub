@@ -3,22 +3,24 @@ import {
   House, Calendar, BookOpen, FlaskConical,
   ClipboardList, FolderOpen, HelpCircle, ShieldCheck,
   LogOut, Menu, X, Shield, Star, Search, CalendarDays,
-  ChevronRight,
+  ChevronRight, GraduationCap, FileQuestion,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
 
 const NAV_ITEMS = [
-  { to: '/home',         icon: House,         label: 'Home' },
-  { to: '/calendar',     icon: CalendarDays,  label: 'Calendar' },
-  { to: '/schedule',     icon: Calendar,      label: 'Schedule' },
-  { to: '/learn',        icon: BookOpen,      label: 'Learn' },
-  { to: '/labs',         icon: FlaskConical,  label: 'Labs' },
-  { to: '/assignments',  icon: ClipboardList, label: 'Assignments' },
-  { to: '/resources',    icon: FolderOpen,    label: 'Resources' },
-  { to: '/extra-points', icon: Star,          label: 'Extra Points' },
-  { to: '/help',         icon: HelpCircle,    label: 'Help' },
+  { to: '/home',         icon: House,           label: 'Home' },
+  { to: '/calendar',     icon: CalendarDays,    label: 'Calendar' },
+  { to: '/schedule',     icon: Calendar,        label: 'Schedule' },
+  { to: '/learn',        icon: BookOpen,        label: 'Learn' },
+  { to: '/labs',         icon: FlaskConical,    label: 'Labs' },
+  { to: '/assignments',  icon: ClipboardList,   label: 'Assignments' },
+  { to: '/resources',    icon: FolderOpen,      label: 'Resources' },
+  { to: '/extra-points', icon: Star,            label: 'Extra Points' },
+  { to: '/grades',       icon: GraduationCap,   label: 'Grades' },
+  { to: '/quizzes',      icon: FileQuestion,    label: 'Quizzes' },
+  { to: '/help',         icon: HelpCircle,      label: 'Help' },
 ];
 
 export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void }) {

@@ -15,6 +15,8 @@ import HelpPage from './pages/HelpPage';
 import AdminPage from './pages/AdminPage';
 import ExtraPointsPage from './pages/ExtraPointsPage';
 import CalendarPage from './pages/CalendarPage';
+import GradesPage from './pages/GradesPage';
+import QuizzesPage from './pages/QuizzesPage';
 import CodesPage from './pages/instructor/CodesPage';
 
 /**
@@ -90,6 +92,8 @@ export default function App() {
         <Route path="/resources"    element={<ProtectedRoute><ResourcesPage /></ProtectedRoute>} />
         <Route path="/extra-points" element={<ProtectedRoute><ExtraPointsPage /></ProtectedRoute>} />
         <Route path="/calendar"     element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
+        <Route path="/grades"       element={<ProtectedRoute><GradesPage /></ProtectedRoute>} />
+        <Route path="/quizzes"      element={<ProtectedRoute><QuizzesPage /></ProtectedRoute>} />
         <Route path="/help"         element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
         <Route path="/admin"        element={<ProtectedRoute requireInstructor><AdminPage /></ProtectedRoute>} />
         <Route path="/codes"        element={<ProtectedRoute requireInstructor><CodesPage /></ProtectedRoute>} />

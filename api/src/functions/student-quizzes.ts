@@ -1,0 +1,72 @@
+import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
+import { quizzesTable, quizSubmissionsTable, studentCoursesTable, ensureTables } from '../lib/db';
+import { getSessionUser } from '../lib/auth';
+
+interface Question {
+  id: string; type: string; text: string; imageUrl?: string;
+  options?: string[]; correctAnswer: string; points: number; explanation?: string;
+}
+
+function stripCorrectAnswer(q: Question) {
+  const { correctAnswer: _c, explanation: _e, ...rest } = q;
+  void _c; void _e;
+  return rest;
+}
+
+async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
+  try {
+    await ensureTables();
+    const user = await getSessionUser(req);
+    if (!user) return { status: 401, jsonBody: { error: 'Not authenticated' } };
+
+    const email = user.email;
+    const now = new Date().toISOString();
+
+    // Get enrolled courseIds
+    const courseIds: string[] = [];
+    for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${email}'` } })) {
+      courseIds.push(sc.rowKey as string);
+    }
+
+    const quizzes = [];
+    for (const courseId of courseIds) {
+      for await (const q of quizzesTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${courseId}' and published eq true` } })) {
+        const quizId = q.rowKey as string;
+
+        // Check submission
+        let submitted = false; let score: number | undefined; let maxScore: number | undefined; let submittedAt: string | undefined;
+        try {
+          const sub = await quizSubmissionsTable().getEntity<{ score: number; maxScore: number; submittedAt: string }>(email, quizId);
+          submitted = true;
+          score = sub.score;
+          maxScore = sub.maxScore;
+          submittedAt = sub.submittedAt;
+        } catch { /* not submitted */ }
+
+        let questions: Question[] = [];
+        try { questions = JSON.parse((q as any).questionsJson ?? '[]'); } catch { /* ignore */ }
+
+        quizzes.push({
+          quizId,
+          courseId,
+          title: (q as any).title ?? '',
+          description: (q as any).description ?? '',
+          availableFrom: (q as any).availableFrom ?? '',
+          availableTo: (q as any).availableTo ?? '',
+          questions: submitted ? [] : questions.map(stripCorrectAnswer),
+          submitted,
+          score,
+          maxScore,
+          submittedAt,
+          isOpen: (q as any).availableFrom <= now && now <= (q as any).availableTo,
+        });
+      }
+    }
+
+    return { status: 200, jsonBody: { quizzes } };
+  } catch (e: any) {
+    return { status: 500, jsonBody: { error: e?.message } };
+  }
+}
+
+app.http('student-quizzes', { methods: ['GET'], authLevel: 'anonymous', route: 'student/quizzes', handler });
