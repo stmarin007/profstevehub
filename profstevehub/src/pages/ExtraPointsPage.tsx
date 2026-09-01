@@ -107,7 +107,7 @@ interface PointEvent {
 }
 
 export default function ExtraPointsPage() {
-  const { user, activeSection } = useAuthStore();
+  const { user, activeSection, instructorView } = useAuthStore();
   const isInstructor = user?.role === 'instructor';
 
   const [events, setEvents]         = useState<PointEvent[]>([]);
@@ -118,18 +118,20 @@ export default function ExtraPointsPage() {
     setLoading(true);
     try {
       const url = isInstructor
-        ? `/api/instructor/points${activeSection ? `?courseId=${activeSection.sectionId}` : ''}`
+        // instructorView is 'all' or a specific courseId — pass it when filtering to a single course
+        ? `/api/instructor/points${instructorView !== 'all' ? `?courseId=${instructorView}` : ''}`
         : '/api/student/points';
       const r = await fetch(url);
       if (r.ok) setEvents(await r.json());
     } finally { setLoading(false); }
   }
 
-  useEffect(() => { loadPoints(); }, [activeSection?.sectionId]);
+  // Reload whenever the VIEWING tab changes (instructor) or course changes (student)
+  useEffect(() => { loadPoints(); }, [isInstructor ? instructorView : activeSection?.sectionId]);
 
-  // For instructor: scope to current section view
-  const scopedEvents = isInstructor && activeSection
-    ? events.filter((e) => e.sectionId === activeSection.sectionId)
+  // Filter instructor events client-side too (in case API returns all and we want to scope)
+  const scopedEvents = isInstructor && instructorView !== 'all'
+    ? events.filter((e) => e.sectionId === instructorView)
     : events;
 
   // For student: all events (already scoped by API)
@@ -302,10 +304,10 @@ export default function ExtraPointsPage() {
               <div className="space-y-3">
                 {ranked.map((s, i) => {
                   // Per-category summary: { category → { pts, awards[] } }
-                  const catMap = s.events.reduce<Record<string, { pts: number; labels: string[] }>>((acc, e) => {
-                    if (!acc[e.category]) acc[e.category] = { pts: 0, labels: [] };
+                  const catMap = s.events.reduce<Record<string, { pts: number; awards: { label: string; awardedAt: string }[] }>>((acc, e) => {
+                    if (!acc[e.category]) acc[e.category] = { pts: 0, awards: [] };
                     acc[e.category].pts += e.points;
-                    acc[e.category].labels.push(e.label);
+                    acc[e.category].awards.push({ label: e.label, awardedAt: e.awardedAt });
                     return acc;
                   }, {});
                   const catEntries = Object.entries(catMap).sort((a, b) => b[1].pts - a[1].pts);
@@ -334,11 +336,14 @@ export default function ExtraPointsPage() {
                                 <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${catMeta?.color ?? 'bg-slate-700 text-slate-400 border-slate-600'}`}>
                                   {catMeta?.emoji ?? '⭐'} {catMeta?.label ?? cat}
                                 </span>
-                                <span className="text-xs text-slate-400">{info.pts} pts · {info.labels.length} award{info.labels.length !== 1 ? 's' : ''}</span>
+                                <span className="text-xs text-slate-400">{info.pts} pts · {info.awards.length} award{info.awards.length !== 1 ? 's' : ''}</span>
                               </div>
-                              <div className="flex flex-wrap gap-1 mt-1 pl-1">
-                                {info.labels.map((label, li) => (
-                                  <span key={li} className="text-xs text-slate-500 italic">"{label}"</span>
+                              <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 pl-1">
+                                {info.awards.map((award, li) => (
+                                  <span key={li} className="text-xs text-slate-500">
+                                    <span className="italic">"{award.label}"</span>
+                                    <span className="text-slate-600 ml-1">{formatDate(award.awardedAt)}</span>
+                                  </span>
                                 ))}
                               </div>
                             </div>
