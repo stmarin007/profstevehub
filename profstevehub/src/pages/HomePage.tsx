@@ -82,13 +82,38 @@ export default function HomePage() {
     setLoadingSched(true);
     try {
       if (isInstructor) {
-        // For instructors: fetch per-course or all courses
+        // For instructors: aggregate schedule events + assignments + quizzes per course
         const ids = instructorView === 'all' ? ALL_COURSE_IDS : [instructorView];
         const results = await Promise.all(ids.map(async (id) => {
-          const r = await fetch(`/api/instructor/schedule?courseId=${id}`);
-          if (!r.ok) return [];
-          const data = await r.json();
-          return Array.isArray(data) ? data : (data.items ?? []);
+          const [schedR, assignR, quizR] = await Promise.all([
+            fetch(`/api/instructor/schedule?courseId=${id}`),
+            fetch(`/api/instructor/assignments?courseId=${id}`),
+            fetch(`/api/instructor/quizzes?courseId=${id}`),
+          ]);
+
+          // Calendar events (startsAt / dueAt fields)
+          const schedItems: ScheduleItem[] = schedR.ok
+            ? (await schedR.json() as any[]).map((e: any) => ({
+                id: e.itemId, itemId: e.itemId, sectionId: e.sectionId ?? id,
+                type: e.type, title: e.title, date: e.startsAt, dueAt: e.dueAt,
+              }))
+            : [];
+
+          // Assignments (dueDate field)
+          const assignData = assignR.ok ? await assignR.json() : {};
+          const assignItems: ScheduleItem[] = (assignData.assignments ?? []).map((a: any) => ({
+            id: a.id, type: a.type ?? 'assignment', title: a.title,
+            date: a.dueDate, sectionId: id,
+          }));
+
+          // Quizzes (availableTo = close/due date)
+          const quizData = quizR.ok ? await quizR.json() : {};
+          const quizItems: ScheduleItem[] = (quizData.quizzes ?? []).map((q: any) => ({
+            id: q.quizId, type: 'quiz', title: q.title,
+            date: q.availableTo, sectionId: id,
+          }));
+
+          return [...schedItems, ...assignItems, ...quizItems];
         }));
         setScheduleItems(results.flat());
       } else {
