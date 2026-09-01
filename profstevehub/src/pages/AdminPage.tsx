@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2 } from 'lucide-react';
+import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
 import ScheduleEditor from '../components/admin/ScheduleEditor';
 import PointsManager from '../components/admin/PointsManager';
 import AnnouncementEditor from '../components/admin/AnnouncementEditor';
 
-type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes';
+type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview',      label: 'Overview' },
   { id: 'codes',         label: 'Enrollment Codes' },
@@ -17,6 +17,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'content',       label: 'Content' },
   { id: 'grades',        label: 'Grades' },
   { id: 'quizzes',       label: 'Quizzes' },
+  { id: 'assignments',   label: 'Assignments' },
 ];
 
 const COURSES = [
@@ -1414,6 +1415,415 @@ function OverviewTab() {
   );
 }
 
+// ── AssignmentsTab ────────────────────────────────────────────────────────────
+interface Assignment {
+  id: string; courseId: string; categoryId: string; categoryName: string;
+  title: string; description: string; dueDate: string; maxPoints: number;
+  allowTextSubmission: boolean; allowFileSubmission: boolean;
+  published: boolean; createdAt: string;
+}
+interface StudentSubmission {
+  email: string; firstName: string; lastName: string;
+  submitted: boolean; isLate: boolean;
+  textContent: string | null; fileUrl: string | null; fileName: string | null;
+  submittedAt: string | null; points: number | null; maxPoints: number;
+  feedback: string; status: string;
+}
+interface AssignRubricCat { id: string; name: string; weight: number; }
+
+const ASSIGN_COLORS = ['bg-sky-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
+
+function AssignmentsTab() {
+  const [course, setCourse]               = useState(COURSES[0].id);
+  const [rubric, setRubric]               = useState<AssignRubricCat[]>([]);
+  const [assignments, setAssignments]     = useState<Assignment[]>([]);
+  const [loading, setLoading]             = useState(true);
+  const [showForm, setShowForm]           = useState(false);
+  const [editAssignment, setEditAssignment] = useState<Assignment | null>(null);
+  const [gradingAssignment, setGradingAssignment] = useState<Assignment | null>(null);
+  const [submissions, setSubmissions]     = useState<StudentSubmission[]>([]);
+  const [loadingSubs, setLoadingSubs]     = useState(false);
+  const [localGrades, setLocalGrades]     = useState<Record<string, { points: string; feedback: string }>>({});
+  const [savingGrade, setSavingGrade]     = useState<string | null>(null);
+  const [savedMsg, setSavedMsg]           = useState('');
+
+
+  // Form state
+  const [form, setForm] = useState({
+    categoryId: '', title: '', description: '', dueDate: '',
+    maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true, published: false,
+  });
+
+  async function loadAll(courseId: string) {
+    setLoading(true);
+    try {
+      const [rRes, aRes] = await Promise.all([
+        fetch(`/api/instructor/rubric?courseId=${courseId}`),
+        fetch(`/api/instructor/assignments?courseId=${courseId}`),
+      ]);
+      if (rRes.ok) { const d = await rRes.json(); setRubric(d.categories ?? []); }
+      if (aRes.ok) { const d = await aRes.json(); setAssignments(d.assignments ?? []); }
+    } catch (e) { console.error(e); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => { loadAll(course); }, [course]);
+
+  function openNew() {
+    setEditAssignment(null);
+    setForm({ categoryId: rubric[0]?.id ?? '', title: '', description: '', dueDate: '',
+      maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true, published: false });
+    setShowForm(true);
+  }
+
+  function openEdit(a: Assignment) {
+    setEditAssignment(a);
+    setForm({ categoryId: a.categoryId, title: a.title, description: a.description,
+      dueDate: a.dueDate ? a.dueDate.substring(0,16) : '',
+      maxPoints: a.maxPoints, allowTextSubmission: a.allowTextSubmission,
+      allowFileSubmission: a.allowFileSubmission, published: a.published });
+    setShowForm(true);
+  }
+
+  async function saveAssignment() {
+    if (!form.categoryId || !form.title) return;
+    const cat = rubric.find(r => r.id === form.categoryId);
+    const res = await fetch('/api/instructor/save-assignment', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        courseId: course, id: editAssignment?.id,
+        categoryId: form.categoryId, categoryName: cat?.name ?? '',
+        title: form.title, description: form.description,
+        dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : '',
+        maxPoints: form.maxPoints,
+        allowTextSubmission: form.allowTextSubmission,
+        allowFileSubmission: form.allowFileSubmission,
+        published: form.published,
+      }),
+    });
+    if (res.ok) { setShowForm(false); loadAll(course); }
+  }
+
+  async function deleteAssignment(a: Assignment) {
+    if (!confirm(`Delete "${a.title}"? This cannot be undone.`)) return;
+    await fetch('/api/instructor/delete-assignment', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseId: course, assignmentId: a.id }),
+    });
+    loadAll(course);
+  }
+
+  async function openGrading(a: Assignment) {
+    setGradingAssignment(a);
+    setLoadingSubs(true);
+    setSubmissions([]);
+    setLocalGrades({});
+    try {
+      const res = await fetch(`/api/instructor/assignment-submissions?assignmentId=${a.id}&courseId=${course}`);
+      if (res.ok) {
+        const d = await res.json();
+        const subs: StudentSubmission[] = d.submissions ?? [];
+        setSubmissions(subs);
+        const init: Record<string, { points: string; feedback: string }> = {};
+        subs.forEach(s => { init[s.email] = { points: s.points != null ? String(s.points) : '', feedback: s.feedback ?? '' }; });
+        setLocalGrades(init);
+      }
+    } finally { setLoadingSubs(false); }
+  }
+
+  async function saveGrade(email: string) {
+    if (!gradingAssignment) return;
+    setSavingGrade(email);
+    try {
+      await fetch('/api/instructor/grade-submission', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          assignmentId: gradingAssignment.id, email,
+          points: Number(localGrades[email]?.points ?? 0),
+          maxPoints: gradingAssignment.maxPoints,
+          feedback: localGrades[email]?.feedback ?? '',
+        }),
+      });
+      setSubmissions(prev => prev.map(s => s.email === email ? { ...s, points: Number(localGrades[email]?.points ?? 0), status: 'graded' } : s));
+      setSavedMsg(`Saved ${email}`);
+      setTimeout(() => setSavedMsg(''), 2000);
+    } finally { setSavingGrade(null); }
+  }
+
+  async function wipeGrades() {
+    if (!confirm(`Delete ALL manual grade entries for ${COURSES.find(c=>c.id===course)?.label}? This cannot be undone.`)) return;
+    const res = await fetch('/api/instructor/wipe-grades', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseId: course }),
+    });
+    if (res.ok) { const d = await res.json(); alert(`Deleted ${d.deleted} manual grade entries.`); }
+  }
+
+  // Group assignments by category
+  const grouped = rubric.map((cat, i) => ({
+    cat, color: ASSIGN_COLORS[i % ASSIGN_COLORS.length],
+    items: assignments.filter(a => a.categoryId === cat.id),
+  }));
+
+  function formatDate(iso: string) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  }
+
+  function subStatusBadge(s: StudentSubmission) {
+    if (s.status === 'graded') return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40';
+    if (s.isLate) return 'bg-amber-500/20 text-amber-400 border-amber-500/40';
+    if (s.submitted) return 'bg-blue-500/20 text-blue-400 border-blue-500/40';
+    return 'bg-slate-600/20 text-slate-500 border-slate-600/40';
+  }
+  function subStatusLabel(s: StudentSubmission) {
+    if (s.status === 'graded') return 'Graded';
+    if (s.isLate) return 'Late';
+    if (s.submitted) return 'Submitted';
+    return 'Not Submitted';
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Course tabs */}
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        {COURSES.map(c => (
+          <button key={c.id} onClick={() => { setCourse(c.id); setShowForm(false); setGradingAssignment(null); }}
+            className={cn('shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors',
+              course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700')}>
+            {c.label.split('—')[0].trim()}
+          </button>
+        ))}
+      </div>
+
+      {/* Action bar */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors">
+          <Plus className="w-4 h-4" /> New Assignment
+        </button>
+        <button onClick={wipeGrades} className="flex items-center gap-2 px-3 py-2 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-800/40 rounded-lg text-xs font-medium transition-colors">
+          <Trash2 className="w-3.5 h-3.5" /> Clear Manual Grades
+        </button>
+        {savedMsg && <span className="text-emerald-400 text-xs flex items-center gap-1"><Check className="w-3.5 h-3.5" />{savedMsg}</span>}
+      </div>
+
+      {/* Assignment creation/edit form */}
+      {showForm && (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-100">{editAssignment ? 'Edit Assignment' : 'New Assignment'}</h3>
+            <button onClick={() => setShowForm(false)} className="p-1 rounded-lg hover:bg-slate-700 text-slate-400"><X className="w-4 h-4" /></button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400 font-medium">Category *</label>
+              <select value={form.categoryId} onChange={e => setForm(f=>({...f,categoryId:e.target.value}))}
+                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm">
+                {rubric.map(r => <option key={r.id} value={r.id}>{r.name} ({r.weight}%)</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400 font-medium">Title *</label>
+              <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="Assignment title"
+                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600" />
+            </div>
+            <div className="space-y-1 md:col-span-2">
+              <label className="text-xs text-slate-400 font-medium">Description</label>
+              <textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}
+                rows={3} placeholder="Assignment details and instructions..."
+                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600 resize-none" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400 font-medium">Due Date</label>
+              <input type="datetime-local" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))}
+                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400 font-medium">Max Points</label>
+              <input type="number" min={1} value={form.maxPoints} onChange={e=>setForm(f=>({...f,maxPoints:Number(e.target.value)}))}
+                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div className="flex flex-wrap gap-4 md:col-span-2">
+              {([['allowTextSubmission','Allow text submission'],['allowFileSubmission','Allow file upload'],['published','Published (visible to students)']] as [keyof typeof form, string][]).map(([key,label]) => (
+                <label key={key} className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={!!form[key]} onChange={e=>setForm(f=>({...f,[key]:e.target.checked}))}
+                    className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-blue-600" />
+                  <span className="text-sm text-slate-300">{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button onClick={saveAssignment} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium">
+              <Save className="w-4 h-4" /> {editAssignment ? 'Update' : 'Create'} Assignment
+            </button>
+            <button onClick={() => setShowForm(false)} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg text-sm">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {/* Grading panel */}
+      {gradingAssignment && (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700 bg-slate-900/40">
+            <div>
+              <h3 className="font-semibold text-slate-100">Grading: {gradingAssignment.title}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Due {formatDate(gradingAssignment.dueDate)} · {gradingAssignment.maxPoints} pts max</p>
+            </div>
+            <button onClick={() => setGradingAssignment(null)} className="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400"><X className="w-4 h-4" /></button>
+          </div>
+
+          {loadingSubs ? (
+            <div className="p-8 text-center"><RefreshCw className="w-5 h-5 animate-spin text-blue-400 mx-auto" /></div>
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="border-b border-slate-700/60 bg-slate-900/30">
+                    {['Student','Status','Submission','Points','Feedback',''].map(h=>(
+                      <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3">{h}</th>
+                    ))}
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-700/30">
+                    {submissions.map(s => (
+                      <tr key={s.email} className="hover:bg-slate-700/10">
+                        <td className="px-4 py-3 min-w-40">
+                          <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
+                          <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`text-xs px-2 py-0.5 rounded-full border ${subStatusBadge(s)}`}>{subStatusLabel(s)}</span>
+                          {s.isLate && <span className="ml-1 text-xs text-amber-400"><Clock className="w-3 h-3 inline" /></span>}
+                        </td>
+                        <td className="px-4 py-3 max-w-52">
+                          {s.textContent && <p className="text-slate-400 text-xs line-clamp-2 italic">"{s.textContent.substring(0,120)}{s.textContent.length > 120 ? '…' : ''}"</p>}
+                          {s.fileUrl && <a href={s.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs hover:underline flex items-center gap-1"><FileText className="w-3 h-3" />{s.fileName ?? 'File'}</a>}
+                          {!s.textContent && !s.fileUrl && <span className="text-slate-600 text-xs italic">No submission</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1">
+                            <input type="number" min={0} max={gradingAssignment.maxPoints}
+                              value={localGrades[s.email]?.points ?? ''}
+                              onChange={e => setLocalGrades(prev => ({ ...prev, [s.email]: { ...prev[s.email], points: e.target.value } }))}
+                              className="w-16 bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-2 py-1 text-sm text-center" />
+                            <span className="text-slate-500 text-xs">/{gradingAssignment.maxPoints}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <textarea rows={1} placeholder="Feedback..."
+                            value={localGrades[s.email]?.feedback ?? ''}
+                            onChange={e => setLocalGrades(prev => ({ ...prev, [s.email]: { ...prev[s.email], feedback: e.target.value } }))}
+                            className="w-full min-w-32 bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-2 py-1 text-xs resize-none" />
+                        </td>
+                        <td className="px-4 py-3">
+                          <button onClick={() => saveGrade(s.email)} disabled={savingGrade === s.email}
+                            className="p-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-400 border border-emerald-600/30 rounded-lg transition-colors">
+                            {savingGrade === s.email ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile cards */}
+              <div className="md:hidden divide-y divide-slate-700/30">
+                {submissions.map(s => (
+                  <div key={s.email} className="px-4 py-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
+                        <span className={`text-xs px-2 py-0.5 rounded-full border mt-1 inline-block ${subStatusBadge(s)}`}>{subStatusLabel(s)}</span>
+                      </div>
+                    </div>
+                    {s.textContent && <p className="text-slate-400 text-xs italic bg-slate-900/40 p-2 rounded">"{s.textContent.substring(0,150)}…"</p>}
+                    {s.fileUrl && <a href={s.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs flex items-center gap-1"><FileText className="w-3 h-3" />{s.fileName}</a>}
+                    <div className="flex gap-3 items-end">
+                      <div className="flex-1">
+                        <label className="text-xs text-slate-500 mb-1 block">Points / {gradingAssignment.maxPoints}</label>
+                        <input type="number" min={0} max={gradingAssignment.maxPoints}
+                          value={localGrades[s.email]?.points ?? ''}
+                          onChange={e => setLocalGrades(prev => ({ ...prev, [s.email]: { ...prev[s.email], points: e.target.value } }))}
+                          className="w-24 bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-2 py-1.5 text-sm text-center" />
+                      </div>
+                      <div className="flex-1">
+                        <label className="text-xs text-slate-500 mb-1 block">Feedback</label>
+                        <input type="text" value={localGrades[s.email]?.feedback ?? ''}
+                          onChange={e => setLocalGrades(prev => ({ ...prev, [s.email]: { ...prev[s.email], feedback: e.target.value } }))}
+                          className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                      </div>
+                      <button onClick={() => saveGrade(s.email)} disabled={savingGrade === s.email}
+                        className="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-400 border border-emerald-600/30 rounded-lg text-xs font-medium transition-colors">
+                        {savingGrade === s.email ? '…' : '✓ Save'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {submissions.length > 0 && (
+                <div className="px-5 py-3 border-t border-slate-700/40 flex justify-end">
+                  <button onClick={async () => { for (const s of submissions) await saveGrade(s.email); }}
+                    className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium">
+                    <Save className="w-4 h-4" /> Save All Grades
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Assignment list by category */}
+      {loading ? (
+        <div className="flex items-center justify-center py-12"><RefreshCw className="w-5 h-5 animate-spin text-blue-400 mr-2" /><span className="text-slate-400">Loading…</span></div>
+      ) : rubric.length === 0 ? (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-10 text-center">
+          <AlertCircle className="w-8 h-8 text-amber-400 mx-auto mb-3" />
+          <p className="text-slate-400 text-sm">No rubric defined for this course. Set up the rubric in the Grades tab first.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {grouped.map(({ cat, color, items }) => (
+            <div key={cat.id} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+              <div className="flex items-center gap-3 px-5 py-3 bg-slate-900/40 border-b border-slate-700/60">
+                <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                <span className="font-semibold text-slate-200 text-sm">{cat.name}</span>
+                <span className="text-slate-500 text-xs">({cat.weight}%)</span>
+                <span className="ml-auto text-xs px-2 py-0.5 bg-slate-700 text-slate-400 rounded-full">{items.length} assignment{items.length !== 1 ? 's' : ''}</span>
+              </div>
+              {items.length === 0 ? (
+                <div className="px-5 py-4 text-center text-slate-600 text-xs italic">No assignments yet</div>
+              ) : (
+                <div className="divide-y divide-slate-700/30">
+                  {items.map(a => (
+                    <div key={a.id} className="px-5 py-3 flex flex-wrap items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-slate-100 font-medium text-sm truncate">{a.title}</p>
+                        <p className="text-slate-500 text-xs mt-0.5">Due {formatDate(a.dueDate)} · {a.maxPoints} pts</p>
+                      </div>
+                      <span className={`text-xs px-2 py-0.5 rounded-full border ${a.published ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' : 'bg-slate-600/20 text-slate-500 border-slate-700'}`}>
+                        {a.published ? 'Published' : 'Draft'}
+                      </span>
+                      <div className="flex gap-2">
+                        <button onClick={() => openEdit(a)} title="Edit" className="p-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors"><Pencil className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => openGrading(a)} title="Grade Students" className="p-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 border border-blue-600/30 transition-colors"><Users className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => deleteAssignment(a)} title="Delete" className="p-1.5 rounded-lg bg-red-900/20 hover:bg-red-900/40 text-red-400 border border-red-800/30 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main AdminPage ────────────────────────────────────────────────────────────
 export default function AdminPage() {
   const { user } = useAuthStore();
@@ -1462,8 +1872,9 @@ export default function AdminPage() {
           <p className="text-slate-600 text-xs">PDF, DOCX, PPTX — max 50 MB</p>
         </div>
       )}
-      {activeTab === 'grades'  && <GradesTab />}
-      {activeTab === 'quizzes' && <QuizzesTab />}
+      {activeTab === 'grades'       && <GradesTab />}
+      {activeTab === 'quizzes'      && <QuizzesTab />}
+      {activeTab === 'assignments'  && <AssignmentsTab />}
     </div>
   );
 }
