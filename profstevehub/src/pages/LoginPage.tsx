@@ -73,6 +73,7 @@ export default function LoginPage() {
   const [code, setCode]           = useState('');
   const [actPass, setActPass]     = useState('');
   const [showActPass, setShowActPass] = useState(false);
+  const [tosAgreed, setTosAgreed] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
@@ -106,6 +107,8 @@ export default function LoginPage() {
         email: actEmail.trim(),
         password: actPass,
       });
+      // Persist TOS acceptance (fire-and-forget)
+      fetch('/api/student/accept-tos', { method: 'POST' }).catch(() => {});
       if (result.isReturningStudent) {
         setError(''); // will navigate via needsCoursePick
       }
@@ -115,7 +118,7 @@ export default function LoginPage() {
     } finally { setLoading(false); }
   };
 
-  const activateReady = firstName && lastName && username && actEmail && code && actPass.length >= 8;
+  const activateReady = firstName && lastName && username && actEmail && code && actPass.length >= 8 && tosAgreed;
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
@@ -254,6 +257,24 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* TOS Agreement — required before account creation */}
+                <label className="flex items-start gap-3 cursor-pointer group">
+                  <div
+                    onClick={() => setTosAgreed(v => !v)}
+                    className={`mt-0.5 w-4 h-4 flex-shrink-0 rounded border-2 flex items-center justify-center transition-colors cursor-pointer
+                      ${tosAgreed ? 'bg-blue-500 border-blue-500' : 'border-slate-500 group-hover:border-blue-400'}`}>
+                    {tosAgreed && <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
+                  </div>
+                  <span className="text-xs text-slate-400 leading-relaxed">
+                    I agree to the{' '}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer"
+                      className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors">
+                      Terms of Use
+                    </a>
+                    . I understand this platform is an independent supplemental tool and does not replace Canvas or official college systems.
+                  </span>
+                </label>
 
                 <button onClick={handleActivate} disabled={loading || !activateReady}
                   className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg py-2.5 flex items-center justify-center gap-2 transition-colors">

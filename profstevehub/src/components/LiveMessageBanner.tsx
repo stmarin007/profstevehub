@@ -34,9 +34,17 @@ export default function LiveMessageBanner() {
         setSeenIds(prev => { const n = new Set(prev); newLive.forEach(m => n.add(m.messageId)); return n; });
       }
     } catch {}
+    // Send heartbeat alongside every message poll so instructor can see online students
+    try {
+      await fetch('/api/student/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId }),
+      });
+    } catch {}
   }, [courseId, seenIds]);
 
-  // Poll every 10 seconds
+  // Poll every 10 seconds (also sends heartbeat)
   useEffect(() => {
     if (!courseId) return;
     fetchMessages();
