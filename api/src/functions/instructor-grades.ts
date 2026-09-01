@@ -15,12 +15,15 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const courseId = req.query.get('courseId') ?? '';
     if (!courseId) return { status: 400, jsonBody: { error: 'courseId required' } };
 
-    // Get all enrolled students for this course
+    // Fetch ALL StudentCourses and filter by courseId in code
+    // (avoids unreliable RowKey-only table scans in Azure Table Storage)
     const enrolledEmails: string[] = [];
-    const courses = studentCoursesTable();
-    for await (const entity of courses.listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
-      enrolledEmails.push(entity.partitionKey as string);
+    for await (const entity of studentCoursesTable().listEntities()) {
+      if ((entity.rowKey as string) === courseId) {
+        enrolledEmails.push(entity.partitionKey as string);
+      }
     }
+
     console.log(`[instructor-grades] courseId=${courseId} enrolled=${enrolledEmails.length}`);
 
     // Build student map with names
@@ -38,7 +41,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       }
     }
 
-    // Fetch all grade entries for this courseId — RK format is `{courseId}:{categoryId}`
+    // Fetch all grade entries for this course — RK format is `{courseId}:{categoryId}`
     try {
       const grades = studentGradesTable();
       for await (const g of grades.listEntities({
