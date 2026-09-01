@@ -547,24 +547,43 @@ function InstructorQuizRow({ quiz, courseId }: { quiz: InstructorQuiz; courseId:
   );
 }
 
+interface InstructorCourseQuizBlock {
+  courseId: string; courseName: string; quizzes: InstructorQuiz[];
+}
+
+const QUIZ_COURSES = [
+  { id: 'sec-cy1-f26', name: 'CYBR 4310 — Penetration Testing' },
+  { id: 'sec-ns1-f26', name: 'ITSY 2301 — Firewalls and Network Security' },
+];
+
 function InstructorQuizzesView() {
-  const { activeSection } = useAuthStore();
-  const [quizzes, setQuizzes] = useState<InstructorQuiz[]>([]);
+  const { instructorView } = useAuthStore();
+  const [blocks, setBlocks] = useState<InstructorCourseQuizBlock[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Respect the top-bar "VIEWING:" selector
-  const courseId   = activeSection?.sectionId ?? 'sec-cy1-f26';
-  const courseName = activeSection?.title     ?? 'CYBR 4310 — Penetration Testing';
+  const courseIds = instructorView === 'all'
+    ? ['sec-cy1-f26', 'sec-ns1-f26']
+    : [instructorView];
 
-  async function load(cId: string) {
+  async function load(ids: string[]) {
     setLoading(true);
     try {
-      const r = await fetch(`/api/instructor/quizzes?courseId=${cId}`);
-      if (r.ok) { const d = await r.json(); setQuizzes(d.quizzes ?? []); }
+      const results = await Promise.all(ids.map(async (cId) => {
+        const r = await fetch(`/api/instructor/quizzes?courseId=${cId}`);
+        const quizzes = r.ok ? ((await r.json()).quizzes ?? []) : [];
+        return { courseId: cId, courseName: QUIZ_COURSES.find(c => c.id === cId)?.name ?? cId, quizzes };
+      }));
+      setBlocks(results);
     } finally { setLoading(false); }
   }
 
-  useEffect(() => { load(courseId); }, [courseId]);
+  useEffect(() => { load(courseIds); }, [instructorView]);
+
+  const subtitle = instructorView === 'all'
+    ? 'All Courses — submission tracker'
+    : `${QUIZ_COURSES.find(c => c.id === instructorView)?.name ?? ''} — submission tracker`;
+
+  const totalQuizzes = blocks.reduce((s, b) => s + b.quizzes.length, 0);
 
   return (
     <div className="space-y-6">
@@ -573,11 +592,11 @@ function InstructorQuizzesView() {
           <FileQuestion className="w-6 h-6 text-blue-400" />
           <div>
             <h1 className="text-2xl font-bold text-slate-100">Quizzes & Exams</h1>
-            <p className="text-slate-400 text-sm">{courseName} — submission tracker</p>
+            <p className="text-slate-400 text-sm">{subtitle}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => load(courseId)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+          <button onClick={() => load(courseIds)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <a href="/admin" className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors">
@@ -591,18 +610,35 @@ function InstructorQuizzesView() {
           <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
           <span className="text-slate-400">Loading quizzes…</span>
         </div>
-      ) : quizzes.length === 0 ? (
+      ) : totalQuizzes === 0 ? (
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center space-y-3">
           <FileQuestion className="w-10 h-10 text-slate-600 mx-auto" />
-          <p className="text-slate-400 font-medium">No quizzes yet for {courseName}</p>
+          <p className="text-slate-400 font-medium">No quizzes yet for {subtitle.split(' —')[0]}</p>
           <a href="/admin" className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors">
             Create quizzes in Admin →
           </a>
         </div>
       ) : (
-        <div className="space-y-3">
-          {quizzes.map(q => (
-            <InstructorQuizRow key={q.quizId} quiz={q} courseId={courseId} />
+        <div className="space-y-8">
+          {blocks.map(block => (
+            <div key={block.courseId}>
+              {instructorView === 'all' && (
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="h-px flex-1 bg-slate-700" />
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2">{block.courseName}</span>
+                  <div className="h-px flex-1 bg-slate-700" />
+                </div>
+              )}
+              {block.quizzes.length === 0 ? (
+                <p className="text-slate-600 text-sm italic pl-2">No quizzes yet for this course</p>
+              ) : (
+                <div className="space-y-3">
+                  {block.quizzes.map(q => (
+                    <InstructorQuizRow key={q.quizId} quiz={q} courseId={block.courseId} />
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}

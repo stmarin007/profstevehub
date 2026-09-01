@@ -26,6 +26,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         allowFileSubmission: (a as any).allowFileSubmission ?? true,
         published: (a as any).published ?? false,
         quizId: (a as any).quizId ?? null,
+        labUrl: (a as any).labUrl ?? null,
         createdAt: (a as any).createdAt ?? '',
       });
     }

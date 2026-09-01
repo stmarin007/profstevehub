@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store';
 import Layout from './components/Layout';
+import TermsOfUseModal from './components/TermsOfUseModal';
+import LiveMessageBanner from './components/LiveMessageBanner';
 import LoginPage from './pages/LoginPage';
 import CourseSelectorPage from './pages/CourseSelectorPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
@@ -37,9 +39,20 @@ function ProtectedRoute({ children, requireInstructor = false }: { children: Rea
 
 export default function App() {
   const { isAuthenticated, needsCoursePick, isLoading, restoreSession, user } = useAuthStore();
+  const [tosAccepted, setTosAccepted] = useState<boolean | null>(null);
 
   // Restore session from HttpOnly cookie on app load
   useEffect(() => { restoreSession(); }, [restoreSession]);
+
+  // Check TOS status when user logs in
+  useEffect(() => {
+    if (!isAuthenticated || !user) { setTosAccepted(null); return; }
+    // Instructors don't need TOS
+    if (user.role === 'instructor') { setTosAccepted(true); return; }
+    // Check if we already know from the user object (tosAcceptedAt field)
+    const hasAccepted = !!(user as any).tosAcceptedAt;
+    setTosAccepted(hasAccepted);
+  }, [isAuthenticated, user]);
 
   // Show nothing while checking session (avoids flash of login page)
   if (isLoading) {
@@ -52,6 +65,14 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      {/* Live message banner — shown above all content for students */}
+      {isAuthenticated && user?.role === 'student' && <LiveMessageBanner />}
+
+      {/* TOS Gate — blocks navigation for students who haven't accepted */}
+      {isAuthenticated && user?.role !== 'instructor' && tosAccepted === false && (
+        <TermsOfUseModal onAccept={() => setTosAccepted(true)} />
+      )}
+
       <Routes>
         {/* Public: login */}
         <Route
@@ -104,3 +125,4 @@ export default function App() {
     </BrowserRouter>
   );
 }
+

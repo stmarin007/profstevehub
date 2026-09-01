@@ -11,7 +11,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     const body = await req.json() as any;
     const { courseId, categoryId, categoryName, title, description, dueDate, maxPoints,
-            allowTextSubmission, allowFileSubmission, published, quizId, id: existingId } = body;
+            allowTextSubmission, allowFileSubmission, published, quizId, labUrl, id: existingId } = body;
 
     if (!courseId || !categoryId || !title) return { status: 400, jsonBody: { error: 'courseId, categoryId, title required' } };
 
@@ -31,6 +31,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       allowFileSubmission: allowFileSubmission !== false,
       published: published === true,
       quizId: quizId ?? null,
+      labUrl: labUrl ?? null,
       createdAt: isNew ? new Date().toISOString() : undefined,
     };
     if (!isNew) delete entity.createdAt; // don't overwrite createdAt on update

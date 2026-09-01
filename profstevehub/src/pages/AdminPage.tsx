@@ -6,18 +6,21 @@ import ScheduleEditor from '../components/admin/ScheduleEditor';
 import PointsManager from '../components/admin/PointsManager';
 import AnnouncementEditor from '../components/admin/AnnouncementEditor';
 
-type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments';
+type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments' | 'resources' | 'learn-cards' | 'communications';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'overview',      label: 'Overview' },
-  { id: 'codes',         label: 'Enrollment Codes' },
-  { id: 'students',      label: 'Students' },
-  { id: 'schedule',      label: 'Schedule' },
-  { id: 'extra-points',  label: 'Extra Points' },
-  { id: 'announcements', label: 'Announcements' },
-  { id: 'content',       label: 'Content' },
-  { id: 'grades',        label: 'Grades' },
-  { id: 'quizzes',       label: 'Quizzes' },
-  { id: 'assignments',   label: 'Assignments' },
+  { id: 'overview',        label: 'Overview' },
+  { id: 'codes',           label: 'Enrollment Codes' },
+  { id: 'students',        label: 'Students' },
+  { id: 'schedule',        label: 'Schedule' },
+  { id: 'extra-points',    label: 'Extra Points' },
+  { id: 'announcements',   label: 'Announcements' },
+  { id: 'content',         label: 'Content' },
+  { id: 'grades',          label: 'Grades' },
+  { id: 'quizzes',         label: 'Quizzes' },
+  { id: 'assignments',     label: 'Assignments' },
+  { id: 'resources',       label: 'Resources' },
+  { id: 'learn-cards',     label: 'Learn Cards' },
+  { id: 'communications',  label: 'Communications' },
 ];
 
 const COURSES = [
@@ -1423,7 +1426,7 @@ interface Assignment {
   id: string; courseId: string; categoryId: string; categoryName: string;
   title: string; description: string; dueDate: string; maxPoints: number;
   allowTextSubmission: boolean; allowFileSubmission: boolean;
-  published: boolean; quizId: string | null; createdAt: string;
+  published: boolean; quizId: string | null; labUrl: string | null; createdAt: string;
 }
 interface QuizOption { quizId: string; title: string; description: string; published: boolean; }
 interface StudentSubmission {
@@ -1456,7 +1459,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
   const [form, setForm] = useState({
     categoryId: '', title: '', description: '', dueDate: '',
     maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true,
-    published: false, quizId: '' as string,
+    published: false, quizId: '' as string, labUrl: '' as string,
   });
 
   async function loadAll(courseId: string) {
@@ -1479,12 +1482,15 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
   function isQuizCategory(cat: AssignRubricCat | undefined) {
     return cat?.name?.toLowerCase().includes('quiz') ?? false;
   }
+  function isLabCategory(cat: AssignRubricCat | undefined) {
+    return cat?.name?.toLowerCase().includes('lab') ?? false;
+  }
 
   function openNew() {
     setEditAssignment(null);
     setForm({ categoryId: rubric[0]?.id ?? '', title: '', description: '', dueDate: '',
       maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true,
-      published: false, quizId: '' });
+      published: false, quizId: '', labUrl: '' });
     setShowForm(true);
   }
 
@@ -1494,7 +1500,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
       dueDate: a.dueDate ? a.dueDate.substring(0,16) : '',
       maxPoints: a.maxPoints, allowTextSubmission: a.allowTextSubmission,
       allowFileSubmission: a.allowFileSubmission, published: a.published,
-      quizId: a.quizId ?? '' });
+      quizId: a.quizId ?? '', labUrl: a.labUrl ?? '' });
     setShowForm(true);
   }
 
@@ -1502,20 +1508,24 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
     if (!form.categoryId) return;
     const cat = rubric.find(r => r.id === form.categoryId);
     const quizMode = isQuizCategory(cat);
-    if (quizMode && !form.quizId) return; // must select a quiz in quiz mode
-    if (!quizMode && !form.title) return;
+    const labMode  = isLabCategory(cat);
+    if (quizMode && !form.quizId) return;
+    if (!quizMode && !labMode && !form.title) return;
+    if (labMode && !form.labUrl) return;
     const res = await fetch('/api/instructor/save-assignment', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         courseId: course, id: editAssignment?.id,
         categoryId: form.categoryId, categoryName: cat?.name ?? '',
-        title: form.title, description: form.description,
+        title: form.title || (labMode ? 'Lab' : 'Assignment'),
+        description: form.description,
         dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : '',
         maxPoints: form.maxPoints,
         allowTextSubmission: quizMode ? false : form.allowTextSubmission,
         allowFileSubmission: quizMode ? false : form.allowFileSubmission,
         published: form.published,
         quizId: quizMode ? form.quizId : null,
+        labUrl: labMode ? form.labUrl : null,
       }),
     });
     if (res.ok) { setShowForm(false); loadAll(course); }
@@ -1628,6 +1638,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
       {showForm && (() => {
         const selectedCat = rubric.find(r => r.id === form.categoryId);
         const quizMode = isQuizCategory(selectedCat);
+        const labMode  = isLabCategory(selectedCat);
         return (
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
@@ -1678,6 +1689,36 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
                   )}
                 </>
               )
+            ) : labMode ? (
+              /* ── Lab mode ── */
+              <>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs text-slate-400 font-medium">Lab Title</label>
+                  <input value={form.title} onChange={e => setForm(f => ({...f, title: e.target.value}))} placeholder="e.g. Lab 3 — Network Scanning"
+                    className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600" />
+                </div>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs text-slate-400 font-medium">External Lab URL *</label>
+                  <input type="url" value={form.labUrl} onChange={e => setForm(f => ({...f, labUrl: e.target.value}))} placeholder="https://app.hackthebox.com/..."
+                    className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600" />
+                  <p className="text-xs text-slate-600">Students will see a "Launch Lab →" button that opens this URL in a new tab. They can still submit notes/screenshots.</p>
+                </div>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs text-slate-400 font-medium">Instructions (optional)</label>
+                  <textarea value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))}
+                    rows={3} placeholder="Lab instructions, objectives, what to submit..."
+                    className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600 resize-none" />
+                </div>
+                <div className="flex flex-wrap gap-4 md:col-span-2">
+                  {(['allowTextSubmission','allowFileSubmission'] as const).map(key => (
+                    <label key={key} className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={!!form[key]} onChange={e => setForm(f => ({...f,[key]:e.target.checked}))}
+                        className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-blue-600" />
+                      <span className="text-sm text-slate-300">{key === 'allowTextSubmission' ? 'Allow text submission' : 'Allow file upload'}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
             ) : (
               /* ── Regular assignment mode ── */
               <>
@@ -1724,7 +1765,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
           </div>
           <div className="flex gap-3 pt-2">
             <button onClick={saveAssignment}
-              disabled={quizMode ? !form.quizId : !form.title}
+              disabled={quizMode ? !form.quizId : labMode ? !form.labUrl : !form.title}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium">
               <Save className="w-4 h-4" /> {editAssignment ? 'Update' : 'Create'} Assignment
             </button>
@@ -1900,6 +1941,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
 export default function AdminPage() {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const [activeCourse, setActiveCourse] = useState(COURSES[0].id);
 
   if (user?.role !== 'instructor') {
     return (
@@ -1937,16 +1979,352 @@ export default function AdminPage() {
       {activeTab === 'schedule'      && <ScheduleEditor />}
       {activeTab === 'extra-points'  && <PointsManager />}
       {activeTab === 'announcements' && <AnnouncementEditor />}
-      {activeTab === 'content'       && (
-        <div className="rounded-xl border-2 border-dashed border-slate-700 p-12 flex flex-col items-center gap-3">
-          <Upload className="w-8 h-8 text-slate-500" />
-          <p className="text-slate-400 font-medium text-sm">File upload coming soon</p>
-          <p className="text-slate-600 text-xs">PDF, DOCX, PPTX — max 50 MB</p>
+
+      {/* Course picker — shown for tabs that need a course context */}
+      {['content','resources','learn-cards','communications'].includes(activeTab) && (
+        <div className="flex items-center gap-3">
+          {COURSES.map(c => (
+            <button key={c.id} onClick={() => setActiveCourse(c.id)}
+              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all
+                ${activeCourse === c.id ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'}`}>
+              {c.label.split(' — ')[0]}
+            </button>
+          ))}
         </div>
       )}
-      {activeTab === 'grades'       && <GradesTab />}
-      {activeTab === 'quizzes'      && <QuizzesTab />}
-      {activeTab === 'assignments'  && <AssignmentsTab onGoToTab={setActiveTab} />}
+
+      {activeTab === 'grades'         && <GradesTab />}
+      {activeTab === 'quizzes'        && <QuizzesTab />}
+      {activeTab === 'assignments'    && <AssignmentsTab onGoToTab={setActiveTab} />}
+      {activeTab === 'content'        && <ResourcesAdminTab course={activeCourse} />}
+      {activeTab === 'resources'      && <ResourcesAdminTab course={activeCourse} />}
+      {activeTab === 'learn-cards'    && <LearnCardsAdminTab course={activeCourse} />}
+      {activeTab === 'communications' && <CommunicationsTab course={activeCourse} />}
+    </div>
+  );
+}
+
+
+// ── Resources Admin Tab ──────────────────────────────────────────────────────
+function ResourcesAdminTab({ course }: { course: string }) {
+  const [resources, setResources] = useState<any[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [form, setForm]           = useState<{ resourceId?: string; title: string; description: string; type: 'file'|'link'|'text'; url: string; content: string; category: string; published: boolean } | null>(null);
+  const [saving, setSaving]       = useState(false);
+
+  async function load() {
+    setLoading(true);
+    try {
+      // Load all (not just published) — use instructor endpoint
+      const r = await fetch(`/api/student/resources?courseId=${course}`);
+      if (r.ok) { const d = await r.json(); setResources(d.resources ?? []); }
+      // Also fetch unpublished via save-resource trick — for now show all from student endpoint
+    } finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, [course]);
+
+  function openNew() { setForm({ title: '', description: '', type: 'link', url: '', content: '', category: 'General', published: false }); }
+  function openEdit(r: any) { setForm({ resourceId: r.resourceId, title: r.title, description: r.description ?? '', type: r.type, url: r.url ?? '', content: r.content ?? '', category: r.category ?? 'General', published: r.published }); }
+
+  async function save() {
+    if (!form || !form.title.trim()) return;
+    setSaving(true);
+    try {
+      await fetch('/api/instructor/save-resource', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, courseId: course }),
+      });
+      setForm(null); load();
+    } finally { setSaving(false); }
+  }
+
+  async function del(r: any) {
+    if (!confirm(`Delete "${r.title}"?`)) return;
+    await fetch('/api/instructor/delete-resource', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resourceId: r.resourceId, courseId: course }),
+    });
+    load();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold text-slate-100">Resources</h2>
+        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors">
+          + Add Resource
+        </button>
+      </div>
+
+      {form && (
+        <div className="bg-slate-800 border border-slate-600 rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold text-slate-100">{form.resourceId ? 'Edit' : 'New'} Resource</h3>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Title *</label>
+              <input value={form.title} onChange={e => setForm(f => f && ({ ...f, title: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Category</label>
+              <input value={form.category} onChange={e => setForm(f => f && ({ ...f, category: e.target.value }))} placeholder="e.g. Tools, References" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</label>
+              <select value={form.type} onChange={e => setForm(f => f && ({ ...f, type: e.target.value as any }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500">
+                <option value="link">Link (external URL)</option>
+                <option value="file">File (upload URL)</option>
+                <option value="text">Text (inline content)</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-3 pt-5">
+              <input type="checkbox" id="res-pub" checked={form.published} onChange={e => setForm(f => f && ({ ...f, published: e.target.checked }))} className="w-4 h-4 rounded" />
+              <label htmlFor="res-pub" className="text-sm text-slate-300">Published (visible to students)</label>
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Description</label>
+              <input value={form.description} onChange={e => setForm(f => f && ({ ...f, description: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+            </div>
+            {(form.type === 'link' || form.type === 'file') && (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">URL</label>
+                <input type="url" value={form.url} onChange={e => setForm(f => f && ({ ...f, url: e.target.value }))} placeholder="https://..." className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+              </div>
+            )}
+            {form.type === 'text' && (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Content</label>
+                <textarea rows={6} value={form.content} onChange={e => setForm(f => f && ({ ...f, content: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm resize-y focus:outline-none focus:border-blue-500" />
+              </div>
+            )}
+          </div>
+          <div className="flex gap-3">
+            <button onClick={save} disabled={saving} className="px-6 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white rounded-xl text-sm font-medium transition-colors">{saving ? 'Saving…' : 'Save'}</button>
+            <button onClick={() => setForm(null)} className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm transition-colors">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {loading ? <p className="text-slate-400 text-sm">Loading…</p> : resources.length === 0 ? (
+        <p className="text-slate-500 text-sm italic">No resources yet. Click "Add Resource" to create one.</p>
+      ) : (
+        <div className="space-y-2">
+          {resources.map(r => (
+            <div key={r.resourceId} className="flex items-center gap-3 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-slate-200 text-sm">{r.title}</p>
+                <p className="text-xs text-slate-500">{r.type} · {r.category} · {r.published ? '✅ Published' : '⬜ Draft'}</p>
+              </div>
+              <button onClick={() => openEdit(r)} className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition-colors">Edit</button>
+              <button onClick={() => del(r)} className="text-xs px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-400 rounded-lg transition-colors">Delete</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Learn Cards Admin Tab ────────────────────────────────────────────────────
+function LearnCardsAdminTab({ course }: { course: string }) {
+  const [cards, setCards]     = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm]       = useState<{ cardId?: string; title: string; content: string; imageUrl: string; tag: string; published: boolean } | null>(null);
+  const [saving, setSaving]   = useState(false);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/student/cards?courseId=${course}`);
+      if (r.ok) { const d = await r.json(); setCards(d.cards ?? []); }
+    } finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, [course]);
+
+  function openNew() { setForm({ title: '', content: '', imageUrl: '', tag: 'concept', published: false }); }
+  function openEdit(c: any) { setForm({ cardId: c.cardId, title: c.title, content: c.content, imageUrl: c.imageUrl ?? '', tag: c.tag, published: c.published }); }
+
+  async function save() {
+    if (!form || !form.title.trim()) return;
+    setSaving(true);
+    try {
+      await fetch('/api/instructor/save-learn-card', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, courseId: course }),
+      });
+      setForm(null); load();
+    } finally { setSaving(false); }
+  }
+
+  async function del(c: any) {
+    if (!confirm(`Delete "${c.title}"?`)) return;
+    await fetch('/api/instructor/delete-learn-card', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardId: c.cardId, courseId: course }),
+    });
+    load();
+  }
+
+  const TAG_OPTIONS = ['concept', 'command', 'tip', 'procedure', 'image'];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold text-slate-100">Learn Cards</h2>
+        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors">
+          + Add Card
+        </button>
+      </div>
+      <p className="text-slate-400 text-sm">Quick-reference flashcards for students — commands, concepts, tips, and procedures.</p>
+
+      {form && (
+        <div className="bg-slate-800 border border-slate-600 rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold text-slate-100">{form.cardId ? 'Edit' : 'New'} Card</h3>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Title *</label>
+              <input value={form.title} onChange={e => setForm(f => f && ({ ...f, title: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</label>
+              <select value={form.tag} onChange={e => setForm(f => f && ({ ...f, tag: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500">
+                {TAG_OPTIONS.map(t => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
+              </select>
+            </div>
+            <div className="flex items-center gap-3 pt-5">
+              <input type="checkbox" id="card-pub" checked={form.published} onChange={e => setForm(f => f && ({ ...f, published: e.target.checked }))} className="w-4 h-4 rounded" />
+              <label htmlFor="card-pub" className="text-sm text-slate-300">Published</label>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Image URL (optional)</label>
+              <input value={form.imageUrl} onChange={e => setForm(f => f && ({ ...f, imageUrl: e.target.value }))} placeholder="https://..." className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Content *</label>
+              <textarea rows={5} value={form.content} onChange={e => setForm(f => f && ({ ...f, content: e.target.value }))} placeholder="Enter the concept, command, tip, or procedure..." className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm font-mono resize-y focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+          <div className="flex gap-3">
+            <button onClick={save} disabled={saving} className="px-6 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white rounded-xl text-sm font-medium transition-colors">{saving ? 'Saving…' : 'Save'}</button>
+            <button onClick={() => setForm(null)} className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm transition-colors">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {loading ? <p className="text-slate-400 text-sm">Loading…</p> : cards.length === 0 ? (
+        <p className="text-slate-500 text-sm italic">No cards yet. Click "Add Card" to create one.</p>
+      ) : (
+        <div className="space-y-2">
+          {cards.map(c => (
+            <div key={c.cardId} className="flex items-center gap-3 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-slate-200 text-sm">{c.title}</p>
+                <p className="text-xs text-slate-500">{c.tag} · {c.published ? '✅ Published' : '⬜ Draft'}</p>
+              </div>
+              <button onClick={() => openEdit(c)} className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition-colors">Edit</button>
+              <button onClick={() => del(c)} className="text-xs px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-400 rounded-lg transition-colors">Delete</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Communications Admin Tab ─────────────────────────────────────────────────
+function CommunicationsTab({ course }: { course: string }) {
+  const [message, setMessage]     = useState('');
+  const [type, setType]           = useState<'live' | 'page'>('live');
+  const [sending, setSending]     = useState(false);
+  const [sent, setSent]           = useState(false);
+  const [online, setOnline]       = useState<any[]>([]);
+  const [loadingOnline, setLoadingOnline] = useState(true);
+  const [wiping, setWiping]       = useState(false);
+  const [wipeResult, setWipeResult] = useState<string | null>(null);
+
+  async function loadOnline() {
+    setLoadingOnline(true);
+    try {
+      const r = await fetch(`/api/instructor/online-students?courseId=${course}`);
+      if (r.ok) { const d = await r.json(); setOnline(d.students ?? []); }
+    } finally { setLoadingOnline(false); }
+  }
+  useEffect(() => { loadOnline(); const id = setInterval(loadOnline, 15000); return () => clearInterval(id); }, [course]);
+
+  async function sendMessage() {
+    if (!message.trim()) return;
+    setSending(true);
+    try {
+      await fetch('/api/instructor/send-message', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, message: message.trim(), type }),
+      });
+      setMessage(''); setSent(true); setTimeout(() => setSent(false), 3000);
+    } finally { setSending(false); }
+  }
+
+  async function wipeData() {
+    if (!confirm('⚠️ This will permanently delete ALL student data (users, submissions, grades, enrollments). Instructor data is preserved. Are you sure?')) return;
+    setWiping(true);
+    try {
+      const r = await fetch('/api/instructor/wipe-student-data', { method: 'POST' });
+      const d = await r.json();
+      if (d.success) {
+        setWipeResult(`✅ Wiped: ${d.deleted.users} users, ${d.deleted.sessions} sessions, ${d.deleted.enrollments} enrollments, ${d.deleted.grades} grades, ${d.deleted.quizSubmissions} quiz submissions, ${d.deleted.assignmentSubmissions} assignment submissions`);
+      } else { setWipeResult('❌ Error: ' + JSON.stringify(d)); }
+    } catch (e: any) { setWipeResult('❌ Network error: ' + e.message); }
+    finally { setWiping(false); }
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Online Students */}
+      <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-bold text-slate-100">🟢 Online Students ({online.length})</h3>
+          <button onClick={loadOnline} className="text-xs text-slate-400 hover:text-slate-200 transition-colors">Refresh</button>
+        </div>
+        {loadingOnline ? <p className="text-slate-500 text-sm">Loading…</p> :
+          online.length === 0 ? <p className="text-slate-500 text-sm italic">No students currently online (active in last 90s)</p> :
+          <div className="flex flex-wrap gap-2">
+            {online.map(s => (
+              <div key={s.email} className="flex items-center gap-2 px-3 py-1.5 bg-emerald-900/20 border border-emerald-700/30 rounded-xl text-sm">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-slate-200">{s.firstName} {s.lastName}</span>
+              </div>
+            ))}
+          </div>
+        }
+      </div>
+
+      {/* Send Message */}
+      <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-4">
+        <h3 className="font-bold text-slate-100">📢 Send Message</h3>
+        <div className="flex gap-3">
+          <button onClick={() => setType('live')} className={`px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${type === 'live' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-slate-700 border-slate-600 text-slate-400 hover:text-slate-200'}`}>
+            🔴 Live Alert (expires in 5 min)
+          </button>
+          <button onClick={() => setType('page')} className={`px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${type === 'page' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-700 border-slate-600 text-slate-400 hover:text-slate-200'}`}>
+            📌 Page Message (persists 7 days)
+          </button>
+        </div>
+        <p className="text-xs text-slate-500">
+          {type === 'live' ? '⚡ Live alerts appear instantly as a toast notification for connected students.' : '📌 Page messages appear as a persistent banner until dismissed.'}
+        </p>
+        <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Type your message to students..." className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-slate-100 text-sm resize-y focus:outline-none focus:border-blue-500" />
+        <button onClick={sendMessage} disabled={sending || !message.trim()} className="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl text-sm font-medium transition-colors">
+          {sending ? 'Sending…' : sent ? '✅ Sent!' : 'Send Message'}
+        </button>
+      </div>
+
+      {/* Danger Zone — Data Wipe */}
+      <div className="bg-red-950/20 border border-red-800/30 rounded-2xl p-6 space-y-4">
+        <h3 className="font-bold text-red-400">⚠️ Danger Zone</h3>
+        <p className="text-slate-400 text-sm">Wipe all student data (users, sessions, enrollments, grades, submissions). Instructor account and course content (quizzes, assignments, rubrics) are preserved. This cannot be undone.</p>
+        <button onClick={wipeData} disabled={wiping} className="px-6 py-2.5 bg-red-700 hover:bg-red-600 disabled:bg-slate-700 text-white rounded-xl text-sm font-bold transition-colors">
+          {wiping ? 'Wiping…' : '🗑 Wipe All Student Data'}
+        </button>
+        {wipeResult && <p className="text-sm text-slate-300 bg-slate-900/50 rounded-xl p-3 font-mono break-words">{wipeResult}</p>}
+      </div>
     </div>
   );
 }

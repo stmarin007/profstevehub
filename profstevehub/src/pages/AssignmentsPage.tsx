@@ -17,7 +17,7 @@ interface ApiAssignment {
   id: string; courseId: string; categoryId: string; categoryName: string;
   title: string; description: string; dueDate: string; maxPoints: number;
   allowTextSubmission: boolean; allowFileSubmission: boolean;
-  quizId: string | null;
+  quizId: string | null; labUrl: string | null;
   submission: Submission | null;
 }
 interface StudentSubmission {
@@ -56,7 +56,7 @@ function statusInfo(a: ApiAssignment) {
 interface InstructorAssignment {
   id: string; courseId: string; categoryId: string; categoryName: string;
   title: string; description: string; dueDate: string; maxPoints: number;
-  published: boolean; quizId: string | null; createdAt: string;
+  published: boolean; quizId: string | null; labUrl: string | null; createdAt: string;
 }
 
 function InstructorAssignmentRow({
@@ -197,34 +197,50 @@ function InstructorAssignmentRow({
   );
 }
 
+
+const INSTR_COURSES = [
+  { id: 'sec-cy1-f26', name: 'CYBR 4310 — Penetration Testing' },
+  { id: 'sec-ns1-f26', name: 'ITSY 2301 — Firewalls and Network Security' },
+];
+
+interface InstructorCourseBlock {
+  courseId: string; courseName: string;
+  rubric: { id: string; name: string; weight: number }[];
+  assignments: InstructorAssignment[];
+}
+
 function InstructorAssignmentsView() {
-  const { activeSection } = useAuthStore();
-  const [rubric, setRubric]           = useState<{ id: string; name: string; weight: number }[]>([]);
-  const [assignments, setAssignments] = useState<InstructorAssignment[]>([]);
-  const [loading, setLoading]         = useState(true);
+  const { instructorView } = useAuthStore();
+  const [blocks, setBlocks] = useState<InstructorCourseBlock[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Respect the top-bar "VIEWING:" selector — fall back to CYBR 4310 if "All Courses"
-  const courseId   = activeSection?.sectionId ?? 'sec-cy1-f26';
-  const courseName = activeSection?.title     ?? 'CYBR 4310 — Penetration Testing';
+  const courseIds = instructorView === 'all'
+    ? ['sec-cy1-f26', 'sec-ns1-f26']
+    : [instructorView];
 
-  async function load(cId: string) {
+  async function load(ids: string[]) {
     setLoading(true);
     try {
-      const [rRes, aRes] = await Promise.all([
-        fetch(`/api/instructor/rubric?courseId=${cId}`),
-        fetch(`/api/instructor/assignments?courseId=${cId}`),
-      ]);
-      if (rRes.ok) { const d = await rRes.json(); setRubric(d.categories ?? []); }
-      if (aRes.ok) { const d = await aRes.json(); setAssignments(d.assignments ?? []); }
+      const results = await Promise.all(ids.map(async (cId) => {
+        const [rRes, aRes] = await Promise.all([
+          fetch(`/api/instructor/rubric?courseId=${cId}`),
+          fetch(`/api/instructor/assignments?courseId=${cId}`),
+        ]);
+        const rubric = rRes.ok ? ((await rRes.json()).categories ?? []) : [];
+        const assignments = aRes.ok ? ((await aRes.json()).assignments ?? []) : [];
+        return { courseId: cId, courseName: INSTR_COURSES.find(c => c.id === cId)?.name ?? cId, rubric, assignments };
+      }));
+      setBlocks(results);
     } finally { setLoading(false); }
   }
 
-  useEffect(() => { load(courseId); }, [courseId]);
+  useEffect(() => { load(courseIds); }, [instructorView]);
 
-  const grouped = rubric.map((cat, i) => ({
-    cat, color: CAT_COLORS[i % CAT_COLORS.length],
-    items: assignments.filter(a => a.categoryId === cat.id),
-  }));
+  const subtitle = instructorView === 'all'
+    ? 'All Courses — submission tracker'
+    : `${INSTR_COURSES.find(c => c.id === instructorView)?.name ?? ''} — submission tracker`;
+
+  const totalAssignments = blocks.reduce((s, b) => s + b.assignments.length, 0);
 
   return (
     <div className="space-y-6">
@@ -233,11 +249,11 @@ function InstructorAssignmentsView() {
           <ClipboardList className="w-6 h-6 text-amber-400" />
           <div>
             <h1 className="text-2xl font-bold text-slate-100">Assignments</h1>
-            <p className="text-slate-400 text-sm">{courseName} — submission tracker</p>
+            <p className="text-slate-400 text-sm">{subtitle}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => load(courseId)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+          <button onClick={() => load(courseIds)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <a href="/admin" className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors">
@@ -251,32 +267,55 @@ function InstructorAssignmentsView() {
           <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
           <span className="text-slate-400">Loading…</span>
         </div>
-      ) : assignments.length === 0 ? (
+      ) : totalAssignments === 0 ? (
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center space-y-3">
           <ClipboardList className="w-10 h-10 text-slate-600 mx-auto" />
-          <p className="text-slate-400 font-medium">No assignments yet for {courseName}</p>
+          <p className="text-slate-400 font-medium">No assignments yet for {subtitle.split(' —')[0]}</p>
           <a href="/admin" className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors">
             Create assignments in Admin →
           </a>
         </div>
       ) : (
-        <div className="space-y-6">
-          {grouped.map(({ cat, color, items }) => items.length > 0 && (
-            <div key={cat.id}>
-              <div className="flex items-center gap-2.5 mb-3">
-                <span className={`w-3 h-3 rounded-full ${color}`} />
-                <h2 className="font-bold text-slate-200 text-base">{cat.name}</h2>
-                <span className="text-slate-500 text-xs">({cat.weight}%)</span>
-                <span className="text-xs px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-500 rounded-full">
-                  {items.length} assignment{items.length !== 1 ? 's' : ''}
-                </span>
-                <div className="flex-1 h-px bg-slate-700/50" />
-              </div>
-              <div className="space-y-3 pl-5 border-l-2 border-slate-700">
-                {items.map(a => (
-                  <InstructorAssignmentRow key={a.id} a={a} courseId={courseId} catColor={color} />
-                ))}
-              </div>
+        <div className="space-y-8">
+          {blocks.map(block => (
+            <div key={block.courseId}>
+              {/* Course divider — only shown in 'All Courses' view */}
+              {instructorView === 'all' && (
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="h-px flex-1 bg-slate-700" />
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2">{block.courseName}</span>
+                  <div className="h-px flex-1 bg-slate-700" />
+                </div>
+              )}
+              {block.assignments.length === 0 ? (
+                <p className="text-slate-600 text-sm italic pl-2">No assignments yet for this course</p>
+              ) : (
+                <div className="space-y-6">
+                  {block.rubric.map((cat, i) => {
+                    const color = CAT_COLORS[i % CAT_COLORS.length];
+                    const items = block.assignments.filter(a => a.categoryId === cat.id);
+                    if (items.length === 0) return null;
+                    return (
+                      <div key={cat.id}>
+                        <div className="flex items-center gap-2.5 mb-3">
+                          <span className={`w-3 h-3 rounded-full ${color}`} />
+                          <h2 className="font-bold text-slate-200 text-base">{cat.name}</h2>
+                          <span className="text-slate-500 text-xs">({cat.weight}%)</span>
+                          <span className="text-xs px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-500 rounded-full">
+                            {items.length} assignment{items.length !== 1 ? 's' : ''}
+                          </span>
+                          <div className="flex-1 h-px bg-slate-700/50" />
+                        </div>
+                        <div className="space-y-3 pl-5 border-l-2 border-slate-700">
+                          {items.map(a => (
+                            <InstructorAssignmentRow key={a.id} a={a} courseId={block.courseId} catColor={color} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -299,6 +338,7 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
   const alreadyGraded    = sub?.status === 'graded';
   const alreadySubmitted = sub?.submitted;
   const isQuiz = !!a.quizId;
+  const isLab  = !!a.labUrl;
 
   async function doSubmit() {
     if (!textVal.trim() && !file) { setSubmitError('Please enter text or select a file.'); return; }
@@ -397,6 +437,24 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
                   <FileQuestion className="w-4 h-4" /> Launch Quiz →
                 </button>
               )}
+            </div>
+          )}
+
+          {/* ── External lab assignment ── */}
+          {isLab && (
+            <div className="bg-emerald-900/20 border border-emerald-800/30 rounded-xl p-5 space-y-3 text-center">
+              <div className="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto">
+                <AlertCircle className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div>
+                <p className="text-emerald-300 font-semibold text-sm">External Lab</p>
+                <p className="text-slate-400 text-xs mt-1">This assignment requires completing a lab on an external platform. Click below to launch.</p>
+              </div>
+              <a href={a.labUrl!} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold transition-colors">
+                Launch Lab →
+              </a>
+              <p className="text-xs text-slate-500">After completing the lab, submit your notes or screenshot below.</p>
             </div>
           )}
 

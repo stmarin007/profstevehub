@@ -141,6 +141,12 @@ function InstructorGradebook() {
   const [students, setStudents]   = useState<StudentRow[]>([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
+  const { instructorView } = useAuthStore();
+
+  // Sync with the top VIEWING: bar — when instructor clicks a specific course there, reflect it here
+  useEffect(() => {
+    if (instructorView !== 'all') setCourse(instructorView);
+  }, [instructorView]);
 
   async function load(courseId: string) {
     setLoading(true); setError('');

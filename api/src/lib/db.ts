@@ -17,6 +17,7 @@ export async function ensureTables(): Promise<void> {
     'StudentCourses', 'PointEvents', 'Announcements', 'ScheduleItems',
     'Rubrics', 'StudentGrades', 'Quizzes', 'QuizSubmissions',
     'Assignments', 'AssignmentSubmissions',
+    'Resources', 'LearnCards', 'LiveMessages', 'MessageDismissals', 'UserHeartbeats',
   ];
   for (const table of tables) {
     try { await service.createTable(table); }
@@ -41,9 +42,16 @@ export const sessionsTable             = () => getTableClient('Sessions');
 export const codesTable                = () => getTableClient('EnrollmentCodes');
 export const studentCoursesTable       = () => getTableClient('StudentCourses');
 export const pointEventsTable          = () => getTableClient('PointEvents');
+export const announcementsTable        = () => getTableClient('Announcements');
+export const scheduleItemsTable        = () => getTableClient('ScheduleItems');
 export const rubricsTable              = () => getTableClient('Rubrics');
 export const studentGradesTable        = () => getTableClient('StudentGrades');
 export const quizzesTable              = () => getTableClient('Quizzes');
 export const quizSubmissionsTable      = () => getTableClient('QuizSubmissions');
 export const assignmentsTable          = () => getTableClient('Assignments');
 export const assignmentSubmissionsTable= () => getTableClient('AssignmentSubmissions');
+export const resourcesTable            = () => getTableClient('Resources');
+export const learnCardsTable           = () => getTableClient('LearnCards');
+export const liveMessagesTable         = () => getTableClient('LiveMessages');
+export const messageDismissalsTable    = () => getTableClient('MessageDismissals');
+export const userHeartbeatsTable       = () => getTableClient('UserHeartbeats');

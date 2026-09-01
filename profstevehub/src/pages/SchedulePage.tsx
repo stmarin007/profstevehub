@@ -1,178 +1,138 @@
-import { useState, useMemo, useEffect } from 'react';
-import { Calendar, Clock, AlertTriangle, Zap, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Calendar, Clock, ClipboardList, FileQuestion, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../store';
-import { isToday, formatDate, formatTime, formatDateTime } from '../lib';
-import { cn } from '../lib';
-
-type Tab = 'today' | 'week' | 'month' | 'upcoming';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'This Week' },
-  { id: 'month', label: 'This Month' },
-  { id: 'upcoming', label: 'All Upcoming' },
-];
-
-const TYPE_CONFIG: Record<string, { label: string; color: string }> = {
-  class:          { label: 'Class',        color: 'bg-blue-500/20 text-blue-400 border border-blue-500/30' },
-  lab:            { label: 'Lab',          color: 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' },
-  assignment:     { label: 'Assignment',   color: 'bg-amber-500/20 text-amber-400 border border-amber-500/30' },
-  assessment:     { label: 'Assessment',   color: 'bg-red-500/20 text-red-400 border border-red-500/30' },
-  'office-hours': { label: 'Office Hours', color: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' },
-  milestone:      { label: 'Milestone',    color: 'bg-purple-500/20 text-purple-400 border border-purple-500/30' },
-  announcement:   { label: 'Announcement', color: 'bg-slate-500/20 text-slate-400 border border-slate-700' },
-};
+import InstructorCourseTabs from '../components/InstructorCourseTabs';
 
 interface ScheduleItem {
-  itemId: string;
-  sectionId: string;
-  type: string;
+  id: string;
+  type: 'event' | 'assignment' | 'quiz';
   title: string;
-  startsAt: string;
-  dueAt?: string;
+  date: string;
+  endDate?: string | null;
   description?: string;
-  estimatedMinutes?: number;
-  changeStatus?: string;
+  categoryName?: string;
 }
 
-function filterItems(tab: Tab, items: ScheduleItem[]): ScheduleItem[] {
-  const now = new Date();
-  const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(now); endOfToday.setHours(23, 59, 59, 999);
-  const endOfWeek  = new Date(now); endOfWeek.setDate(endOfWeek.getDate() + 7);
-  const endOfMonth = new Date(now); endOfMonth.setDate(endOfMonth.getDate() + 30);
-  return items.filter((item) => {
-    const d = new Date(item.startsAt);
-    if (tab === 'today')    return d >= startOfDay && d <= endOfToday;
-    if (tab === 'week')     return d >= startOfDay && d <= endOfWeek;
-    if (tab === 'month')    return d >= startOfDay && d <= endOfMonth;
-    return d >= startOfDay;
-  }).sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+function typeConfig(type: string) {
+  if (type === 'event')      return { icon: Calendar,       color: 'text-blue-400',   bg: 'bg-blue-500/10 border-blue-500/30',   label: 'Event'      };
+  if (type === 'assignment') return { icon: ClipboardList,  color: 'text-amber-400',  bg: 'bg-amber-500/10 border-amber-500/30', label: 'Assignment' };
+  if (type === 'quiz')       return { icon: FileQuestion,   color: 'text-violet-400', bg: 'bg-violet-500/10 border-violet-500/30', label: 'Quiz'     };
+  return                            { icon: Calendar,       color: 'text-slate-400',  bg: 'bg-slate-800 border-slate-700',        label: type         };
 }
 
-function groupByDate(items: ScheduleItem[]): Map<string, ScheduleItem[]> {
+function fmt(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function groupByWeek(items: ScheduleItem[]): { label: string; items: ScheduleItem[] }[] {
   const map = new Map<string, ScheduleItem[]>();
-  items.forEach((item) => {
-    const key = formatDate(item.startsAt);
+  for (const it of items) {
+    const d = new Date(it.date);
+    const start = new Date(d); start.setDate(d.getDate() - d.getDay());
+    const key = start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(item);
-  });
-  return map;
-}
-
-function ScheduleCard({ item }: { item: ScheduleItem }) {
-  const cfg = TYPE_CONFIG[item.type] || { label: item.type, color: 'bg-slate-700 text-slate-400' };
-  return (
-    <div className="rounded-xl bg-slate-800 border border-slate-700 p-4 flex gap-4">
-      <div className="shrink-0 w-16 text-right">
-        <p className="text-sm font-mono text-slate-300">{formatTime(item.startsAt)}</p>
-        {item.estimatedMinutes && (
-          <p className="text-xs text-slate-600 mt-0.5 flex items-center gap-0.5 justify-end">
-            <Clock className="w-3 h-3" />{item.estimatedMinutes}m
-          </p>
-        )}
-      </div>
-      <div className="w-px bg-slate-700 self-stretch" />
-      <div className="flex-1 min-w-0">
-        <div className="flex flex-wrap items-center gap-2 mb-1">
-          <span className={'text-xs font-medium px-2 py-0.5 rounded-full ' + cfg.color}>{cfg.label}</span>
-          {item.changeStatus === 'updated' && (
-            <span className="text-xs bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-              <Zap className="w-3 h-3" /> UPDATED
-            </span>
-          )}
-          {item.changeStatus === 'important' && (
-            <span className="text-xs bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-              <AlertTriangle className="w-3 h-3" /> IMPORTANT
-            </span>
-          )}
-        </div>
-        <h3 className="text-slate-100 font-semibold text-sm leading-snug">{item.title}</h3>
-        {item.description && <p className="text-slate-400 text-xs mt-1 leading-relaxed">{item.description}</p>}
-        {item.dueAt && (
-          <p className="text-xs text-slate-500 mt-1.5">Due: <span className="text-slate-400">{formatDateTime(item.dueAt)}</span></p>
-        )}
-      </div>
-    </div>
-  );
+    map.get(key)!.push(it);
+  }
+  return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
 }
 
 export default function SchedulePage() {
-  const { user, activeSection } = useAuthStore();
+  const { user, activeSection, instructorView } = useAuthStore();
   const isInstructor = user?.role === 'instructor';
-  const sectionId = activeSection?.sectionId ?? '';
 
-  const [allItems, setAllItems] = useState<ScheduleItem[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>('week');
+  const courseId = isInstructor
+    ? (instructorView === 'all' ? 'sec-cy1-f26' : instructorView)
+    : (activeSection?.sectionId ?? '');
 
-  async function load() {
-    setLoading(true);
+  const [items, setItems]   = useState<ScheduleItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]   = useState('');
+
+  async function load(cId: string) {
+    if (!cId) { setLoading(false); return; }
+    setLoading(true); setError('');
     try {
-      const url = isInstructor
-        ? `/api/instructor/schedule${sectionId ? `?courseId=${sectionId}` : ''}`
-        : '/api/student/schedule';
-      const r = await fetch(url);
-      if (r.ok) setAllItems(await r.json());
-    } finally { setLoading(false); }
+      const r = await fetch(`/api/student/schedule?courseId=${cId}`);
+      if (r.ok) { const d = await r.json(); setItems(d.items ?? []); }
+      else setError('Failed to load schedule.');
+    } catch { setError('Network error.'); }
+    finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, [sectionId]);
+  useEffect(() => { load(courseId); }, [courseId]);
 
-  const sectionItems = isInstructor && sectionId
-    ? allItems.filter((i) => i.sectionId === sectionId)
-    : allItems;
-
-  const items  = useMemo(() => filterItems(activeTab, sectionItems), [activeTab, sectionItems]);
-  const grouped = useMemo(() => groupByDate(items), [items]);
+  const weeks = groupByWeek(items);
+  const now = new Date().toISOString();
+  const upcoming = items.filter(i => i.date >= now);
+  const past     = items.filter(i => i.date < now);
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-3xl">
+      {isInstructor && <InstructorCourseTabs />}
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Calendar className="w-6 h-6 text-blue-400" />
           <div>
             <h1 className="text-2xl font-bold text-slate-100">Schedule</h1>
-            <p className="text-slate-400 text-sm">Upcoming classes, labs, and deadlines</p>
+            <p className="text-slate-400 text-sm">{items.length} items · {upcoming.length} upcoming, {past.length} past</p>
           </div>
         </div>
-        <button onClick={load} className="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
+        <button onClick={() => load(courseId)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
-      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1">
-        {TABS.map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={cn('flex-1 text-sm font-medium px-3 py-2 rounded-lg transition-colors',
-              activeTab === tab.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700')}>
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-500">
-          <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading schedule…
+        <div className="flex items-center justify-center py-20">
+          <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
+          <span className="text-slate-400">Loading schedule…</span>
+        </div>
+      ) : error ? (
+        <div className="bg-slate-800 border border-red-800/30 rounded-2xl p-8 text-center">
+          <p className="text-red-400">{error}</p>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 flex flex-col items-center gap-3 text-center">
-          <Calendar className="w-8 h-8 text-slate-600" />
-          <p className="text-slate-400 font-medium">No items for this period</p>
-          <p className="text-slate-500 text-sm">Check another tab or come back later.</p>
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center space-y-3">
+          <Calendar className="w-10 h-10 text-slate-600 mx-auto" />
+          <p className="text-slate-400 font-medium">No schedule items yet</p>
+          <p className="text-slate-600 text-sm">Events, assignment due dates, and quiz windows will appear here.</p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {Array.from(grouped.entries()).map(([date, dayItems]) => (
-            <div key={date}>
+        <div className="space-y-8">
+          {weeks.map(({ label, items: weekItems }) => (
+            <div key={label}>
               <div className="flex items-center gap-3 mb-3">
-                <div className={cn('text-xs font-bold px-2.5 py-1 rounded-lg',
-                  dayItems.some((i) => isToday(i.startsAt)) ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300')}>
-                  {dayItems.some((i) => isToday(i.startsAt)) ? 'TODAY' : date}
-                </div>
+                <div className="h-px flex-1 bg-slate-700" />
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Week of {label}</span>
                 <div className="h-px flex-1 bg-slate-700" />
               </div>
               <div className="space-y-2">
-                {dayItems.map((item) => <ScheduleCard key={item.itemId} item={item} />)}
+                {weekItems.map(it => {
+                  const cfg = typeConfig(it.type);
+                  const Icon = cfg.icon;
+                  const isPast = it.date < now;
+                  return (
+                    <div key={it.id} className={`flex items-start gap-3 p-3.5 rounded-xl border ${cfg.bg} ${isPast ? 'opacity-50' : ''}`}>
+                      <div className={`mt-0.5 flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center ${cfg.bg}`}>
+                        <Icon className={`w-3.5 h-3.5 ${cfg.color}`} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className={`font-semibold text-sm text-slate-100 ${isPast ? 'line-through text-slate-500' : ''}`}>{it.title}</p>
+                          <span className={`text-xs px-1.5 py-0.5 rounded border ${cfg.bg} ${cfg.color} font-medium`}>{cfg.label}</span>
+                          {it.categoryName && <span className="text-xs text-slate-500">{it.categoryName}</span>}
+                        </div>
+                        <div className="flex items-center gap-1 mt-1">
+                          <Clock className="w-3 h-3 text-slate-500" />
+                          <span className="text-xs text-slate-400">{fmt(it.date)}</span>
+                          {it.endDate && <><span className="text-slate-600 text-xs">→</span><span className="text-xs text-slate-400">{fmt(it.endDate)}</span></>}
+                        </div>
+                        {it.description && <p className="text-xs text-slate-500 mt-1 line-clamp-1">{it.description}</p>}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}
