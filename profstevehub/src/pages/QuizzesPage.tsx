@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileQuestion, CheckCircle, XCircle, ChevronRight, RefreshCw, Send, X } from 'lucide-react';
+import {
+  FileQuestion, CheckCircle, XCircle, ChevronRight, ChevronDown, ChevronUp,
+  RefreshCw, Send, X, Users, Clock,
+} from 'lucide-react';
 import { useAuthStore } from '../store';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -398,8 +401,226 @@ function QuizCard({ quiz, onOpen }: { quiz: Quiz; onOpen: () => void }) {
   );
 }
 
+// ── Instructor quiz tracker ───────────────────────────────────────────────────
+interface InstructorQuiz {
+  quizId: string; courseId: string; title: string; description: string;
+  availableFrom: string; availableTo: string;
+  published: boolean; createdAt: string;
+  submissionCount: number; enrolledCount: number;
+}
+interface QuizStudentSub {
+  email: string; firstName: string; lastName: string;
+  submitted: boolean; score: number | null; maxScore: number | null; submittedAt: string | null;
+}
+
+function formatDate(iso: string) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function InstructorQuizRow({ quiz, courseId }: { quiz: InstructorQuiz; courseId: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [subs, setSubs]         = useState<QuizStudentSub[]>([]);
+  const [loading, setLoading]   = useState(false);
+
+  async function loadSubs() {
+    if (subs.length > 0) { setExpanded(!expanded); return; }
+    setExpanded(true); setLoading(true);
+    try {
+      const r = await fetch(`/api/instructor/quiz-submissions?quizId=${quiz.quizId}&courseId=${courseId}`);
+      if (r.ok) { const d = await r.json(); setSubs(d.submissions ?? []); }
+    } finally { setLoading(false); }
+  }
+
+  function toggle() {
+    if (!expanded && subs.length === 0) loadSubs();
+    else setExpanded(!expanded);
+  }
+
+  const submittedCount = subs.filter(s => s.submitted).length;
+  const avgScore = subs.filter(s => s.submitted && s.maxScore).length > 0
+    ? Math.round(subs.filter(s => s.submitted).reduce((acc, s) => acc + (s.score! / s.maxScore!) * 100, 0) / subs.filter(s => s.submitted && s.maxScore).length)
+    : null;
+
+  const now = new Date().toISOString();
+  const isOpen = quiz.availableFrom <= now && now <= (quiz.availableTo || '9999');
+  const isPast = quiz.availableTo && now > quiz.availableTo;
+
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+      <div className="px-5 py-4 flex flex-wrap items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <p className="text-slate-100 font-semibold text-sm">{quiz.title}</p>
+            <span className={`text-xs px-2 py-0.5 rounded-full border ${quiz.published ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' : 'bg-slate-600/20 text-slate-500 border-slate-700'}`}>
+              {quiz.published ? 'Published' : 'Draft'}
+            </span>
+            <span className={`text-xs px-2 py-0.5 rounded-full border ${isOpen ? 'bg-blue-500/20 text-blue-400 border-blue-500/40' : isPast ? 'bg-slate-600/20 text-slate-500 border-slate-600' : 'bg-amber-500/20 text-amber-400 border-amber-500/40'}`}>
+              {isOpen ? 'Open' : isPast ? 'Closed' : 'Upcoming'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            {quiz.availableFrom && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />Open {formatDate(quiz.availableFrom)}</span>}
+            {quiz.availableTo && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />Close {formatDate(quiz.availableTo)}</span>}
+            {subs.length > 0 && (
+              <span className="text-slate-400">
+                <span className="text-emerald-400 font-semibold">{submittedCount}</span>/{subs.length} submitted
+                {avgScore !== null && <span className="text-blue-400 ml-2">avg {avgScore}%</span>}
+              </span>
+            )}
+          </div>
+        </div>
+        <button onClick={toggle}
+          className="shrink-0 flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg text-xs font-medium transition-colors">
+          <Users className="w-3.5 h-3.5" />
+          {expanded ? 'Hide' : 'View Submissions'}
+          {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="border-t border-slate-700/60">
+          {loading ? (
+            <div className="py-6 text-center"><RefreshCw className="w-4 h-4 animate-spin text-blue-400 mx-auto" /></div>
+          ) : subs.length === 0 ? (
+            <div className="py-6 text-center text-slate-600 text-sm italic">No students enrolled yet</div>
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="bg-slate-900/30 border-b border-slate-700/40">
+                    {['Student', 'Status', 'Score', 'Submitted'].map(h => (
+                      <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5">{h}</th>
+                    ))}
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-700/20">
+                    {subs.map(s => (
+                      <tr key={s.email} className="hover:bg-slate-700/10">
+                        <td className="px-4 py-3">
+                          <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
+                          <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          {s.submitted
+                            ? <span className="text-xs px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-400 border-emerald-500/40">Submitted</span>
+                            : <span className="text-slate-600 text-xs">—</span>}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          {s.submitted && s.maxScore
+                            ? <span className="font-semibold text-blue-400">{s.score}/{s.maxScore} <span className="text-slate-500 text-xs font-normal">({Math.round((s.score! / s.maxScore) * 100)}%)</span></span>
+                            : <span className="text-slate-700">—</span>}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-400">
+                          {s.submittedAt ? formatDate(s.submittedAt) : <span className="text-slate-700">—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {/* Mobile cards */}
+              <div className="md:hidden divide-y divide-slate-700/20">
+                {subs.map(s => (
+                  <div key={s.email} className="px-4 py-3 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-slate-100 text-sm font-medium">{s.firstName} {s.lastName}</p>
+                        <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                      </div>
+                      {s.submitted
+                        ? <span className="text-xs px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-400 border-emerald-500/40">Submitted</span>
+                        : <span className="text-slate-600 text-xs italic">Not submitted</span>}
+                    </div>
+                    {s.submitted && s.maxScore && (
+                      <p className="text-xs text-blue-400 font-semibold">{s.score}/{s.maxScore} ({Math.round((s.score! / s.maxScore) * 100)}%)</p>
+                    )}
+                    {s.submittedAt && <p className="text-xs text-slate-500 flex items-center gap-1"><Clock className="w-3 h-3" />{formatDate(s.submittedAt)}</p>}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InstructorQuizzesView() {
+  const { activeSection } = useAuthStore();
+  const [quizzes, setQuizzes] = useState<InstructorQuiz[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Respect the top-bar "VIEWING:" selector
+  const courseId   = activeSection?.sectionId ?? 'sec-cy1-f26';
+  const courseName = activeSection?.title     ?? 'CYBR 4310 — Penetration Testing';
+
+  async function load(cId: string) {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/instructor/quizzes?courseId=${cId}`);
+      if (r.ok) { const d = await r.json(); setQuizzes(d.quizzes ?? []); }
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(courseId); }, [courseId]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <FileQuestion className="w-6 h-6 text-blue-400" />
+          <div>
+            <h1 className="text-2xl font-bold text-slate-100">Quizzes & Exams</h1>
+            <p className="text-slate-400 text-sm">{courseName} — submission tracker</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => load(courseId)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <a href="/admin" className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors">
+            Manage in Admin →
+          </a>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
+          <span className="text-slate-400">Loading quizzes…</span>
+        </div>
+      ) : quizzes.length === 0 ? (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center space-y-3">
+          <FileQuestion className="w-10 h-10 text-slate-600 mx-auto" />
+          <p className="text-slate-400 font-medium">No quizzes yet for {courseName}</p>
+          <a href="/admin" className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors">
+            Create quizzes in Admin →
+          </a>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {quizzes.map(q => (
+            <InstructorQuizRow key={q.quizId} quiz={q} courseId={courseId} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function QuizzesPage() {
+  const { user } = useAuthStore();
+
+  // Instructors get the submission tracker; students get the quiz-taking view
+  if (user?.role === 'instructor') return <InstructorQuizzesView />;
+
+  return <StudentQuizzesView />;
+}
+
+function StudentQuizzesView() {
   const { activeSection } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
