@@ -21,6 +21,32 @@ import QuizzesPage from './pages/QuizzesPage';
 import CodesPage from './pages/instructor/CodesPage';
 import TermsOfUsePage from './pages/TermsOfUsePage';
 
+import React from 'react';
+
+/** Catches any thrown JS errors and shows them visibly instead of a blank page */
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  state = { error: null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  render() {
+    if (this.state.error) {
+      const err = this.state.error as Error;
+      return (
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center p-8">
+          <div className="bg-red-900/30 border border-red-700 rounded-2xl p-6 max-w-xl w-full space-y-3">
+            <p className="text-red-300 font-bold text-sm">⚠ App Error (share this with your instructor)</p>
+            <pre className="text-red-200 text-xs whitespace-pre-wrap break-all">{err.message}</pre>
+            <pre className="text-slate-400 text-xs whitespace-pre-wrap break-all">{err.stack?.slice(0, 400)}</pre>
+            <button onClick={() => window.location.href = '/'} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm">
+              Reload
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 /**
  * Guards authenticated routes.
  */
@@ -51,6 +77,7 @@ export default function App() {
   }
 
   return (
+    <ErrorBoundary>
     <BrowserRouter>
       {/* Live message banner — students only */}
       {isAuthenticated && user?.role === 'student' && <LiveMessageBanner />}
@@ -108,6 +135,8 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }
+
 
