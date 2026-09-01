@@ -1084,6 +1084,7 @@ function QuizBuilder({ course, initial: _initial, onBack }: { course: string; in
               type="datetime-local"
               value={draft.availableFrom}
               onChange={(e) => setField('availableFrom', e.target.value)}
+              style={{ colorScheme: 'dark' }}
               className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -1093,10 +1094,12 @@ function QuizBuilder({ course, initial: _initial, onBack }: { course: string; in
               type="datetime-local"
               value={draft.availableTo}
               onChange={(e) => setField('availableTo', e.target.value)}
+              style={{ colorScheme: 'dark' }}
               className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
             />
           </div>
         </div>
+
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -1636,8 +1639,10 @@ function AssignmentsTab() {
             <div className="space-y-1">
               <label className="text-xs text-slate-400 font-medium">Due Date</label>
               <input type="datetime-local" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))}
+                style={{ colorScheme: 'dark' }}
                 className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
+
             <div className="space-y-1">
               <label className="text-xs text-slate-400 font-medium">Max Points</label>
               <input type="number" min={1} value={form.maxPoints} onChange={e=>setForm(f=>({...f,maxPoints:Number(e.target.value)}))}

@@ -43,13 +43,21 @@ function letterGrade(pct: number) {
 }
 
 function computeWeightedPct(grades: Record<string, { points: number; maxPoints: number }>, rubric: { id: string; weight: number }[]): number {
-  let totalW = 0, score = 0;
+  // Return 0 when nothing has been graded yet (gauge stays neutral)
+  const hasAny = rubric.some(cat => (grades[cat.id]?.maxPoints ?? 0) > 0);
+  if (!hasAny) return 0;
+  // Always divide by FULL rubric weight so ungraded categories contribute 0
+  // e.g. perfect Labs (26%) alone → 26/100 = 26%, not 100%
+  const totalRubricWeight = rubric.reduce((s, c) => s + c.weight, 0) || 100;
+  let score = 0;
   for (const cat of rubric) {
     const g = grades[cat.id];
-    if (g && g.maxPoints > 0) { totalW += cat.weight; score += (g.points / g.maxPoints) * cat.weight; }
+    if (g && g.maxPoints > 0) {
+      score += (g.points / g.maxPoints) * cat.weight;
+    }
+    // Ungraded categories contribute 0
   }
-  if (totalW === 0) return 0;
-  return Math.round((score / totalW) * 100 * 10) / 10;
+  return Math.round((score / totalRubricWeight) * 100 * 10) / 10;
 }
 
 function barColor(pct: number) {
@@ -359,9 +367,8 @@ interface CourseGrades {
 
 function StudentGradeView() {
   const { activeSection } = useAuthStore();
-  const [courses, setCourses]           = useState<CourseGrades[]>([]);
-  const [loading, setLoading]           = useState(true);
-  const [activeCourse, setActiveCourse] = useState('');
+  const [courses, setCourses] = useState<CourseGrades[]>([]);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     setLoading(true);
@@ -379,7 +386,6 @@ function StudentGradeView() {
           })),
         }));
         setCourses(transformed);
-        if (transformed.length > 0 && !activeCourse) setActiveCourse(transformed[0].courseId);
       }
     } catch (e) { console.error('Failed to load grades:', e); }
     finally { setLoading(false); }
@@ -387,7 +393,9 @@ function StudentGradeView() {
 
   useEffect(() => { load(); }, [activeSection?.sectionId]);
 
-  const current = courses.find(c => c.courseId === activeCourse) ?? courses[0];
+  // Determine which course to show — use activeSection if set, else first enrolled
+  const activeCourseId = activeSection?.sectionId ?? courses[0]?.courseId ?? Object.keys(DEFAULT_RUBRICS)[0];
+  const current = courses.find(c => c.courseId === activeCourseId) ?? courses[0];
   const cats = current?.categories ?? [];
   const hasGrades = cats.some(c => c.maxPoints > 0);
   const pct = hasGrades ? computeWeightedPct(
@@ -398,14 +406,12 @@ function StudentGradeView() {
   const totalEarned = cats.reduce((s, c) => s + c.earnedPoints, 0);
   const totalMax    = cats.reduce((s, c) => s + c.maxPoints, 0);
 
-  // Fall back to default rubric cats if no courses loaded yet
-  const displayCourseId = activeCourse || Object.keys(DEFAULT_RUBRICS)[0];
+  // Fall back to default rubric cats if no API data yet
+  const displayCourseId = activeCourseId;
   const displayCats = cats.length > 0 ? cats : (DEFAULT_RUBRICS[displayCourseId]?.categories ?? []).map(cat => ({
     ...cat, earnedPoints: 0, maxPoints: 0,
   }));
-  const displayCourseName = current?.courseName ?? DEFAULT_RUBRICS[displayCourseId]?.name ?? 'Course';
-
-  const courseIds = courses.length > 0 ? courses.map(c => c.courseId) : Object.keys(DEFAULT_RUBRICS);
+  const displayCourseName = current?.courseName ?? activeSection?.title ?? DEFAULT_RUBRICS[displayCourseId]?.name ?? 'Course';
 
   return (
     <div className="space-y-6">
@@ -416,28 +422,16 @@ function StudentGradeView() {
             <GraduationCap className="w-6 h-6 text-blue-400" />
             Grades
           </h1>
-          <p className="text-slate-400 text-sm mt-1">Your weighted grade breakdown per rubric category</p>
+          <p className="text-slate-400 text-sm mt-1">
+            {displayCourseName} — weighted breakdown per category
+          </p>
         </div>
         <button onClick={load} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
-      {/* Course tabs */}
-      {courseIds.length > 1 && (
-        <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
-          {courseIds.map(id => {
-            const label = courses.find(c => c.courseId === id)?.courseName ?? DEFAULT_RUBRICS[id]?.name ?? id;
-            return (
-              <button key={id} onClick={() => setActiveCourse(id)}
-                className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
-                  (activeCourse || courseIds[0]) === id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
-                }`}
-              >{label}</button>
-            );
-          })}
-        </div>
-      )}
+      {/* No inner course tabs — students use the global course selector in the top bar */}
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
