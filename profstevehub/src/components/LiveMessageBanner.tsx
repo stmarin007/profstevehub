@@ -17,8 +17,7 @@ export default function LiveMessageBanner() {
   const [toastQueue, setToastQueue] = useState<LiveMessage[]>([]);
   const [seenIds, setSeenIds]     = useState<Set<string>>(new Set());
 
-  if (!user || user.role === 'instructor') return null;
-
+  // courseId must be derived before any hooks that depend on it
   const courseId = activeSection?.sectionId ?? '';
 
   const fetchMessages = useCallback(async () => {
@@ -39,10 +38,14 @@ export default function LiveMessageBanner() {
 
   // Poll every 10 seconds
   useEffect(() => {
+    if (!courseId) return;
     fetchMessages();
     const id = setInterval(fetchMessages, 10000);
     return () => clearInterval(id);
   }, [courseId]);
+
+  // Early return AFTER all hooks
+  if (!user || user.role === 'instructor') return null;
 
   async function dismiss(messageId: string) {
     setDismissed(prev => new Set([...prev, messageId]));
