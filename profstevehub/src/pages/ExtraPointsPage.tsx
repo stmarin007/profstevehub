@@ -276,6 +276,56 @@ export default function ExtraPointsPage() {
         </div>
       </div>
 
+      {/* ── Instructor: Student Breakdown ─────────────────────────────── */}
+      {isInstructor && (
+        <div className="bg-slate-800 rounded-2xl border border-slate-700 p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <Zap className="w-4 h-4 text-amber-400" />
+            <h3 className="font-semibold text-slate-100">Student Breakdown</h3>
+            <span className="ml-auto text-xs text-slate-500">{Object.keys(
+              displayEvents.reduce<Record<string, boolean>>((acc, e) => { acc[e.studentUsername] = true; return acc; }, {})
+            ).length} students</span>
+          </div>
+          {displayEvents.length === 0 ? (
+            <p className="text-slate-500 text-sm text-center py-6">No points awarded yet.</p>
+          ) : (() => {
+            // Group by student
+            const byStudent = displayEvents.reduce<Record<string, { username: string; total: number; events: typeof displayEvents }>>((acc, e) => {
+              if (!acc[e.studentUsername]) acc[e.studentUsername] = { username: e.studentUsername, total: 0, events: [] };
+              acc[e.studentUsername].total += e.points;
+              acc[e.studentUsername].events.push(e);
+              return acc;
+            }, {});
+            const ranked = Object.values(byStudent).sort((a, b) => b.total - a.total);
+            const medals = ['🥇', '🥈', '🥉'];
+            return (
+              <div className="space-y-2">
+                {ranked.map((s, i) => {
+                  const catCounts = s.events.reduce<Record<string, number>>((acc, e) => { acc[e.category] = (acc[e.category] || 0) + e.points; return acc; }, {});
+                  const topCat = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0];
+                  return (
+                    <div key={s.username} className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors
+                      ${i === 0 ? 'bg-amber-500/10 border-amber-500/20' : i === 1 ? 'bg-slate-700/40 border-slate-600/40' : i === 2 ? 'bg-orange-500/10 border-orange-500/15' : 'bg-slate-900 border-slate-700/50'}`}>
+                      <span className="text-lg w-8 text-center shrink-0">{medals[i] ?? `${i + 1}.`}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-slate-100 font-mono">{s.username}</p>
+                        {topCat && (
+                          <p className="text-xs text-slate-400 mt-0.5">Top: {topCat[0]} · {s.events.length} award{s.events.length !== 1 ? 's' : ''}</p>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-base font-black text-amber-400">{s.total}</p>
+                        <p className="text-xs text-slate-500">pts</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {/* Points History */}
       <div className="bg-slate-800 rounded-2xl border border-slate-700 p-5">
         <h3 className="font-semibold text-slate-100 mb-4">Points History</h3>

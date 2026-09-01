@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Megaphone, X, Bell } from 'lucide-react';
 import { useAuthStore } from '../store';
 
@@ -12,12 +12,14 @@ interface LiveMessage {
 
 export default function LiveMessageBanner() {
   const { user, activeSection } = useAuthStore();
-  const [messages, setMessages]   = useState<LiveMessage[]>([]);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [messages, setMessages]     = useState<LiveMessage[]>([]);
+  const [dismissed, setDismissed]   = useState<Set<string>>(new Set());
   const [toastQueue, setToastQueue] = useState<LiveMessage[]>([]);
-  const [seenIds, setSeenIds]     = useState<Set<string>>(new Set());
 
-  // courseId must be derived before any hooks that depend on it
+  // Use a ref for seen IDs so updates don't recreate fetchMessages on every seen message
+  // (a stale useState in useCallback deps caused triple-toasts)
+  const seenIdsRef = useRef<Set<string>>(new Set());
+
   const courseId = activeSection?.sectionId ?? '';
 
   const fetchMessages = useCallback(async () => {
@@ -27,14 +29,14 @@ export default function LiveMessageBanner() {
       if (!r.ok) return;
       const { messages: msgs } = await r.json() as { messages: LiveMessage[] };
       setMessages(msgs);
-      // Toast new live messages
-      const newLive = msgs.filter(m => m.type === 'live' && !seenIds.has(m.messageId));
+      // Toast only messages we haven't seen yet — ref is always current
+      const newLive = msgs.filter(m => m.type === 'live' && !seenIdsRef.current.has(m.messageId));
       if (newLive.length > 0) {
+        newLive.forEach(m => seenIdsRef.current.add(m.messageId));
         setToastQueue(prev => [...prev, ...newLive]);
-        setSeenIds(prev => { const n = new Set(prev); newLive.forEach(m => n.add(m.messageId)); return n; });
       }
     } catch {}
-    // Send heartbeat alongside every message poll so instructor can see online students
+    // Heartbeat — lets instructor see online students in Communications tab
     try {
       await fetch('/api/student/heartbeat', {
         method: 'POST',
@@ -42,15 +44,15 @@ export default function LiveMessageBanner() {
         body: JSON.stringify({ courseId }),
       });
     } catch {}
-  }, [courseId, seenIds]);
+  }, [courseId]); // seenIds removed — using ref instead
 
-  // Poll every 10 seconds (also sends heartbeat)
+  // Poll every 10 seconds; restart when fetchMessages ref changes (courseId change)
   useEffect(() => {
     if (!courseId) return;
     fetchMessages();
     const id = setInterval(fetchMessages, 10000);
     return () => clearInterval(id);
-  }, [courseId]);
+  }, [fetchMessages]);
 
   // Early return AFTER all hooks
   if (!user || user.role === 'instructor') return null;

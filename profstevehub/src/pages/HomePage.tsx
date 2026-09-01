@@ -20,12 +20,18 @@ const typeColors: Record<string, string> = {
 };
 
 interface ScheduleItem {
-  itemId: string;
-  sectionId: string;
-  type: string;
+  // Fields returned by student/schedule and instructor/schedule
+  id?: string;
+  itemId?: string;       // legacy instructor endpoint field
+  type: string;          // 'event' | 'assignment' | 'quiz' | 'class' etc
   title: string;
-  startsAt: string;
-  dueAt?: string;
+  date?: string;         // student endpoint: primary date field
+  startsAt?: string;     // instructor/legacy endpoint
+  dueAt?: string;        // instructor/legacy endpoint
+  endDate?: string;
+  description?: string;
+  categoryName?: string;
+  sectionId?: string;
   estimatedMinutes?: number;
 }
 
@@ -85,8 +91,15 @@ export default function HomePage() {
     loadAnnouncements();
   }, [sectionId]);
 
-  const todayItems = scheduleItems.filter((s) => isToday(s.startsAt));
-  const dueSoon    = scheduleItems.filter((s) => s.dueAt && daysUntil(s.dueAt) >= 0 && daysUntil(s.dueAt) <= 7);
+  // Helper: get the primary date from an item regardless of API shape
+  const itemDate = (s: ScheduleItem) => s.date ?? s.startsAt ?? '';
+  const itemDue  = (s: ScheduleItem) => s.date ?? s.dueAt ?? '';
+
+  const todayItems = scheduleItems.filter((s) => isToday(itemDate(s)));
+  const dueSoon    = scheduleItems.filter((s) => {
+    const d = itemDue(s);
+    return !!d && daysUntil(d) >= 0 && daysUntil(d) <= 7;
+  });
 
   return (
     <div className="space-y-6">
@@ -127,17 +140,20 @@ export default function HomePage() {
             <p className="text-slate-500 text-sm text-center py-4">Nothing scheduled for today</p>
           ) : (
             <div className="space-y-2">
-              {todayItems.map((item) => (
-                <div key={item.itemId} className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${typeColors[item.type] || 'bg-slate-700 text-slate-300'}`}>
-                    {item.type}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-100 truncate">{item.title}</p>
-                    <p className="text-xs text-slate-400">{formatTime(item.startsAt)}{item.estimatedMinutes ? ` · ${item.estimatedMinutes}min` : ''}</p>
+              {todayItems.map((item) => {
+                const dateStr = itemDate(item);
+                return (
+                  <div key={item.id ?? item.itemId} className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl">
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${typeColors[item.type] || 'bg-slate-700/50 text-slate-300 border-slate-600'}`}>
+                      {item.type}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-slate-100 truncate">{item.title}</p>
+                      <p className="text-xs text-slate-400">{dateStr ? formatTime(dateStr) : ''}{item.estimatedMinutes ? ` · ${item.estimatedMinutes}min` : ''}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -157,12 +173,16 @@ export default function HomePage() {
           ) : (
             <div className="space-y-2">
               {dueSoon.map((item) => {
-                const days = daysUntil(item.dueAt!);
+                const d = itemDue(item);
+                const days = daysUntil(d);
                 return (
-                  <div key={item.itemId} className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl">
+                  <div key={item.id ?? item.itemId} className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-100 truncate">{item.title}</p>
-                      <p className="text-xs text-slate-400">Due {formatDate(item.dueAt!)}</p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full border ${typeColors[item.type] || 'bg-slate-700/50 text-slate-300 border-slate-600'}`}>{item.type}</span>
+                        <p className="text-xs text-slate-400">Due {formatDate(d)}</p>
+                      </div>
                     </div>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${days <= 1 ? 'bg-red-500/20 text-red-300' : days <= 3 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'}`}>
                       {days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days}d`}
