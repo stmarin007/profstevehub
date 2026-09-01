@@ -197,15 +197,18 @@ function InstructorAssignmentRow({
   );
 }
 
+const INSTRUCTOR_COURSES = [
+  { id: 'sec-cy1-f26', label: 'CYBR 4310', full: 'CYBR 4310 — Penetration Testing' },
+  { id: 'sec-ns1-f26', label: 'ITSY 2301', full: 'ITSY 2301 — Firewalls and Network Security' },
+];
+
 function InstructorAssignmentsView() {
-  const { activeSection } = useAuthStore();
+  const [course, setCourse]           = useState(INSTRUCTOR_COURSES[0].id);
   const [rubric, setRubric]           = useState<{ id: string; name: string; weight: number }[]>([]);
   const [assignments, setAssignments] = useState<InstructorAssignment[]>([]);
   const [loading, setLoading]         = useState(true);
 
-  // Use activeSection or default to first course
-  const courseId = activeSection?.sectionId ?? 'sec-cy1-f26';
-  const courseName = activeSection?.title ?? 'CYBR 4310';
+  const courseName = INSTRUCTOR_COURSES.find(c => c.id === course)?.full ?? course;
 
   async function load(cId: string) {
     setLoading(true);
@@ -219,7 +222,7 @@ function InstructorAssignmentsView() {
     } finally { setLoading(false); }
   }
 
-  useEffect(() => { load(courseId); }, [courseId]);
+  useEffect(() => { load(course); }, [course]);
 
   const grouped = rubric.map((cat, i) => ({
     cat, color: CAT_COLORS[i % CAT_COLORS.length],
@@ -233,17 +236,29 @@ function InstructorAssignmentsView() {
           <ClipboardList className="w-6 h-6 text-amber-400" />
           <div>
             <h1 className="text-2xl font-bold text-slate-100">Assignments</h1>
-            <p className="text-slate-400 text-sm">{courseName} — submission tracker</p>
+            <p className="text-slate-400 text-sm">Submission tracker — select a course below</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => load(courseId)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+          <button onClick={() => load(course)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <a href="/admin" className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors">
             Manage in Admin →
           </a>
         </div>
+      </div>
+
+      {/* Course tabs — instructor picks which course to view */}
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        {INSTRUCTOR_COURSES.map(c => (
+          <button key={c.id} onClick={() => setCourse(c.id)}
+            className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
+              course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
+            }`}>
+            {c.label}
+          </button>
+        ))}
       </div>
 
       {loading ? (
@@ -274,7 +289,7 @@ function InstructorAssignmentsView() {
               </div>
               <div className="space-y-3 pl-5 border-l-2 border-slate-700">
                 {items.map(a => (
-                  <InstructorAssignmentRow key={a.id} a={a} courseId={courseId} catColor={color} />
+                  <InstructorAssignmentRow key={a.id} a={a} courseId={course} catColor={color} />
                 ))}
               </div>
             </div>

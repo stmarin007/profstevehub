@@ -1437,7 +1437,7 @@ interface AssignRubricCat { id: string; name: string; weight: number; }
 
 const ASSIGN_COLORS = ['bg-sky-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
 
-function AssignmentsTab() {
+function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
   const [course, setCourse]               = useState(COURSES[0].id);
   const [rubric, setRubric]               = useState<AssignRubricCat[]>([]);
   const [assignments, setAssignments]     = useState<Assignment[]>([]);
@@ -1650,7 +1650,8 @@ function AssignmentsTab() {
                 <div className="md:col-span-2 bg-violet-900/20 border border-violet-800/30 rounded-xl p-5 text-center space-y-3">
                   <p className="text-violet-300 font-semibold text-sm">No quizzes found for this course</p>
                   <p className="text-slate-400 text-xs">Create a quiz first, then come back to link it as an assignment.</p>
-                  <button onClick={() => setShowForm(false)}
+                  <button
+                    onClick={() => { setShowForm(false); onGoToTab?.('quizzes'); }}
                     className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-sm font-medium transition-colors">
                     Go to Quizzes tab →
                   </button>
@@ -1945,7 +1946,7 @@ export default function AdminPage() {
       )}
       {activeTab === 'grades'       && <GradesTab />}
       {activeTab === 'quizzes'      && <QuizzesTab />}
-      {activeTab === 'assignments'  && <AssignmentsTab />}
+      {activeTab === 'assignments'  && <AssignmentsTab onGoToTab={setActiveTab} />}
     </div>
   );
 }
