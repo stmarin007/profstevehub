@@ -484,9 +484,11 @@ function GradesTab() {
   const [saving, setSaving]           = useState(false);
   const [savingGrade, setSavingGrade] = useState<string | null>(null);
   const [savedMsg, setSavedMsg]       = useState('');
+  const [gradesError, setGradesError] = useState('');
 
   async function loadAll(courseId: string) {
     setLoading(true);
+    setGradesError('');
     try {
       const [rRes, gRes] = await Promise.all([
         fetch(`/api/instructor/rubric?courseId=${courseId}`),
@@ -494,13 +496,12 @@ function GradesTab() {
       ]);
       if (rRes.ok) {
         const rData = await rRes.json();
-        // API returns { categories: RubricCat[] }
         setRubric(rData.categories ?? []);
+      } else {
+        console.error('Rubric API error:', rRes.status);
       }
       if (gRes.ok) {
         const gData = await gRes.json();
-        // API returns { students: [{email, firstName, lastName, username, grades: {catId: {points, maxPoints, ...}}}] }
-        // Transform to StudentGradeRow shape (earned/max)
         const rows: StudentGradeRow[] = (gData.students ?? []).map((s: any) => ({
           email: s.email,
           firstName: s.firstName,
@@ -513,8 +514,13 @@ function GradesTab() {
           ),
         }));
         setStudents(rows);
+      } else {
+        const errText = await gRes.text().catch(() => '');
+        setGradesError(`Grades API returned ${gRes.status}: ${errText}`);
+        console.error('Grades API error:', gRes.status, errText);
       }
     } catch (e) {
+      setGradesError(`Network error: ${e}`);
       console.error('Failed to load grades data:', e);
     } finally { setLoading(false); }
   }
@@ -697,7 +703,18 @@ function GradesTab() {
               </button>
             </div>
 
-            {students.length === 0 ? (
+            {gradesError ? (
+              <div className="p-8 text-center space-y-2">
+                <p className="text-red-400 text-sm font-medium">⚠ Could not load students</p>
+                <p className="text-red-400/70 text-xs font-mono break-all">{gradesError}</p>
+                <button
+                  onClick={() => loadAll(course)}
+                  className="mt-3 px-3 py-1.5 text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : students.length === 0 ? (
               <div className="p-12 text-center">
                 <Users className="w-8 h-8 text-slate-600 mx-auto mb-3" />
                 <p className="text-slate-400 text-sm font-medium">No students enrolled in this course yet.</p>

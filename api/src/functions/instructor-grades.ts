@@ -4,7 +4,11 @@ import { getSessionUser } from '../lib/auth';
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
-    await ensureTables();
+    // Wrap ensureTables so a table-creation failure doesn't kill the endpoint
+    try { await ensureTables(); } catch (tableErr) {
+      console.error('[instructor-grades] ensureTables non-fatal:', tableErr);
+    }
+
     const user = await getSessionUser(req);
     if (!user || user.role !== 'instructor') return { status: 403, jsonBody: { error: 'Forbidden' } };
 
@@ -17,9 +21,14 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     for await (const entity of courses.listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
       enrolledEmails.push(entity.partitionKey as string);
     }
+    console.log(`[instructor-grades] courseId=${courseId} enrolled=${enrolledEmails.length}`);
 
     // Build student map with names
-    const studentMap: Record<string, { email: string; firstName: string; lastName: string; username: string; grades: Record<string, { points: number; maxPoints: number; feedback: string; gradedAt: string }> }> = {};
+    const studentMap: Record<string, {
+      email: string; firstName: string; lastName: string; username: string;
+      grades: Record<string, { points: number; maxPoints: number; feedback: string; gradedAt: string }>;
+    }> = {};
+
     for (const email of enrolledEmails) {
       try {
         const u = await usersTable().getEntity<{ firstName: string; lastName: string; username: string }>('users', email);
@@ -29,24 +38,32 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       }
     }
 
-    // Fetch all grade entries for this courseId (RK starts with courseId:)
-    const grades = studentGradesTable();
-    for await (const g of grades.listEntities({ queryOptions: { filter: `RowKey ge '${courseId}:' and RowKey lt '${courseId};'` } })) {
-      const email = g.partitionKey as string;
-      const rowKey = g.rowKey as string;
-      const categoryId = rowKey.substring(courseId.length + 1);
-      if (studentMap[email]) {
-        studentMap[email].grades[categoryId] = {
-          points: (g as any).points ?? 0,
-          maxPoints: (g as any).maxPoints ?? 0,
-          feedback: (g as any).feedback ?? '',
-          gradedAt: (g as any).gradedAt ?? '',
-        };
+    // Fetch all grade entries for this courseId — RK format is `{courseId}:{categoryId}`
+    try {
+      const grades = studentGradesTable();
+      for await (const g of grades.listEntities({
+        queryOptions: { filter: `RowKey ge '${courseId}:' and RowKey lt '${courseId};'` },
+      })) {
+        const email = g.partitionKey as string;
+        const rowKey = g.rowKey as string;
+        const categoryId = rowKey.substring(courseId.length + 1);
+        if (studentMap[email]) {
+          studentMap[email].grades[categoryId] = {
+            points: (g as any).points ?? 0,
+            maxPoints: (g as any).maxPoints ?? 0,
+            feedback: (g as any).feedback ?? '',
+            gradedAt: (g as any).gradedAt ?? '',
+          };
+        }
       }
+    } catch (gradeErr) {
+      // Grade table might not exist yet — return students with empty grades
+      console.error('[instructor-grades] grade lookup non-fatal:', gradeErr);
     }
 
     return { status: 200, jsonBody: { students: Object.values(studentMap) } };
   } catch (e: any) {
+    console.error('[instructor-grades] fatal:', e);
     return { status: 500, jsonBody: { error: e?.message } };
   }
 }
