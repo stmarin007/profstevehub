@@ -1,110 +1,91 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, RefreshCw, TrendingUp, BarChart3 } from 'lucide-react';
+import { GraduationCap, RefreshCw, TrendingUp, BarChart3, Users } from 'lucide-react';
 import { useAuthStore } from '../store';
 
-// ── Fallback rubrics (shown even before any grades are entered) ─────────────
-const DEFAULT_RUBRICS: Record<string, { name: string; categories: { id: string; name: string; weight: number; color: string }[] }> = {
+// ── Fallback rubric colors for RubricCard ─────────────────────────────────────
+const RUBRIC_COLORS = ['bg-sky-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
+
+const DEFAULT_RUBRICS: Record<string, { name: string; categories: { id: string; name: string; weight: number }[] }> = {
   'sec-cy1-f26': {
     name: 'CYBR 4310 — Penetration Testing',
     categories: [
-      { id: 'cy-quizzes',    name: 'Quizzes',                   weight: 14, color: 'bg-sky-500' },
-      { id: 'cy-labs',       name: 'Labs',                      weight: 26, color: 'bg-violet-500' },
-      { id: 'cy-scenarios',  name: 'Scenario Assignments',      weight: 10, color: 'bg-emerald-500' },
-      { id: 'cy-discussions',name: 'Discussions',               weight: 10, color: 'bg-amber-500' },
-      { id: 'cy-final',      name: 'Final Project / Final Exam',weight: 40, color: 'bg-rose-500' },
+      { id: 'cat-cy-1', name: 'Quizzes',                   weight: 14 },
+      { id: 'cat-cy-2', name: 'Labs',                      weight: 26 },
+      { id: 'cat-cy-3', name: 'Scenario Assignments',      weight: 10 },
+      { id: 'cat-cy-4', name: 'Discussions',               weight: 10 },
+      { id: 'cat-cy-5', name: 'Final Project / Final Exam',weight: 40 },
     ],
   },
   'sec-ns1-f26': {
     name: 'ITSY 2301 — Firewalls and Network Security',
     categories: [
-      { id: 'ns-discussions',name: 'Discussion Questions',       weight: 10, color: 'bg-sky-500' },
-      { id: 'ns-labs',       name: 'Labs',                      weight: 15, color: 'bg-violet-500' },
-      { id: 'ns-quiz',       name: 'Quiz',                      weight: 25, color: 'bg-emerald-500' },
-      { id: 'ns-midterm',    name: 'Assignments — Mid Term',    weight: 14, color: 'bg-amber-500' },
-      { id: 'ns-final',      name: 'Final Exam — Final Project',weight: 36, color: 'bg-rose-500' },
+      { id: 'cat-ns-1', name: 'Discussion Questions',       weight: 10 },
+      { id: 'cat-ns-2', name: 'Labs',                       weight: 15 },
+      { id: 'cat-ns-3', name: 'Quiz',                       weight: 25 },
+      { id: 'cat-ns-4', name: 'Assignments — Mid Term',    weight: 14 },
+      { id: 'cat-ns-5', name: 'Final Exam — Final Project', weight: 36 },
     ],
   },
 };
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-interface RubricCategory {
-  id: string;
-  name: string;
-  weight: number;
-  earnedPoints: number;
-  maxPoints: number;
-}
-
-interface CourseGrades {
-  courseId: string;
-  courseName: string;
-  categories: RubricCategory[];
-}
+const COURSES = [
+  { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
+  { id: 'sec-ns1-f26', label: 'ITSY 2301 — Firewalls and Network Security' },
+];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function letterGrade(pct: number): { letter: string; color: string; bg: string; ring: string } {
-  if (pct >= 90) return { letter: 'A', color: 'text-emerald-400', bg: 'from-emerald-500/20 to-emerald-600/10', ring: '#10b981' };
-  if (pct >= 80) return { letter: 'B', color: 'text-blue-400',    bg: 'from-blue-500/20 to-blue-600/10',       ring: '#3b82f6' };
-  if (pct >= 70) return { letter: 'C', color: 'text-amber-400',   bg: 'from-amber-500/20 to-amber-600/10',     ring: '#f59e0b' };
-  if (pct >= 60) return { letter: 'D', color: 'text-orange-400',  bg: 'from-orange-500/20 to-orange-600/10',   ring: '#f97316' };
-  return             { letter: 'F', color: 'text-red-400',      bg: 'from-red-500/20 to-red-600/10',          ring: '#ef4444' };
+function letterGrade(pct: number) {
+  if (pct >= 90) return { letter: 'A', color: 'text-emerald-400', bg: 'from-emerald-900/40', ring: '#10b981', badge: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' };
+  if (pct >= 80) return { letter: 'B', color: 'text-blue-400',    bg: 'from-blue-900/40',    ring: '#3b82f6', badge: 'bg-blue-500/20 text-blue-400 border-blue-500/40' };
+  if (pct >= 70) return { letter: 'C', color: 'text-amber-400',   bg: 'from-amber-900/40',   ring: '#f59e0b', badge: 'bg-amber-500/20 text-amber-400 border-amber-500/40' };
+  if (pct >= 60) return { letter: 'D', color: 'text-orange-400',  bg: 'from-orange-900/40',  ring: '#f97316', badge: 'bg-orange-500/20 text-orange-400 border-orange-500/40' };
+  return         { letter: 'F', color: 'text-red-400',    bg: 'from-red-900/40',     ring: '#ef4444', badge: 'bg-red-500/20 text-red-400 border-red-500/40' };
 }
 
-function categoryBarColor(pct: number): string {
+function computeWeightedPct(grades: Record<string, { points: number; maxPoints: number }>, rubric: { id: string; weight: number }[]): number {
+  let totalW = 0, score = 0;
+  for (const cat of rubric) {
+    const g = grades[cat.id];
+    if (g && g.maxPoints > 0) { totalW += cat.weight; score += (g.points / g.maxPoints) * cat.weight; }
+  }
+  if (totalW === 0) return 0;
+  return Math.round((score / totalW) * 100 * 10) / 10;
+}
+
+function barColor(pct: number) {
   if (pct >= 90) return 'bg-emerald-500';
   if (pct >= 75) return 'bg-blue-500';
   if (pct >= 60) return 'bg-amber-500';
   return 'bg-red-500';
 }
 
-function computeWeightedPct(cats: RubricCategory[]): number {
-  let totalWeight = 0;
-  let weightedSum = 0;
-  for (const c of cats) {
-    if (c.maxPoints > 0) {
-      totalWeight += c.weight;
-      weightedSum += (c.earnedPoints / c.maxPoints) * c.weight;
-    }
-  }
-  if (totalWeight === 0) return 0;
-  return Math.round((weightedSum / totalWeight) * 100 * 10) / 10;
-}
-
-// ── Animated SVG Gauge ────────────────────────────────────────────────────────
+// ── GaugeCircle ───────────────────────────────────────────────────────────────
 function GaugeCircle({ pct, ring, letter, letterColor }: { pct: number; ring: string; letter: string; letterColor: string }) {
-  const radius = 72;
-  const circ = 2 * Math.PI * radius;
+  const r = 52, circ = 2 * Math.PI * r;
   const dash = (pct / 100) * circ;
-
   return (
-    <div className="relative w-44 h-44 mx-auto">
-      <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
-        <circle cx="80" cy="80" r={radius} fill="none" stroke="#1e293b" strokeWidth="14" />
-        <circle
-          cx="80" cy="80" r={radius} fill="none"
-          stroke={ring} strokeWidth="14"
-          strokeLinecap="round"
-          strokeDasharray={`${dash} ${circ}`}
-          style={{ transition: 'stroke-dasharray 1s cubic-bezier(0.4,0,0.2,1)' }}
+    <div className="relative w-36 h-36 shrink-0">
+      <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r={r} fill="none" stroke="#1e293b" strokeWidth="10" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke={ring} strokeWidth="10"
+          strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
+          style={{ transition: 'stroke-dasharray 1s ease' }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`text-5xl font-black ${letterColor}`}>{letter}</span>
-        <span className="text-slate-300 text-lg font-bold mt-0.5">{pct}%</span>
+        <span className={`text-3xl font-black ${letterColor}`}>{letter}</span>
+        <span className="text-xs text-slate-500 font-semibold mt-0.5">{pct}%</span>
       </div>
     </div>
   );
 }
 
-// ── Rubric Card (always visible) ───────────────────────────────────────────────
+// ── RubricCard (always-visible rubric weights) ────────────────────────────────
 function RubricCard({ courseId, courseName }: { courseId: string; courseName: string }) {
   const rubric = DEFAULT_RUBRICS[courseId];
   const cats = rubric?.categories ?? [];
-  const maxWeight = Math.max(...cats.map(c => c.weight), 1);
-
   return (
     <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
-      {/* Header */}
       <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-700">
         <BarChart3 className="w-4 h-4 text-blue-400" />
         <div>
@@ -112,106 +93,319 @@ function RubricCard({ courseId, courseName }: { courseId: string; courseName: st
           <p className="text-slate-500 text-xs mt-0.5">{courseName}</p>
         </div>
       </div>
-
-      {/* Category rows */}
       <div className="divide-y divide-slate-700/50">
-        {cats.map((cat) => (
+        {cats.map((cat, i) => (
           <div key={cat.id} className="px-5 py-3 flex items-center gap-4">
-            {/* Weight badge */}
             <div className="shrink-0 w-12 text-center">
               <span className="text-xl font-black text-slate-100">{cat.weight}</span>
               <span className="text-slate-500 text-xs font-semibold">%</span>
             </div>
-
-            {/* Name + bar */}
             <div className="flex-1 min-w-0">
               <p className="text-slate-200 text-sm font-medium truncate">{cat.name}</p>
               <div className="mt-1.5 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${cat.color} transition-all duration-700`}
-                  style={{ width: `${(cat.weight / maxWeight) * 100}%` }}
-                />
+                <div className={`h-full ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]} rounded-full`}
+                  style={{ width: `${cat.weight}%` }} />
               </div>
             </div>
-
-            {/* Relative label */}
-            <div className="shrink-0 text-right hidden sm:block">
-              <span className="text-xs text-slate-500">of final grade</span>
-            </div>
+            <span className="text-slate-600 text-xs shrink-0">of final grade</span>
           </div>
         ))}
       </div>
-
-      {/* Footer note */}
-      <div className="px-5 py-3 bg-slate-900/40 border-t border-slate-700/50">
-        <p className="text-slate-500 text-xs">
-          Final grade = weighted average of all categories above.
-        </p>
-      </div>
+      <p className="text-xs text-slate-600 px-5 py-3 border-t border-slate-700/50">Final grade = weighted average of all categories above.</p>
     </div>
   );
 }
 
-// ── Main Page ─────────────────────────────────────────────────────────────────
-export default function GradesPage() {
+// ═══════════════════════════════════════════════════════════════════════════════
+// INSTRUCTOR GRADEBOOK VIEW
+// ═══════════════════════════════════════════════════════════════════════════════
+interface StudentRow {
+  email: string;
+  firstName: string;
+  lastName: string;
+  grades: Record<string, { points: number; maxPoints: number }>;
+}
+interface RubricCat { id: string; name: string; weight: number; }
+
+function InstructorGradebook() {
+  const [course, setCourse]       = useState(COURSES[0].id);
+  const [rubric, setRubric]       = useState<RubricCat[]>([]);
+  const [students, setStudents]   = useState<StudentRow[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState('');
+
+  async function load(courseId: string) {
+    setLoading(true); setError('');
+    try {
+      const [rRes, gRes] = await Promise.all([
+        fetch(`/api/instructor/rubric?courseId=${courseId}`),
+        fetch(`/api/instructor/grades?courseId=${courseId}`),
+      ]);
+      if (rRes.ok) {
+        const d = await rRes.json();
+        setRubric(d.categories ?? DEFAULT_RUBRICS[courseId]?.categories ?? []);
+      }
+      if (gRes.ok) {
+        const d = await gRes.json();
+        setStudents((d.students ?? []).map((s: any) => ({
+          email: s.email,
+          firstName: s.firstName ?? s.email,
+          lastName: s.lastName ?? '',
+          grades: Object.fromEntries(
+            Object.entries(s.grades ?? {}).map(([k, v]: [string, any]) => [k, { points: v.points ?? 0, maxPoints: v.maxPoints ?? 0 }])
+          ),
+        })));
+      } else {
+        const t = await gRes.text().catch(() => '');
+        setError(`API ${gRes.status}: ${t}`);
+      }
+    } catch (e) { setError(`${e}`); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(course); }, [course]);
+
+  const currentCourse = COURSES.find(c => c.id === course);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
+            <GraduationCap className="w-6 h-6 text-blue-400" />
+            Gradebook
+          </h1>
+          <p className="text-slate-400 text-sm mt-1">Read-only view of all enrolled students per course</p>
+        </div>
+        <button onClick={() => load(course)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        </button>
+      </div>
+
+      {/* Course tabs */}
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        {COURSES.map(c => (
+          <button key={c.id} onClick={() => setCourse(c.id)}
+            className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'}`}
+          >
+            {c.label.split('—')[0].trim()}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
+          <span className="text-slate-400">Loading gradebook…</span>
+        </div>
+      ) : error ? (
+        <div className="p-6 text-center space-y-2">
+          <p className="text-red-400 text-sm">⚠ {error}</p>
+          <button onClick={() => load(course)} className="px-3 py-1.5 text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg">Retry</button>
+        </div>
+      ) : students.length === 0 ? (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center">
+          <Users className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+          <p className="text-slate-400 font-medium">No students enrolled in {currentCourse?.label?.split('—')[0].trim() ?? course}</p>
+          <p className="text-slate-600 text-sm mt-1">Students must activate an enrollment code to appear here.</p>
+        </div>
+      ) : (
+        <>
+          {/* Stats strip */}
+          <div className="flex gap-3 flex-wrap">
+            {[
+              { label: 'Students', value: students.length },
+              { label: 'Categories', value: rubric.length },
+              { label: 'Graded entries', value: students.reduce((s, st) => s + Object.values(st.grades).filter(g => g.maxPoints > 0).length, 0) },
+            ].map(stat => (
+              <div key={stat.label} className="flex-1 min-w-28 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-center">
+                <p className="text-2xl font-black text-slate-100">{stat.value}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{stat.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden md:block bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-max">
+                <thead>
+                  <tr className="border-b border-slate-700/60 bg-slate-900/60">
+                    <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3 min-w-48">Student</th>
+                    {rubric.map((cat, i) => (
+                      <th key={cat.id} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 min-w-36">
+                        <span className={`inline-block w-2 h-2 rounded-full mr-1.5 ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]}`} />
+                        {cat.name.split(' ').slice(0, 2).join(' ')}
+                        <span className="text-slate-600 ml-1 normal-case font-normal">({cat.weight}%)</span>
+                      </th>
+                    ))}
+                    <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 min-w-28">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700/40">
+                  {students.map(s => {
+                    const pct = computeWeightedPct(s.grades, rubric);
+                    const g = letterGrade(pct);
+                    const hasAny = rubric.some(cat => (s.grades[cat.id]?.maxPoints ?? 0) > 0);
+                    return (
+                      <tr key={s.email} className="hover:bg-slate-700/20 transition-colors">
+                        <td className="px-5 py-3">
+                          <p className="text-slate-100 font-semibold text-sm">{s.firstName} {s.lastName}</p>
+                          <p className="text-slate-500 text-xs font-mono truncate max-w-44">{s.email}</p>
+                        </td>
+                        {rubric.map((cat, i) => {
+                          const grade = s.grades[cat.id];
+                          const pts = grade?.points ?? 0;
+                          const max = grade?.maxPoints ?? 0;
+                          const catPct = max > 0 ? Math.round((pts / max) * 100) : null;
+                          return (
+                            <td key={cat.id} className="px-4 py-3">
+                              {max > 0 ? (
+                                <div className="space-y-1.5">
+                                  <p className="text-slate-200 text-sm font-mono">{pts}<span className="text-slate-500">/{max}</span></p>
+                                  <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden w-20">
+                                    <div className={`h-full rounded-full ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]} opacity-80`}
+                                      style={{ width: `${catPct}%`, transition: 'width 0.8s ease' }} />
+                                  </div>
+                                  <p className="text-xs text-slate-500">{catPct}%</p>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-slate-600 italic">—</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className="px-4 py-3">
+                          {hasAny ? (
+                            <div className="flex items-center gap-2">
+                              <span className={`text-lg font-black ${g.color}`}>{pct}%</span>
+                              <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${g.badge}`}>{g.letter}</span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-600 italic">No grades</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile cards */}
+          <div className="md:hidden space-y-3">
+            {students.map(s => {
+              const pct = computeWeightedPct(s.grades, rubric);
+              const g = letterGrade(pct);
+              const hasAny = rubric.some(cat => (s.grades[cat.id]?.maxPoints ?? 0) > 0);
+              return (
+                <div key={s.email} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+                  <div className="px-4 py-3 flex items-center justify-between border-b border-slate-700/50">
+                    <div>
+                      <p className="text-slate-100 font-semibold text-sm">{s.firstName} {s.lastName}</p>
+                      <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                    </div>
+                    {hasAny ? (
+                      <span className={`text-sm font-bold px-2.5 py-1 rounded-full border ${g.badge}`}>{pct}% {g.letter}</span>
+                    ) : (
+                      <span className="text-xs text-slate-600 italic">No grades yet</span>
+                    )}
+                  </div>
+                  <div className="divide-y divide-slate-700/30">
+                    {rubric.map((cat, i) => {
+                      const grade = s.grades[cat.id];
+                      const pts = grade?.points ?? 0;
+                      const max = grade?.maxPoints ?? 0;
+                      const catPct = max > 0 ? Math.round((pts / max) * 100) : 0;
+                      return (
+                        <div key={cat.id} className="px-4 py-2.5">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs text-slate-400">{cat.name} <span className="text-slate-600">({cat.weight}%)</span></span>
+                            <span className="text-xs font-mono text-slate-300">{max > 0 ? `${pts}/${max} · ${catPct}%` : '—'}</span>
+                          </div>
+                          {max > 0 && (
+                            <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]}`}
+                                style={{ width: `${catPct}%` }} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Rubric reference */}
+          <RubricCard courseId={course} courseName={currentCourse?.label ?? course} />
+        </>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// STUDENT GRADE VIEW
+// ═══════════════════════════════════════════════════════════════════════════════
+interface CourseGrades {
+  courseId: string;
+  courseName: string;
+  categories: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number }[];
+}
+
+function StudentGradeView() {
   const { activeSection } = useAuthStore();
   const [courses, setCourses]           = useState<CourseGrades[]>([]);
   const [loading, setLoading]           = useState(true);
-  const [activeCourse, setActiveCourse] = useState<string>('');
+  const [activeCourse, setActiveCourse] = useState('');
 
   async function load() {
     setLoading(true);
     try {
       const r = await fetch('/api/student/grades');
       if (r.ok) {
-        const data = await r.json() as {
-          courses: {
-            courseId: string;
-            courseName: string;
-            rubric: { id: string; name: string; weight: number; description?: string }[];
-            grades: Record<string, { points: number; maxPoints: number; feedback: string; gradedAt: string }>;
-          }[]
-        };
+        const data = await r.json() as { courses: { courseId: string; courseName: string; rubric: { id: string; name: string; weight: number }[]; grades: Record<string, { points: number; maxPoints: number }> }[] };
         const transformed: CourseGrades[] = (data.courses ?? []).map(c => ({
           courseId: c.courseId,
           courseName: c.courseName,
-          categories: (c.rubric ?? []).map(cat => ({
-            id: cat.id,
-            name: cat.name,
-            weight: cat.weight,
+          categories: (c.rubric ?? DEFAULT_RUBRICS[c.courseId]?.categories ?? []).map(cat => ({
+            id: cat.id, name: cat.name, weight: cat.weight,
             earnedPoints: c.grades?.[cat.id]?.points ?? 0,
             maxPoints: c.grades?.[cat.id]?.maxPoints ?? 0,
           })),
         }));
         setCourses(transformed);
-        if (transformed.length > 0 && !activeCourse) {
-          setActiveCourse(transformed[0].courseId);
-        }
+        if (transformed.length > 0 && !activeCourse) setActiveCourse(transformed[0].courseId);
       }
-    } catch (e) {
-      console.error('Failed to load grades:', e);
-    } finally {
-      setLoading(false);
-    }
+    } catch (e) { console.error('Failed to load grades:', e); }
+    finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, [activeSection?.sectionId]);
 
-  // Resolve displayed course — fall back to first enrolled, then first default
-  const current   = courses.find(c => c.courseId === activeCourse) ?? courses[0];
-  const cats       = current?.categories ?? [];
-  const hasGrades  = cats.some(c => c.maxPoints > 0);
-  const pct        = hasGrades ? computeWeightedPct(cats) : 0;
-  const grade      = letterGrade(pct);
+  const current = courses.find(c => c.courseId === activeCourse) ?? courses[0];
+  const cats = current?.categories ?? [];
+  const hasGrades = cats.some(c => c.maxPoints > 0);
+  const pct = hasGrades ? computeWeightedPct(
+    Object.fromEntries(cats.map(c => [c.id, { points: c.earnedPoints, maxPoints: c.maxPoints }])),
+    cats.map(c => ({ id: c.id, weight: c.weight }))
+  ) : 0;
+  const grade = letterGrade(pct);
   const totalEarned = cats.reduce((s, c) => s + c.earnedPoints, 0);
   const totalMax    = cats.reduce((s, c) => s + c.maxPoints, 0);
 
-  // All courses to display rubrics for (enrolled courses or all defaults if none loaded)
-  const courseIds = courses.length > 0
-    ? courses.map(c => c.courseId)
-    : Object.keys(DEFAULT_RUBRICS);
+  // Fall back to default rubric cats if no courses loaded yet
+  const displayCourseId = activeCourse || Object.keys(DEFAULT_RUBRICS)[0];
+  const displayCats = cats.length > 0 ? cats : (DEFAULT_RUBRICS[displayCourseId]?.categories ?? []).map(cat => ({
+    ...cat, earnedPoints: 0, maxPoints: 0,
+  }));
+  const displayCourseName = current?.courseName ?? DEFAULT_RUBRICS[displayCourseId]?.name ?? 'Course';
 
-  const displayCourseId = activeCourse || courseIds[0] || '';
+  const courseIds = courses.length > 0 ? courses.map(c => c.courseId) : Object.keys(DEFAULT_RUBRICS);
 
   return (
     <div className="space-y-6">
@@ -224,31 +418,22 @@ export default function GradesPage() {
           </h1>
           <p className="text-slate-400 text-sm mt-1">Your weighted grade breakdown per rubric category</p>
         </div>
-        <button
-          onClick={load}
-          className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
-        >
+        <button onClick={load} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
-      {/* Course selector tabs (shown when enrolled in multiple) */}
+      {/* Course tabs */}
       {courseIds.length > 1 && (
         <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
-          {courseIds.map((id) => {
+          {courseIds.map(id => {
             const label = courses.find(c => c.courseId === id)?.courseName ?? DEFAULT_RUBRICS[id]?.name ?? id;
             return (
-              <button
-                key={id}
-                onClick={() => setActiveCourse(id)}
+              <button key={id} onClick={() => setActiveCourse(id)}
                 className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
-                  (activeCourse || courseIds[0]) === id
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
+                  (activeCourse || courseIds[0]) === id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
                 }`}
-              >
-                {label}
-              </button>
+              >{label}</button>
             );
           })}
         </div>
@@ -261,19 +446,12 @@ export default function GradesPage() {
         </div>
       ) : (
         <>
-          {/* ── Grade summary — ALWAYS shown (0 when no grades yet) ── */}
+          {/* ── Overall grade card ── */}
           <div className={`relative overflow-hidden bg-gradient-to-br ${hasGrades ? grade.bg : 'from-slate-800'} via-slate-800 rounded-2xl border border-slate-700 p-6`}>
-            <div
-              className="absolute inset-0 opacity-5 pointer-events-none"
-              style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }}
-            />
+            <div className="absolute inset-0 opacity-5 pointer-events-none"
+              style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
             <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-center md:gap-16">
-              <GaugeCircle
-                pct={pct}
-                ring={hasGrades ? grade.ring : '#334155'}
-                letter={hasGrades ? grade.letter : '—'}
-                letterColor={hasGrades ? grade.color : 'text-slate-500'}
-              />
+              <GaugeCircle pct={pct} ring={hasGrades ? grade.ring : '#334155'} letter={hasGrades ? grade.letter : '—'} letterColor={hasGrades ? grade.color : 'text-slate-500'} />
               <div className="flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start">
                 <div className="text-center md:text-left">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Weighted Avg</p>
@@ -281,21 +459,16 @@ export default function GradesPage() {
                 </div>
                 <div className="text-center md:text-left">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Points Earned</p>
-                  <p className="text-2xl font-black text-slate-100 mt-0.5">
-                    {totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span>
-                  </p>
+                  <p className="text-2xl font-black text-slate-100 mt-0.5">{totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span></p>
                 </div>
                 <div className="text-center md:text-left">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Graded</p>
                   <p className="text-2xl font-black text-slate-100 mt-0.5">
-                    {cats.filter(c => c.maxPoints > 0).length}
-                    <span className="text-slate-500 font-normal text-base">/{cats.length}</span>
+                    {displayCats.filter(c => c.maxPoints > 0).length}<span className="text-slate-500 font-normal text-base">/{displayCats.length}</span>
                   </p>
                 </div>
               </div>
             </div>
-
-            {/* Small info notice inside card when no grades yet */}
             {!hasGrades && (
               <div className="mt-4 flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-500/20 bg-amber-500/5 text-amber-400/80 text-xs">
                 <GraduationCap className="w-3.5 h-3.5 shrink-0" />
@@ -304,103 +477,92 @@ export default function GradesPage() {
             )}
           </div>
 
-          {/* ── Grade breakdown — ALWAYS shown ── */}
-          {cats.length > 0 && (
-            <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
-              <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-700">
-                <TrendingUp className="w-4 h-4 text-slate-400" />
-                <h3 className="font-semibold text-slate-100">Grade Breakdown</h3>
-              </div>
-
-              {/* Desktop table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-700/60">
-                      {['Category', 'Earned / Max', 'Weight', 'Contribution', 'Progress'].map(h => (
-                        <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-700/40">
-                    {cats.map(cat => {
-                      const catPct = cat.maxPoints > 0 ? Math.round((cat.earnedPoints / cat.maxPoints) * 100) : 0;
-                      const contribution = cat.maxPoints > 0
-                        ? ((cat.earnedPoints / cat.maxPoints) * cat.weight).toFixed(1)
-                        : '—';
-                      return (
-                        <tr key={cat.id} className="hover:bg-slate-700/20 transition-colors">
-                          <td className="px-5 py-3 text-slate-100 font-medium">{cat.name}</td>
-                          <td className="px-5 py-3 font-mono text-slate-300">
-                            {cat.earnedPoints}<span className="text-slate-500">/{cat.maxPoints}</span>
-                          </td>
-                          <td className="px-5 py-3">
-                            <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full border border-slate-600">{cat.weight}%</span>
-                          </td>
-                          <td className="px-5 py-3 text-slate-300 font-mono">{contribution}%</td>
-                          <td className="px-5 py-3 w-40">
-                            {cat.maxPoints > 0 ? (
-                              <div>
-                                <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-                                  <div className={`h-full rounded-full transition-all duration-700 ${categoryBarColor(catPct)}`} style={{ width: `${catPct}%` }} />
-                                </div>
-                                <span className="text-xs text-slate-500 mt-0.5 inline-block">{catPct}%</span>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-slate-600 italic">Not yet graded</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile card list */}
-              <div className="md:hidden divide-y divide-slate-700/40">
-                {cats.map(cat => {
-                  const catPct = cat.maxPoints > 0 ? Math.round((cat.earnedPoints / cat.maxPoints) * 100) : 0;
-                  const contribution = cat.maxPoints > 0
-                    ? ((cat.earnedPoints / cat.maxPoints) * cat.weight).toFixed(1)
-                    : '—';
-                  return (
-                    <div key={cat.id} className="px-5 py-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-100 font-medium text-sm">{cat.name}</span>
-                        <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full border border-slate-600">{cat.weight}%</span>
-                      </div>
-                      <p className="text-xs text-slate-400">
-                        <span className="text-slate-200 font-mono">{cat.earnedPoints}/{cat.maxPoints}</span> pts · Contributes <span className="text-slate-200">{contribution}%</span>
-                      </p>
-                      {cat.maxPoints > 0 ? (
-                        <div>
-                          <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full transition-all duration-700 ${categoryBarColor(catPct)}`} style={{ width: `${catPct}%` }} />
-                          </div>
-                          <span className="text-xs text-slate-500">{catPct}%</span>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-600 italic">Not yet graded</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+          {/* ── Category progress bars (ALWAYS visible) ── */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+            <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-700">
+              <TrendingUp className="w-4 h-4 text-slate-400" />
+              <h3 className="font-semibold text-slate-100">Grade Breakdown</h3>
             </div>
-          )}
 
-          {/* ── Course Rubric (ALWAYS visible) ── */}
-          <RubricCard
-            courseId={displayCourseId}
-            courseName={
-              courses.find(c => c.courseId === displayCourseId)?.courseName
-              ?? DEFAULT_RUBRICS[displayCourseId]?.name
-              ?? 'Course Rubric'
-            }
-          />
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-700/60">
+                    {['Category', 'Earned / Max', 'Weight', 'Contribution', 'Progress'].map(h => (
+                      <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700/40">
+                  {displayCats.map((cat, i) => {
+                    const catPct = cat.maxPoints > 0 ? Math.round((cat.earnedPoints / cat.maxPoints) * 100) : 0;
+                    const contrib = cat.maxPoints > 0 ? ((cat.earnedPoints / cat.maxPoints) * cat.weight).toFixed(1) : '—';
+                    return (
+                      <tr key={cat.id} className="hover:bg-slate-700/20 transition-colors">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]}`} />
+                            <span className="text-slate-100 font-medium">{cat.name}</span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 font-mono text-slate-300">{cat.earnedPoints}<span className="text-slate-500">/{cat.maxPoints}</span></td>
+                        <td className="px-5 py-3"><span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full border border-slate-600">{cat.weight}%</span></td>
+                        <td className="px-5 py-3 text-slate-300 font-mono">{contrib}{contrib !== '—' ? '%' : ''}</td>
+                        <td className="px-5 py-3 w-44">
+                          <div className="h-2.5 bg-slate-700 rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full transition-all duration-700 ${cat.maxPoints > 0 ? RUBRIC_COLORS[i % RUBRIC_COLORS.length] : 'bg-slate-600'}`}
+                              style={{ width: cat.maxPoints > 0 ? `${catPct}%` : '0%' }} />
+                          </div>
+                          <span className="text-xs text-slate-500 mt-0.5 inline-block">{cat.maxPoints > 0 ? `${catPct}%` : 'Not yet graded'}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile: large progress bars */}
+            <div className="md:hidden divide-y divide-slate-700/40">
+              {displayCats.map((cat, i) => {
+                const catPct = cat.maxPoints > 0 ? Math.round((cat.earnedPoints / cat.maxPoints) * 100) : 0;
+                return (
+                  <div key={cat.id} className="px-4 py-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2.5 h-2.5 rounded-full ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]}`} />
+                        <span className="text-slate-100 font-medium text-sm">{cat.name}</span>
+                      </div>
+                      <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full border border-slate-600">{cat.weight}%</span>
+                    </div>
+                    <div className="h-3 bg-slate-700 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full transition-all duration-700 ${cat.maxPoints > 0 ? RUBRIC_COLORS[i % RUBRIC_COLORS.length] : 'bg-slate-600'}`}
+                        style={{ width: cat.maxPoints > 0 ? `${catPct}%` : '0%' }} />
+                    </div>
+                    <div className="flex justify-between mt-1.5">
+                      <span className="text-xs text-slate-500">{cat.maxPoints > 0 ? `${cat.earnedPoints} / ${cat.maxPoints} pts` : 'Not yet graded'}</span>
+                      {cat.maxPoints > 0 && <span className={`text-xs font-bold ${barColor(catPct).replace('bg-', 'text-')}`}>{catPct}%</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Rubric reference */}
+          <RubricCard courseId={displayCourseId} courseName={displayCourseName} />
         </>
       )}
     </div>
   );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN PAGE — role-aware
+// ═══════════════════════════════════════════════════════════════════════════════
+export default function GradesPage() {
+  const { user } = useAuthStore();
+  if (user?.role === 'instructor') return <InstructorGradebook />;
+  return <StudentGradeView />;
 }
