@@ -492,8 +492,30 @@ function GradesTab() {
         fetch(`/api/instructor/rubric?courseId=${courseId}`),
         fetch(`/api/instructor/grades?courseId=${courseId}`),
       ]);
-      if (rRes.ok) setRubric(await rRes.json());
-      if (gRes.ok) setStudents(await gRes.json());
+      if (rRes.ok) {
+        const rData = await rRes.json();
+        // API returns { categories: RubricCat[] }
+        setRubric(rData.categories ?? []);
+      }
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        // API returns { students: [{email, firstName, lastName, username, grades: {catId: {points, maxPoints, ...}}}] }
+        // Transform to StudentGradeRow shape (earned/max)
+        const rows: StudentGradeRow[] = (gData.students ?? []).map((s: any) => ({
+          email: s.email,
+          firstName: s.firstName,
+          lastName: s.lastName,
+          username: s.username,
+          grades: Object.fromEntries(
+            Object.entries(s.grades ?? {}).map(([catId, g]: [string, any]) => [
+              catId, { earned: g.points ?? 0, max: g.maxPoints ?? 0 }
+            ])
+          ),
+        }));
+        setStudents(rows);
+      }
+    } catch (e) {
+      console.error('Failed to load grades data:', e);
     } finally { setLoading(false); }
   }
 
@@ -534,7 +556,8 @@ function GradesTab() {
       await fetch('/api/instructor/set-grade', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: course, email, categoryId: catId, earned, max }),
+        // API expects points/maxPoints, not earned/max
+        body: JSON.stringify({ courseId: course, email, categoryId: catId, points: earned, maxPoints: max }),
       });
     } finally { setSavingGrade(null); }
   }
@@ -1077,7 +1100,13 @@ function QuizzesTab() {
     setLoading(true);
     try {
       const r = await fetch(`/api/instructor/quizzes?courseId=${courseId}`);
-      if (r.ok) setQuizzes(await r.json());
+      if (r.ok) {
+        const data = await r.json();
+        // API returns { quizzes: QuizListItem[] }
+        setQuizzes(data.quizzes ?? []);
+      }
+    } catch (e) {
+      console.error('Failed to load quizzes:', e);
     } finally { setLoading(false); }
   }
 

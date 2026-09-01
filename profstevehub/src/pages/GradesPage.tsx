@@ -73,20 +73,6 @@ function GaugeCircle({ pct, ring, letter, letterColor }: { pct: number; ring: st
 }
 
 // ── Empty State ───────────────────────────────────────────────────────────────
-function EmptyGrades() {
-  return (
-    <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-      <div className="w-20 h-20 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center">
-        <GraduationCap className="w-10 h-10 text-slate-600" />
-      </div>
-      <div>
-        <p className="text-slate-300 font-semibold text-lg">No grades recorded yet</p>
-        <p className="text-slate-500 text-sm mt-1">Your instructor has not entered any grades for this course yet.</p>
-        <p className="text-slate-600 text-xs mt-2">Check back after assignments and exams are graded.</p>
-      </div>
-    </div>
-  );
-}
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function GradesPage() {
@@ -185,42 +171,48 @@ export default function GradesPage() {
           <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
           <span className="text-slate-400">Loading grades…</span>
         </div>
-      ) : !current || !hasGrades ? (
-        <EmptyGrades />
       ) : (
         <>
-          {/* Gauge Card */}
-          <div className={`relative overflow-hidden bg-gradient-to-br ${grade.bg} via-slate-800 rounded-2xl border border-slate-700 p-6`}>
-            <div
-              className="absolute inset-0 opacity-5 pointer-events-none"
-              style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }}
-            />
-            <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-center md:gap-16">
-              <GaugeCircle pct={pct} ring={grade.ring} letter={grade.letter} letterColor={grade.color} />
-              <div className="flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start">
-                <div className="text-center md:text-left">
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Weighted Avg</p>
-                  <p className={`text-2xl font-black ${grade.color} mt-0.5`}>{pct}%</p>
-                </div>
-                <div className="text-center md:text-left">
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Points Earned</p>
-                  <p className="text-2xl font-black text-slate-100 mt-0.5">
-                    {totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span>
-                  </p>
-                </div>
-                <div className="text-center md:text-left">
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Categories</p>
-                  <p className="text-2xl font-black text-slate-100 mt-0.5">
-                    {cats.filter((c) => c.maxPoints > 0).length}
-                    <span className="text-slate-500 font-normal text-base">/{cats.length}</span>
-                  </p>
+          {/* Gauge Card — only when grades have been entered */}
+          {hasGrades ? (
+            <div className={`relative overflow-hidden bg-gradient-to-br ${grade.bg} via-slate-800 rounded-2xl border border-slate-700 p-6`}>
+              <div
+                className="absolute inset-0 opacity-5 pointer-events-none"
+                style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+              />
+              <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-center md:gap-16">
+                <GaugeCircle pct={pct} ring={grade.ring} letter={grade.letter} letterColor={grade.color} />
+                <div className="flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start">
+                  <div className="text-center md:text-left">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Weighted Avg</p>
+                    <p className={`text-2xl font-black ${grade.color} mt-0.5`}>{pct}%</p>
+                  </div>
+                  <div className="text-center md:text-left">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Points Earned</p>
+                    <p className="text-2xl font-black text-slate-100 mt-0.5">
+                      {totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span>
+                    </p>
+                  </div>
+                  <div className="text-center md:text-left">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Categories</p>
+                    <p className="text-2xl font-black text-slate-100 mt-0.5">
+                      {cats.filter((c) => c.maxPoints > 0).length}
+                      <span className="text-slate-500 font-normal text-base">/{cats.length}</span>
+                    </p>
+                  </div>
                 </div>
               </div>
+              {current && (
+                <p className="text-center text-xs text-slate-500 mt-4">{current.courseName}</p>
+              )}
             </div>
-            {current && (
-              <p className="text-center text-xs text-slate-500 mt-4">{current.courseName}</p>
-            )}
-          </div>
+          ) : (
+            /* No grades yet — show notice but still display rubric below */
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-sm">
+              <GraduationCap className="w-5 h-5 shrink-0" />
+              <span>No grades recorded yet — your instructor will enter grades as the semester progresses.</span>
+            </div>
+          )}
 
           {/* Category Breakdown */}
           <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
