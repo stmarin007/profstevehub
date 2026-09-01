@@ -100,12 +100,33 @@ export default function GradesPage() {
     try {
       const r = await fetch('/api/student/grades');
       if (r.ok) {
-        const data: CourseGrades[] = await r.json();
-        setCourses(data);
-        if (data.length > 0 && !activeCourse) {
-          setActiveCourse(data[0].courseId);
+        const data = await r.json() as {
+          courses: {
+            courseId: string;
+            courseName: string;
+            rubric: { id: string; name: string; weight: number; description?: string }[];
+            grades: Record<string, { points: number; maxPoints: number; feedback: string; gradedAt: string }>;
+          }[]
+        };
+        // Merge rubric categories with grade entries into the CourseGrades shape the UI expects
+        const transformed: CourseGrades[] = (data.courses ?? []).map(c => ({
+          courseId: c.courseId,
+          courseName: c.courseName,
+          categories: (c.rubric ?? []).map(cat => ({
+            id: cat.id,
+            name: cat.name,
+            weight: cat.weight,
+            earnedPoints: c.grades?.[cat.id]?.points ?? 0,
+            maxPoints: c.grades?.[cat.id]?.maxPoints ?? 0,
+          })),
+        }));
+        setCourses(transformed);
+        if (transformed.length > 0 && !activeCourse) {
+          setActiveCourse(transformed[0].courseId);
         }
       }
+    } catch (e) {
+      console.error('Failed to load grades:', e);
     } finally {
       setLoading(false);
     }

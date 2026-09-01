@@ -92,15 +92,38 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     setSubmit(true);
     setConfirm(false);
     try {
+      // Convert answers: for MC answers stored as numbers, send as string index
+      const apiAnswers: Record<string, string> = {};
+      for (const [qId, val] of Object.entries(answers)) {
+        apiAnswers[qId] = String(val);
+      }
       const r = await fetch('/api/student/submit-quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quizId: quiz.id, answers }),
+        body: JSON.stringify({ quizId: quiz.id, courseId: quiz.courseId, answers: apiAnswers }),
       });
       if (r.ok) {
-        const data: SubmitResult = await r.json();
-        setResult(data);
+        // API returns: { score, maxScore, results: { [questionId]: { correct, correctAnswer, explanation, type } } }
+        const data = await r.json() as {
+          score: number; maxScore: number;
+          results: Record<string, { correct: boolean; correctAnswer: string; explanation?: string; type: string }>;
+        };
+        // Transform to the SubmitResult shape the UI uses
+        const transformed: SubmitResult = {
+          score: data.score,
+          maxScore: data.maxScore,
+          answers: Object.entries(data.results).map(([questionId, res]) => ({
+            questionId,
+            correct: res.correct,
+            selected: answers[questionId] ?? null,
+            correctAnswer: res.type === 'multiple-choice' ? Number(res.correctAnswer) : res.correctAnswer,
+            explanation: res.explanation,
+          })),
+        };
+        setResult(transformed);
       }
+    } catch (e) {
+      console.error('Submit failed:', e);
     } finally {
       setSubmit(false);
     }
@@ -381,11 +404,52 @@ export default function QuizzesPage() {
   const [loading, setLoading] = useState(true);
   const [active, setActive]   = useState<Quiz | null>(null);
 
+  const COURSE_NAMES: Record<string, string> = {
+    'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
+    'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+  };
+
   async function load() {
     setLoading(true);
     try {
       const r = await fetch('/api/student/quizzes');
-      if (r.ok) setQuizzes(await r.json());
+      if (r.ok) {
+        const data = await r.json() as {
+          quizzes: {
+            quizId: string; courseId: string; title: string; description?: string;
+            availableFrom: string; availableTo: string;
+            questions: { id: string; type: string; text: string; imageUrl?: string; options?: string[]; points: number; explanation?: string }[];
+            submitted: boolean; score?: number; maxScore?: number; submittedAt?: string; isOpen: boolean;
+          }[]
+        };
+        const now = new Date().toISOString();
+        const transformed: Quiz[] = (data.quizzes ?? []).map(q => {
+          let status: QuizStatus = 'upcoming';
+          if (q.submitted) status = 'submitted';
+          else if (q.isOpen) status = 'open';
+          else if (q.availableTo && now > q.availableTo) status = 'closed';
+          const questions: QuizQuestion[] = (q.questions ?? []).map(qst => ({
+            ...qst,
+            type: qst.type === 'multiple-choice' ? 'multiple_choice' : 'text_input',
+          } as QuizQuestion));
+          return {
+            id: q.quizId,
+            courseId: q.courseId,
+            courseName: COURSE_NAMES[q.courseId] ?? q.courseId,
+            title: q.title,
+            description: q.description,
+            availableFrom: q.availableFrom,
+            availableTo: q.availableTo,
+            status,
+            totalPoints: questions.reduce((s, qst) => s + (qst.points ?? 0), 0),
+            questions,
+            submission: q.submitted ? { score: q.score ?? 0, maxScore: q.maxScore ?? 0, submittedAt: q.submittedAt ?? '' } : undefined,
+          };
+        });
+        setQuizzes(transformed);
+      }
+    } catch (e) {
+      console.error('Failed to load quizzes:', e);
     } finally {
       setLoading(false);
     }
