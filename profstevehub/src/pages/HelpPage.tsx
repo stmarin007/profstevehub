@@ -84,7 +84,7 @@ function FAQItem({ item }: { item: typeof FAQ[0] }) {
 
 export default function HelpPage() {
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-3xl">
+    <div className="p-4 md:p-6 space-y-6">
       <div className="flex items-center gap-3">
         <HelpCircle className="w-6 h-6 text-blue-400" />
         <div>

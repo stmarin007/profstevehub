@@ -235,7 +235,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
       </div>
 
       {/* Question */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 max-w-2xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto p-4 md:p-8 w-full">
         <div className="space-y-5">
           <div>
             <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-2">
@@ -291,7 +291,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
       </div>
 
       {/* Bottom buttons */}
-      <div className="shrink-0 border-t border-slate-800 bg-slate-900 px-4 py-4 flex items-center justify-between gap-3 max-w-2xl mx-auto w-full">
+      <div className="shrink-0 border-t border-slate-800 bg-slate-900 px-4 py-4 flex items-center justify-between gap-3 w-full">
         <button
           onClick={() => setCurrent((c) => Math.max(0, c - 1))}
           disabled={current === 0}
