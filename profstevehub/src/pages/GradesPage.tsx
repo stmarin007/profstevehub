@@ -261,45 +261,51 @@ export default function GradesPage() {
         </div>
       ) : (
         <>
-          {/* ── Grade summary (only when grades exist) ── */}
-          {hasGrades ? (
-            <div className={`relative overflow-hidden bg-gradient-to-br ${grade.bg} via-slate-800 rounded-2xl border border-slate-700 p-6`}>
-              <div
-                className="absolute inset-0 opacity-5 pointer-events-none"
-                style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+          {/* ── Grade summary — ALWAYS shown (0 when no grades yet) ── */}
+          <div className={`relative overflow-hidden bg-gradient-to-br ${hasGrades ? grade.bg : 'from-slate-800'} via-slate-800 rounded-2xl border border-slate-700 p-6`}>
+            <div
+              className="absolute inset-0 opacity-5 pointer-events-none"
+              style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+            />
+            <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-center md:gap-16">
+              <GaugeCircle
+                pct={pct}
+                ring={hasGrades ? grade.ring : '#334155'}
+                letter={hasGrades ? grade.letter : '—'}
+                letterColor={hasGrades ? grade.color : 'text-slate-500'}
               />
-              <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-center md:gap-16">
-                <GaugeCircle pct={pct} ring={grade.ring} letter={grade.letter} letterColor={grade.color} />
-                <div className="flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start">
-                  <div className="text-center md:text-left">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Weighted Avg</p>
-                    <p className={`text-2xl font-black ${grade.color} mt-0.5`}>{pct}%</p>
-                  </div>
-                  <div className="text-center md:text-left">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Points Earned</p>
-                    <p className="text-2xl font-black text-slate-100 mt-0.5">
-                      {totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span>
-                    </p>
-                  </div>
-                  <div className="text-center md:text-left">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Categories</p>
-                    <p className="text-2xl font-black text-slate-100 mt-0.5">
-                      {cats.filter(c => c.maxPoints > 0).length}
-                      <span className="text-slate-500 font-normal text-base">/{cats.length}</span>
-                    </p>
-                  </div>
+              <div className="flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start">
+                <div className="text-center md:text-left">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Weighted Avg</p>
+                  <p className={`text-2xl font-black mt-0.5 ${hasGrades ? grade.color : 'text-slate-500'}`}>{pct}%</p>
+                </div>
+                <div className="text-center md:text-left">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Points Earned</p>
+                  <p className="text-2xl font-black text-slate-100 mt-0.5">
+                    {totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span>
+                  </p>
+                </div>
+                <div className="text-center md:text-left">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Graded</p>
+                  <p className="text-2xl font-black text-slate-100 mt-0.5">
+                    {cats.filter(c => c.maxPoints > 0).length}
+                    <span className="text-slate-500 font-normal text-base">/{cats.length}</span>
+                  </p>
                 </div>
               </div>
             </div>
-          ) : (
-            <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-sm">
-              <GraduationCap className="w-5 h-5 shrink-0" />
-              <span>No grades recorded yet — your instructor will enter grades as the semester progresses.</span>
-            </div>
-          )}
 
-          {/* ── Detailed grade breakdown (only when grades exist) ── */}
-          {hasGrades && cats.length > 0 && (
+            {/* Small info notice inside card when no grades yet */}
+            {!hasGrades && (
+              <div className="mt-4 flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-500/20 bg-amber-500/5 text-amber-400/80 text-xs">
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                <span>No grades recorded yet — your instructor will enter grades as the semester progresses.</span>
+              </div>
+            )}
+          </div>
+
+          {/* ── Grade breakdown — ALWAYS shown ── */}
+          {cats.length > 0 && (
             <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
               <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-700">
                 <TrendingUp className="w-4 h-4 text-slate-400" />
