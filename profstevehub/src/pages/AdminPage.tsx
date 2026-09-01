@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle, Download, Layers, Zap } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
 import ScheduleEditor from '../components/admin/ScheduleEditor';
@@ -80,7 +80,6 @@ function StatCard({ label, value, sub, color }: { label: string; value: string |
   );
 }
 
-// ── Enrollment Codes Tab ─────────────────────────────────────────────────────
 function CodesTab() {
   const [codes, setCodes]           = useState<Code[]>([]);
   const [students, setStudents]     = useState<Student[]>([]);
@@ -89,6 +88,13 @@ function CodesTab() {
   const [copied, setCopied]         = useState<string | null>(null);
   const [filter, setFilter]         = useState('all');
   const [showPicker, setShowPicker] = useState(false);
+
+  // Bulk generate state
+  const [showBulk, setShowBulk]         = useState(false);
+  const [bulkCourse, setBulkCourse]     = useState(COURSES[0].id);
+  const [bulkCount, setBulkCount]       = useState(10);
+  const [bulkGenerating, setBulkGenerating] = useState(false);
+  const [lastBulk, setLastBulk]         = useState<Code[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,6 +127,42 @@ function CodesTab() {
         setCodes((prev) => [newCode, ...prev]);
       }
     } finally { setGenerating(null); }
+  }
+
+  async function generateBulk() {
+    if (bulkCount < 1 || bulkCount > 100) return;
+    setBulkGenerating(true);
+    try {
+      const r = await fetch('/api/instructor/codes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: bulkCourse, count: bulkCount }),
+      });
+      if (r.ok) {
+        const data = await r.json() as { codes: Code[] };
+        setLastBulk(data.codes ?? []);
+        setCodes((prev) => [...(data.codes ?? []), ...prev]);
+      }
+    } finally { setBulkGenerating(false); }
+  }
+
+  function exportCSV(list: Code[], filename: string) {
+    const header = 'Code,Course,Status,Expires,Used By\n';
+    const rows = list.map((c) => {
+      const status = codeStatus(c);
+      const student = c.usedBy ? studentByEmail.get(c.usedBy) : null;
+      const usedByName = student ? `${student.firstName} ${student.lastName}` : (c.usedBy ?? '');
+      const expires = new Date(c.expiresAt).toLocaleDateString();
+      const course = c.courseName.replace(/,/g, '');
+      return `${c.rowKey},"${course}",${status},${expires},"${usedByName}"`;
+    }).join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function copy(code: string) {
@@ -167,20 +209,37 @@ function CodesTab() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 relative">
+        <div className="flex items-center gap-2 flex-wrap">
           <button onClick={load} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          {/* Generate dropdown */}
+          {/* Export all filtered codes as CSV */}
+          {filtered.length > 0 && (
+            <button
+              onClick={() => exportCSV(filtered, `enrollment-codes-${filter}-${new Date().toISOString().slice(0,10)}.csv`)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-700 hover:bg-emerald-600 text-white transition-colors">
+              <Download className="w-4 h-4" />
+              Export CSV
+            </button>
+          )}
+
+          {/* Bulk generate toggle */}
+          <button
+            onClick={() => { setShowBulk((v) => !v); setLastBulk([]); }}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${showBulk ? 'bg-purple-700 hover:bg-purple-600 text-white' : 'bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300'}`}>
+            <Layers className="w-4 h-4" />
+            Bulk Generate
+          </button>
+
+          {/* Generate single code dropdown */}
           <div className="relative">
             <button
               onClick={() => setShowPicker((v) => !v)}
               disabled={generating !== null}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white transition-colors"
-            >
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white transition-colors">
               {generating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              Generate New Code
+              New Code
             </button>
             {showPicker && (
               <div className="absolute right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-xl shadow-xl z-20 overflow-hidden min-w-64">
@@ -197,6 +256,71 @@ function CodesTab() {
           </div>
         </div>
       </div>
+
+      {/* ── Bulk Generate Panel ─────────────────────────────── */}
+      {showBulk && (
+        <div className="bg-slate-900 border border-purple-500/30 rounded-xl p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-purple-400" />
+            <p className="text-sm font-semibold text-purple-300">Bulk Generate Enrollment Codes</p>
+          </div>
+          <div className="flex flex-wrap gap-4 items-end">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Course</label>
+              <select value={bulkCourse} onChange={(e) => setBulkCourse(e.target.value)}
+                className="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500">
+                {COURSES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Quantity (1–100)</label>
+              <input type="number" min={1} max={100} value={bulkCount}
+                onChange={(e) => setBulkCount(Math.min(100, Math.max(1, Number(e.target.value))))}
+                className="w-24 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500" />
+            </div>
+            <button onClick={generateBulk} disabled={bulkGenerating}
+              className="flex items-center gap-2 px-5 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg text-sm font-semibold transition-colors">
+              {bulkGenerating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+              {bulkGenerating ? `Generating ${bulkCount} codes…` : `Generate ${bulkCount} Codes`}
+            </button>
+          </div>
+
+          {/* Generated result */}
+          {lastBulk.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-emerald-400 font-medium">✓ {lastBulk.length} codes generated successfully</p>
+                <button
+                  onClick={() => exportCSV(lastBulk, `bulk-codes-${bulkCourse}-${new Date().toISOString().slice(0,10)}.csv`)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold transition-colors">
+                  <Download className="w-3.5 h-3.5" />
+                  Download CSV
+                </button>
+              </div>
+              <div className="rounded-lg border border-slate-700 overflow-hidden max-h-60 overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-800 sticky top-0">
+                    <tr>
+                      {['Code', 'Course', 'Expires'].map(h => (
+                        <th key={h} className="text-left text-slate-500 font-semibold uppercase tracking-wider px-3 py-2">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {lastBulk.map((c) => (
+                      <tr key={c.rowKey} className="bg-slate-900 hover:bg-slate-800/50">
+                        <td className="px-3 py-2 font-mono text-cyan-400">{c.rowKey}</td>
+                        <td className="px-3 py-2 text-slate-400">{c.courseName?.split('—')[0]?.trim()}</td>
+                        <td className="px-3 py-2 text-slate-500">{new Date(c.expiresAt).toLocaleDateString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3">

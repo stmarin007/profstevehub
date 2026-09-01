@@ -33,31 +33,46 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       return { status: 200, jsonBody: codes };
     }
 
-    // POST — generate a new code
+    // POST — generate a new code (or bulk if count > 1)
     if (req.method === 'POST') {
-      const body = await req.json() as { courseId?: string };
+      const body = await req.json() as { courseId?: string; count?: number };
       const { courseId } = body;
+      const n = Math.min(Math.max(1, Math.floor(Number(body.count ?? 1))), 100);
 
       if (!courseId || !COURSES[courseId]) {
         return { status: 400, jsonBody: { error: 'Invalid course ID' } };
       }
 
-      const code      = generateEnrollmentCode(COURSE_PREFIXES[courseId]);
       const now       = new Date();
       const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-      const enrollmentCode: EnrollmentCode = {
-        partitionKey: 'codes',
-        rowKey: code,
-        courseId,
-        courseName: COURSES[courseId],
-        createdBy: user.email,
-        used: false,
-        expiresAt,
-        createdAt: now.toISOString(),
-      };
-      await codesTable().createEntity(enrollmentCode);
-      return { status: 201, jsonBody: enrollmentCode };
+      if (n === 1) {
+        // Original single-code behavior (backward compat)
+        const code = generateEnrollmentCode(COURSE_PREFIXES[courseId]);
+        const enrollmentCode: EnrollmentCode = {
+          partitionKey: 'codes', rowKey: code, courseId,
+          courseName: COURSES[courseId], createdBy: user.email,
+          used: false, expiresAt, createdAt: now.toISOString(),
+        };
+        await codesTable().createEntity(enrollmentCode);
+        return { status: 201, jsonBody: enrollmentCode };
+      }
+
+      // Bulk generation — sequential to avoid Azure rate limits
+      const generatedCodes: EnrollmentCode[] = [];
+      for (let i = 0; i < n; i++) {
+        const code = generateEnrollmentCode(COURSE_PREFIXES[courseId]);
+        const enrollmentCode: EnrollmentCode = {
+          partitionKey: 'codes', rowKey: code, courseId,
+          courseName: COURSES[courseId], createdBy: user.email,
+          used: false, expiresAt, createdAt: new Date().toISOString(),
+        };
+        try {
+          await codesTable().createEntity(enrollmentCode);
+          generatedCodes.push(enrollmentCode);
+        } catch { /* skip rare collision */ }
+      }
+      return { status: 201, jsonBody: { codes: generatedCodes } };
     }
 
     // DELETE — remove a code (read code from body, not query string)
