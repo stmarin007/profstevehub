@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Megaphone, RefreshCw } from 'lucide-react';
+import { Plus, Trash2, Megaphone, RefreshCw, Clock } from 'lucide-react';
 import { formatDate } from '../../lib';
+import { useAuthStore } from '../../store';
 
 const SECTION_OPTIONS = [
   { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
@@ -22,21 +23,29 @@ interface ApiAnnouncement {
   publishAt: string;
 }
 
+function nowLocal() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export default function AnnouncementEditor() {
+  const { instructorView } = useAuthStore();
   const [announcements, setAnnouncements] = useState<ApiAnnouncement[]>([]);
-  const [loading, setLoading]     = useState(true);
-  const [adding, setAdding]       = useState(false);
+  const [loading, setLoading]       = useState(true);
+  const [adding, setAdding]         = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [deleteId, setDeleteId]   = useState<string | null>(null);
-  const [deleting, setDeleting]   = useState<string | null>(null);
-  const [filterSection, setFilterSection] = useState('all');
+  const [deleteId, setDeleteId]     = useState<string | null>(null);
+  const [deleting, setDeleting]     = useState<string | null>(null);
+
+  const defaultCourse = instructorView !== 'all' ? instructorView : SECTION_OPTIONS[0].sectionId;
 
   const [form, setForm] = useState({
-    courseId:   SECTION_OPTIONS[0].sectionId,
+    courseId:   defaultCourse,
     title:      '',
     body:       '',
     importance: 'info',
-    publishAt:  new Date().toISOString().slice(0, 16),
+    publishAt:  nowLocal(),
   });
 
   async function load() {
@@ -47,7 +56,12 @@ export default function AnnouncementEditor() {
     } finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [instructorView]);
+
+  // Sync form courseId when VIEWING tab changes
+  useEffect(() => {
+    setForm((f) => ({ ...f, courseId: instructorView !== 'all' ? instructorView : SECTION_OPTIONS[0].sectionId }));
+  }, [instructorView]);
 
   async function handleAdd() {
     if (!form.title.trim() || !form.body.trim()) return;
@@ -67,7 +81,7 @@ export default function AnnouncementEditor() {
       if (r.ok) {
         const created: ApiAnnouncement = await r.json();
         setAnnouncements((prev) => [created, ...prev]);
-        setForm({ courseId: SECTION_OPTIONS[0].sectionId, title: '', body: '', importance: 'info', publishAt: new Date().toISOString().slice(0, 16) });
+        setForm({ courseId: defaultCourse, title: '', body: '', importance: 'info', publishAt: nowLocal() });
         setAdding(false);
       }
     } finally { setSubmitting(false); }
@@ -88,9 +102,10 @@ export default function AnnouncementEditor() {
     }
   }
 
-  const displayed = filterSection === 'all'
+  // Filter by top VIEWING bar — no inner tabs needed
+  const displayed = instructorView === 'all'
     ? announcements
-    : announcements.filter((a) => a.sectionId === filterSection);
+    : announcements.filter((a) => a.sectionId === instructorView);
 
   return (
     <div className="space-y-4">
@@ -99,20 +114,7 @@ export default function AnnouncementEditor() {
           <h3 className="font-semibold text-slate-100">Announcements</h3>
           <p className="text-xs text-slate-400 mt-0.5">{displayed.length} active · Shown on student Home page</p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Course filter */}
-          <div className="flex gap-1.5">
-            {[{ sectionId: 'all', label: 'All' }, ...SECTION_OPTIONS].map((s) => (
-              <button key={s.sectionId} onClick={() => setFilterSection(s.sectionId)}
-                className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
-                  filterSection === s.sectionId
-                    ? 'bg-purple-600 border-purple-500 text-white'
-                    : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
-                }`}>
-                {s.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center gap-2">
           <button onClick={load} className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -148,9 +150,19 @@ export default function AnnouncementEditor() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Publish Date/Time</label>
-              <input type="datetime-local" value={form.publishAt}
-                onChange={(e) => setForm((f) => ({ ...f, publishAt: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500" />
+              <div className="flex gap-2">
+                <input type="datetime-local" value={form.publishAt}
+                  onChange={(e) => setForm((f) => ({ ...f, publishAt: e.target.value }))}
+                  className="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500" />
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, publishAt: nowLocal() }))}
+                  title="Set to now"
+                  className="flex items-center gap-1 px-3 py-2 bg-slate-700 hover:bg-slate-600 border border-slate-600 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition-colors shrink-0">
+                  <Clock className="w-3.5 h-3.5" />
+                  Now
+                </button>
+              </div>
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Title</label>
@@ -187,6 +199,7 @@ export default function AnnouncementEditor() {
         ) : displayed.map((ann) => {
           const imp = IMPORTANCE_OPTS.find((o) => o.value === ann.importance);
           const section = SECTION_OPTIONS.find((s) => s.sectionId === ann.sectionId);
+          const isPending = new Date(ann.publishAt) > new Date();
           return (
             <div key={ann.id} className={`flex items-start gap-3 p-3.5 rounded-xl border ${
               deleteId === ann.id ? 'border-red-500/40 bg-red-500/5' : 'bg-slate-900 border-slate-700'
@@ -196,6 +209,11 @@ export default function AnnouncementEditor() {
                   <span className={`text-xs font-bold ${imp?.color ?? 'text-slate-400'}`}>{imp?.label ?? ann.importance}</span>
                   <span className="text-xs text-slate-600">{section?.label ?? ann.sectionId}</span>
                   <span className="text-xs text-slate-500">{formatDate(ann.publishAt)}</span>
+                  {isPending && (
+                    <span className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded-full">
+                      Scheduled
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm font-medium text-slate-100">{ann.title}</p>
                 <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{ann.body}</p>
