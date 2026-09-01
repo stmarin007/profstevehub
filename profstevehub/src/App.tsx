@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store';
 import Layout from './components/Layout';
-import TermsOfUseModal from './components/TermsOfUseModal';
 import LiveMessageBanner from './components/LiveMessageBanner';
 import LoginPage from './pages/LoginPage';
 import CourseSelectorPage from './pages/CourseSelectorPage';
@@ -20,11 +19,10 @@ import CalendarPage from './pages/CalendarPage';
 import GradesPage from './pages/GradesPage';
 import QuizzesPage from './pages/QuizzesPage';
 import CodesPage from './pages/instructor/CodesPage';
+import TermsOfUsePage from './pages/TermsOfUsePage';
 
 /**
  * Guards authenticated routes.
- * If the user must change their password they are always redirected there first.
- * Students who haven't picked a course yet are redirected to the course selector.
  */
 function ProtectedRoute({ children, requireInstructor = false }: { children: React.ReactNode; requireInstructor?: boolean }) {
   const { isAuthenticated, needsCoursePick, user } = useAuthStore();
@@ -39,23 +37,11 @@ function ProtectedRoute({ children, requireInstructor = false }: { children: Rea
 
 export default function App() {
   const { isAuthenticated, needsCoursePick, isLoading, restoreSession, user } = useAuthStore();
-  const [tosAccepted, setTosAccepted] = useState<boolean | null>(null);
 
   // Restore session from HttpOnly cookie on app load
   useEffect(() => { restoreSession(); }, [restoreSession]);
 
-  // Check TOS status when user logs in
-  useEffect(() => {
-    if (!isAuthenticated || !user) { setTosAccepted(null); return; }
-    // Instructors don't need TOS
-    if (user.role === 'instructor') { setTosAccepted(true); return; }
-    // Check DB field OR localStorage fallback (localStorage survives session refresh during course pick)
-    const localKey = `tos_accepted_${user.email ?? 'student'}`;
-    const hasAccepted = !!(user as any).tosAcceptedAt || localStorage.getItem(localKey) === 'true';
-    setTosAccepted(hasAccepted);
-  }, [isAuthenticated, user]);
-
-  // Show nothing while checking session (avoids flash of login page)
+  // Show nothing while checking session
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -66,20 +52,11 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      {/* Live message banner — shown above all content for students */}
+      {/* Live message banner — students only */}
       {isAuthenticated && user?.role === 'student' && <LiveMessageBanner />}
 
-      {/* TOS Gate — blocks navigation for students who haven't accepted */}
-      {isAuthenticated && user?.role !== 'instructor' && tosAccepted === false && (
-        <TermsOfUseModal onAccept={() => {
-          const localKey = `tos_accepted_${(user as any)?.email ?? 'student'}`;
-          localStorage.setItem(localKey, 'true');
-          setTosAccepted(true);
-        }} />
-      )}
-
       <Routes>
-        {/* Public: login */}
+        {/* Public */}
         <Route
           path="/"
           element={
@@ -90,7 +67,10 @@ export default function App() {
           }
         />
 
-        {/* Course selector — authenticated students who haven't picked yet */}
+        {/* Terms of Use — public, opens in any context */}
+        <Route path="/terms" element={<TermsOfUsePage />} />
+
+        {/* Course selector */}
         <Route
           path="/select-course"
           element={

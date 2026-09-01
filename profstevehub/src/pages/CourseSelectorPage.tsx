@@ -87,6 +87,7 @@ export default function CourseSelectorPage() {
   const navigate = useNavigate();
 
   const [code, setCode] = useState('');
+  const [tosAgreed, setTosAgreed] = useState(false);
   const [activating, setActivating] = useState(false);
   const [activateError, setActivateError] = useState('');
   const [activateSuccess, setActivateSuccess] = useState('');
@@ -98,14 +99,17 @@ export default function CourseSelectorPage() {
 
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim()) return;
+    if (!code.trim() || !tosAgreed) return;
     setActivateError('');
     setActivateSuccess('');
     setActivating(true);
     try {
       const { courseName } = await addCourseWithCode(code.trim());
+      // Persist TOS acceptance to the API (fire-and-forget — don't block enrollment)
+      fetch('/api/student/accept-tos', { method: 'POST' }).catch(() => {});
       setActivateSuccess(`✓ Enrolled in ${courseName.split('—')[0].trim()}! Select it below.`);
       setCode('');
+      setTosAgreed(false);
     } catch (err: any) {
       setActivateError(err.message ?? 'Failed to activate code');
     } finally {
@@ -163,21 +167,42 @@ export default function CourseSelectorPage() {
               <KeyRound className="w-3.5 h-3.5" />
               Enrolled in another course? Activate your code below.
             </p>
-            <form onSubmit={handleActivate} className="flex gap-2">
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => { setCode(e.target.value.toUpperCase()); setActivateError(''); setActivateSuccess(''); }}
-                placeholder="CYBR-XXXX-XXXX or ITSY-XXXX-XXXX"
-                className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-colors"
-                disabled={activating}
-              />
+            <form onSubmit={handleActivate} className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={code}
+                  onChange={(e) => { setCode(e.target.value.toUpperCase()); setActivateError(''); setActivateSuccess(''); }}
+                  placeholder="CYBR-XXXX-XXXX or ITSY-XXXX-XXXX"
+                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-colors"
+                  disabled={activating}
+                />
+              </div>
+
+              {/* TOS checkbox — required before activation */}
+              <label className="flex items-start gap-3 cursor-pointer group">
+                <div
+                  onClick={() => setTosAgreed(v => !v)}
+                  className={`mt-0.5 w-4 h-4 flex-shrink-0 rounded border-2 flex items-center justify-center transition-colors cursor-pointer
+                    ${tosAgreed ? 'bg-blue-500 border-blue-500' : 'border-slate-500 group-hover:border-blue-400'}`}>
+                  {tosAgreed && <CheckCircle2 className="w-2.5 h-2.5 text-white" />}
+                </div>
+                <span className="text-xs text-slate-400 leading-relaxed">
+                  I agree to the{' '}
+                  <a href="/terms" target="_blank" rel="noopener noreferrer"
+                    className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors">
+                    Terms of Use
+                  </a>
+                  . I understand this platform is supplemental and does not replace Canvas.
+                </span>
+              </label>
+
               <button
                 type="submit"
-                disabled={activating || !code.trim()}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold transition-colors shrink-0"
+                disabled={activating || !code.trim() || !tosAgreed}
+                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
               >
-                {activating ? 'Activating…' : 'Activate'}
+                {activating ? 'Activating…' : 'Activate & Enroll'}
               </button>
             </form>
             {activateError && (
