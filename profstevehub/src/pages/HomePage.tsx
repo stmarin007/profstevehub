@@ -53,10 +53,12 @@ export default function HomePage() {
     try {
       const url = isInstructor
         ? `/api/instructor/schedule${sectionId ? `?courseId=${sectionId}` : ''}`
-        : '/api/student/schedule';
+        : `/api/student/schedule${sectionId ? `?courseId=${sectionId}` : ''}`;
       const r = await fetch(url);
       if (r.ok) {
-        const all: ScheduleItem[] = await r.json();
+        const data = await r.json();
+        // student/schedule returns { items: [] }, instructor/schedule returns plain array
+        const all: ScheduleItem[] = Array.isArray(data) ? data : (data.items ?? []);
         setScheduleItems(isInstructor && sectionId ? all.filter((i) => i.sectionId === sectionId) : all);
       }
     } finally { setLoadingSched(false); }
@@ -70,7 +72,9 @@ export default function HomePage() {
         : '/api/student/announcements';
       const r = await fetch(url);
       if (r.ok) {
-        const all: Announcement[] = await r.json();
+        const data = await r.json();
+        // Defensive: handle both plain array and wrapped { announcements: [] }
+        const all: Announcement[] = Array.isArray(data) ? data : (data.announcements ?? []);
         setAnnouncements(isInstructor && sectionId ? all.filter((a) => a.sectionId === sectionId) : all);
       }
     } finally { setLoadingAnn(false); }
