@@ -46,10 +46,17 @@ interface Announcement {
 }
 
 export default function HomePage() {
-  const { user, activeSection } = useAuthStore();
+  const { user, activeSection, instructorView } = useAuthStore();
   const navigate = useNavigate();
   const isInstructor = user?.role === 'instructor';
-  const sectionId = activeSection?.sectionId ?? '';
+  // For students use activeSection; for instructors use instructorView
+  const sectionId = isInstructor ? instructorView : (activeSection?.sectionId ?? '');
+
+  const COURSE_NAMES: Record<string, string> = {
+    'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
+    'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+  };
+  const ALL_COURSE_IDS = ['sec-cy1-f26', 'sec-ns1-f26'];
 
   // Navigate student to the correct page when they click Launch on a home card
   function launchItem(item: ScheduleItem) {
@@ -74,15 +81,23 @@ export default function HomePage() {
   async function loadSchedule() {
     setLoadingSched(true);
     try {
-      const url = isInstructor
-        ? `/api/instructor/schedule${sectionId ? `?courseId=${sectionId}` : ''}`
-        : `/api/student/schedule${sectionId ? `?courseId=${sectionId}` : ''}`;
-      const r = await fetch(url);
-      if (r.ok) {
-        const data = await r.json();
-        // student/schedule returns { items: [] }, instructor/schedule returns plain array
-        const all: ScheduleItem[] = Array.isArray(data) ? data : (data.items ?? []);
-        setScheduleItems(isInstructor && sectionId ? all.filter((i) => i.sectionId === sectionId) : all);
+      if (isInstructor) {
+        // For instructors: fetch per-course or all courses
+        const ids = instructorView === 'all' ? ALL_COURSE_IDS : [instructorView];
+        const results = await Promise.all(ids.map(async (id) => {
+          const r = await fetch(`/api/instructor/schedule?courseId=${id}`);
+          if (!r.ok) return [];
+          const data = await r.json();
+          return Array.isArray(data) ? data : (data.items ?? []);
+        }));
+        setScheduleItems(results.flat());
+      } else {
+        const url = `/api/student/schedule${sectionId ? `?courseId=${sectionId}` : ''}`;
+        const r = await fetch(url);
+        if (r.ok) {
+          const data = await r.json();
+          setScheduleItems(Array.isArray(data) ? data : (data.items ?? []));
+        }
       }
     } finally { setLoadingSched(false); }
   }
@@ -90,15 +105,21 @@ export default function HomePage() {
   async function loadAnnouncements() {
     setLoadingAnn(true);
     try {
-      const url = isInstructor
-        ? `/api/instructor/announcements${sectionId ? `?courseId=${sectionId}` : ''}`
-        : '/api/student/announcements';
-      const r = await fetch(url);
-      if (r.ok) {
-        const data = await r.json();
-        // Defensive: handle both plain array and wrapped { announcements: [] }
-        const all: Announcement[] = Array.isArray(data) ? data : (data.announcements ?? []);
-        setAnnouncements(isInstructor && sectionId ? all.filter((a) => a.sectionId === sectionId) : all);
+      if (isInstructor) {
+        const ids = instructorView === 'all' ? ALL_COURSE_IDS : [instructorView];
+        const results = await Promise.all(ids.map(async (id) => {
+          const r = await fetch(`/api/instructor/announcements?courseId=${id}`);
+          if (!r.ok) return [];
+          const data = await r.json();
+          return Array.isArray(data) ? data : (data.announcements ?? []);
+        }));
+        setAnnouncements(results.flat());
+      } else {
+        const r = await fetch('/api/student/announcements');
+        if (r.ok) {
+          const data = await r.json();
+          setAnnouncements(Array.isArray(data) ? data : (data.announcements ?? []));
+        }
       }
     } finally { setLoadingAnn(false); }
   }
@@ -127,10 +148,20 @@ export default function HomePage() {
             {greeting()}, <span className="text-cyan-400">{user?.firstName} {user?.lastName}</span>
           </h1>
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs bg-blue-600/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full font-medium">
-              {activeSection?.courseCode}
-            </span>
-            <span className="text-slate-400 text-sm">{activeSection?.title} — {activeSection?.term}</span>
+            {isInstructor ? (
+              instructorView === 'all' ? (
+                <span className="text-slate-400 text-sm">All Courses</span>
+              ) : (
+                <span className="text-slate-400 text-sm">{COURSE_NAMES[instructorView] ?? instructorView}</span>
+              )
+            ) : (
+              <>
+                <span className="text-xs bg-blue-600/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full font-medium">
+                  {activeSection?.courseCode}
+                </span>
+                <span className="text-slate-400 text-sm">{activeSection?.title} — {activeSection?.term}</span>
+              </>
+            )}
           </div>
         </div>
         <button onClick={() => { loadSchedule(); loadAnnouncements(); }}

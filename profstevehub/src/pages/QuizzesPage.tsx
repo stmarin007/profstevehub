@@ -775,7 +775,7 @@ function StudentQuizzesView() {
             {groups.map((group) => (
               <div key={group.label}>
                 <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">{group.label}</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   {group.items.map((quiz) => (
                     <QuizCard key={quiz.id} quiz={quiz} onOpen={() => setActive(quiz)} />
                   ))}
