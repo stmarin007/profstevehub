@@ -605,7 +605,7 @@ interface StudentGradeRow {
 }
 
 function GradesTab() {
-  const [course, setCourse]           = useState(COURSES[0].id);
+  const [course, setCourse]           = useState<'all' | string>('all');
   const [rubric, setRubric]           = useState<RubricCat[]>([]);
   const [students, setStudents]       = useState<StudentGradeRow[]>([]);
   const [loading, setLoading]         = useState(true);
@@ -742,6 +742,14 @@ function GradesTab() {
     <div className="space-y-6">
       {/* Course selector */}
       <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        <button
+          onClick={() => { setCourse('all'); setLocalEdits({}); }}
+          className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
+            course === 'all' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
+          }`}
+        >
+          All Courses
+        </button>
         {COURSES.map((c) => (
           <button
             key={c.id}
@@ -755,7 +763,9 @@ function GradesTab() {
         ))}
       </div>
 
-      {loading ? (
+      {course === 'all' ? (
+        <div className="text-center py-12 text-slate-400 text-sm">Select a specific course above to view and edit grades.</div>
+      ) : loading ? (
         <div className="flex items-center justify-center py-12 text-slate-500">
           <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading…
         </div>
@@ -1403,7 +1413,7 @@ function QuizBuilder({ course, initial: _initial, onBack }: { course: string; in
 }
 
 function QuizzesTab() {
-  const [course, setCourse]       = useState(COURSES[0].id);
+  const [course, setCourse]       = useState<'all' | string>('all');
   const [quizzes, setQuizzes]     = useState<QuizListItem[]>([]);
   const [loading, setLoading]     = useState(true);
   const [building, setBuilding]   = useState(false);
@@ -1412,11 +1422,21 @@ function QuizzesTab() {
   async function load(courseId: string) {
     setLoading(true);
     try {
-      const r = await fetch(`/api/instructor/quizzes?courseId=${courseId}`);
-      if (r.ok) {
-        const data = await r.json();
-        // API returns { quizzes: QuizListItem[] }
-        setQuizzes(data.quizzes ?? []);
+      if (courseId === 'all') {
+        const [r1, r2] = await Promise.all([
+          fetch('/api/instructor/quizzes?courseId=sec-cy1-f26'),
+          fetch('/api/instructor/quizzes?courseId=sec-ns1-f26'),
+        ]);
+        const d1 = r1.ok ? await r1.json() : { quizzes: [] };
+        const d2 = r2.ok ? await r2.json() : { quizzes: [] };
+        setQuizzes([...(d1.quizzes ?? []), ...(d2.quizzes ?? [])]);
+      } else {
+        const r = await fetch(`/api/instructor/quizzes?courseId=${courseId}`);
+        if (r.ok) {
+          const data = await r.json();
+          // API returns { quizzes: QuizListItem[] }
+          setQuizzes(data.quizzes ?? []);
+        }
       }
     } catch (e) {
       console.error('Failed to load quizzes:', e);
@@ -1439,6 +1459,14 @@ function QuizzesTab() {
     <div className="space-y-6">
       {/* Course selector */}
       <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        <button
+          onClick={() => setCourse('all')}
+          className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
+            course === 'all' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
+          }`}
+        >
+          All Courses
+        </button>
         {COURSES.map((c) => (
           <button
             key={c.id}
@@ -1461,7 +1489,9 @@ function QuizzesTab() {
           </button>
           <button
             onClick={() => { setEditTarget(undefined); setBuilding(true); }}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition-colors"
+            disabled={course === 'all'}
+            title={course === 'all' ? 'Select a specific course to create a quiz' : ''}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
           >
             <Plus className="w-4 h-4" /> New Quiz
           </button>
@@ -1565,7 +1595,7 @@ interface AssignRubricCat { id: string; name: string; weight: number; }
 const ASSIGN_COLORS = ['bg-sky-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
 
 function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
-  const [course, setCourse]               = useState(COURSES[0].id);
+  const [course, setCourse]               = useState<'all' | string>('all');
   const [rubric, setRubric]               = useState<AssignRubricCat[]>([]);
   const [assignments, setAssignments]     = useState<Assignment[]>([]);
   const [quizOptions, setQuizOptions]     = useState<QuizOption[]>([]);
@@ -1589,14 +1619,42 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
   async function loadAll(courseId: string) {
     setLoading(true);
     try {
-      const [rRes, aRes, qRes] = await Promise.all([
-        fetch(`/api/instructor/rubric?courseId=${courseId}`),
-        fetch(`/api/instructor/assignments?courseId=${courseId}`),
-        fetch(`/api/instructor/quizzes?courseId=${courseId}`),
-      ]);
-      if (rRes.ok) { const d = await rRes.json(); setRubric(d.categories ?? []); }
-      if (aRes.ok) { const d = await aRes.json(); setAssignments(d.assignments ?? []); }
-      if (qRes.ok) { const d = await qRes.json(); setQuizOptions(d.quizzes ?? []); }
+      if (courseId === 'all') {
+        const [r1, a1, q1, r2, a2, q2] = await Promise.all([
+          fetch('/api/instructor/rubric?courseId=sec-cy1-f26'),
+          fetch('/api/instructor/assignments?courseId=sec-cy1-f26'),
+          fetch('/api/instructor/quizzes?courseId=sec-cy1-f26'),
+          fetch('/api/instructor/rubric?courseId=sec-ns1-f26'),
+          fetch('/api/instructor/assignments?courseId=sec-ns1-f26'),
+          fetch('/api/instructor/quizzes?courseId=sec-ns1-f26'),
+        ]);
+        const rd1 = r1.ok ? await r1.json() : {};
+        const rd2 = r2.ok ? await r2.json() : {};
+        const ad1 = a1.ok ? await a1.json() : {};
+        const ad2 = a2.ok ? await a2.json() : {};
+        const qd1 = q1.ok ? await q1.json() : {};
+        const qd2 = q2.ok ? await q2.json() : {};
+        
+        // Merge rubrics by unique id
+        const rubrics = [...(rd1.categories ?? []), ...(rd2.categories ?? [])];
+        const uniqueRubrics = Array.from(new Map(rubrics.map(r => [r.id, r])).values());
+        setRubric(uniqueRubrics);
+        
+        setAssignments([...(ad1.assignments ?? []), ...(ad2.assignments ?? [])]);
+        
+        const quizzes = [...(qd1.quizzes ?? []), ...(qd2.quizzes ?? [])];
+        const uniqueQuizzes = Array.from(new Map(quizzes.map(q => [q.quizId, q])).values());
+        setQuizOptions(uniqueQuizzes);
+      } else {
+        const [rRes, aRes, qRes] = await Promise.all([
+          fetch(`/api/instructor/rubric?courseId=${courseId}`),
+          fetch(`/api/instructor/assignments?courseId=${courseId}`),
+          fetch(`/api/instructor/quizzes?courseId=${courseId}`),
+        ]);
+        if (rRes.ok) { const d = await rRes.json(); setRubric(d.categories ?? []); }
+        if (aRes.ok) { const d = await aRes.json(); setAssignments(d.assignments ?? []); }
+        if (qRes.ok) { const d = await qRes.json(); setQuizOptions(d.quizzes ?? []); }
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   }
@@ -1738,6 +1796,11 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
     <div className="space-y-6">
       {/* Course tabs */}
       <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
+        <button onClick={() => { setCourse('all'); setShowForm(false); setGradingAssignment(null); }}
+          className={cn('shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors',
+            course === 'all' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700')}>
+          All Courses
+        </button>
         {COURSES.map(c => (
           <button key={c.id} onClick={() => { setCourse(c.id); setShowForm(false); setGradingAssignment(null); }}
             className={cn('shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors',
@@ -1749,7 +1812,9 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
 
       {/* Action bar */}
       <div className="flex items-center gap-3 flex-wrap">
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors">
+        <button onClick={openNew} disabled={course === 'all'}
+          title={course === 'all' ? 'Select a specific course to create an assignment' : ''}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors">
           <Plus className="w-4 h-4" /> New Assignment
         </button>
         <button onClick={wipeGrades} className="flex items-center gap-2 px-3 py-2 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-800/40 rounded-lg text-xs font-medium transition-colors">
@@ -2065,7 +2130,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
 export default function AdminPage() {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<Tab>('overview');
-  const [activeCourse, setActiveCourse] = useState(COURSES[0].id);
+  const [activeCourse, setActiveCourse] = useState<'all' | string>('all');
 
   if (user?.role !== 'instructor') {
     return (
@@ -2107,6 +2172,11 @@ export default function AdminPage() {
       {/* Course picker — shown for tabs that need a course context */}
       {['content','resources','learn-cards','communications'].includes(activeTab) && (
         <div className="flex items-center gap-3">
+          <button onClick={() => setActiveCourse('all')}
+            className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all
+              ${activeCourse === 'all' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'}`}>
+            All Courses
+          </button>
           {COURSES.map(c => (
             <button key={c.id} onClick={() => setActiveCourse(c.id)}
               className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all
@@ -2139,10 +2209,20 @@ function ResourcesAdminTab({ course }: { course: string }) {
   async function load() {
     setLoading(true);
     try {
-      // Load all (not just published) — use instructor endpoint
-      const r = await fetch(`/api/student/resources?courseId=${course}`);
-      if (r.ok) { const d = await r.json(); setResources(d.resources ?? []); }
-      // Also fetch unpublished via save-resource trick — for now show all from student endpoint
+      if (course === 'all') {
+        const [r1, r2] = await Promise.all([
+          fetch('/api/student/resources?courseId=sec-cy1-f26'),
+          fetch('/api/student/resources?courseId=sec-ns1-f26'),
+        ]);
+        const d1 = r1.ok ? await r1.json() : { resources: [] };
+        const d2 = r2.ok ? await r2.json() : { resources: [] };
+        const combined = [...(d1.resources ?? []), ...(d2.resources ?? [])];
+        const unique = Array.from(new Map(combined.map(r => [r.resourceId, r])).values());
+        setResources(unique);
+      } else {
+        const r = await fetch(`/api/student/resources?courseId=${course}`);
+        if (r.ok) { const d = await r.json(); setResources(d.resources ?? []); }
+      }
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, [course]);
@@ -2175,7 +2255,7 @@ function ResourcesAdminTab({ course }: { course: string }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-slate-100">Resources</h2>
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors">
+        <button onClick={openNew} disabled={course === 'all'} title={course === 'all' ? 'Select a specific course' : ''} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors">
           + Add Resource
         </button>
       </div>
@@ -2258,8 +2338,20 @@ function LearnCardsAdminTab({ course }: { course: string }) {
   async function load() {
     setLoading(true);
     try {
-      const r = await fetch(`/api/student/cards?courseId=${course}`);
-      if (r.ok) { const d = await r.json(); setCards(d.cards ?? []); }
+      if (course === 'all') {
+        const [r1, r2] = await Promise.all([
+          fetch('/api/student/cards?courseId=sec-cy1-f26'),
+          fetch('/api/student/cards?courseId=sec-ns1-f26'),
+        ]);
+        const d1 = r1.ok ? await r1.json() : { cards: [] };
+        const d2 = r2.ok ? await r2.json() : { cards: [] };
+        const combined = [...(d1.cards ?? []), ...(d2.cards ?? [])];
+        const unique = Array.from(new Map(combined.map(c => [c.cardId, c])).values());
+        setCards(unique);
+      } else {
+        const r = await fetch(`/api/student/cards?courseId=${course}`);
+        if (r.ok) { const d = await r.json(); setCards(d.cards ?? []); }
+      }
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, [course]);
@@ -2294,7 +2386,7 @@ function LearnCardsAdminTab({ course }: { course: string }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-slate-100">Learn Cards</h2>
-        <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors">
+        <button onClick={openNew} disabled={course === 'all'} title={course === 'all' ? 'Select a specific course' : ''} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors">
           + Add Card
         </button>
       </div>
@@ -2368,8 +2460,22 @@ function CommunicationsTab({ course }: { course: string }) {
   async function loadOnline() {
     setLoadingOnline(true);
     try {
-      const r = await fetch(`/api/instructor/online-students?courseId=${course}`);
-      if (r.ok) { const d = await r.json(); setOnline(d.students ?? []); }
+      if (course === 'all') {
+        const [r1, r2] = await Promise.all([
+          fetch('/api/instructor/online-students?courseId=sec-cy1-f26'),
+          fetch('/api/instructor/online-students?courseId=sec-ns1-f26'),
+        ]);
+        const d1 = r1.ok ? await r1.json() : { students: [] };
+        const d2 = r2.ok ? await r2.json() : { students: [] };
+        
+        // Merge and deduplicate just in case someone is in both (though unlikely)
+        const combined = [...(d1.students ?? []), ...(d2.students ?? [])];
+        const unique = Array.from(new Map(combined.map(s => [s.username || s.id, s])).values());
+        setOnline(unique);
+      } else {
+        const r = await fetch(`/api/instructor/online-students?courseId=${course}`);
+        if (r.ok) { const d = await r.json(); setOnline(d.students ?? []); }
+      }
     } finally { setLoadingOnline(false); }
   }
   useEffect(() => { loadOnline(); const id = setInterval(loadOnline, 15000); return () => clearInterval(id); }, [course]);
@@ -2378,10 +2484,23 @@ function CommunicationsTab({ course }: { course: string }) {
     if (!message.trim()) return;
     setSending(true);
     try {
-      await fetch('/api/instructor/send-message', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: course, message: message.trim(), type }),
-      });
+      if (course === 'all') {
+        await Promise.all([
+          fetch('/api/instructor/send-message', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ courseId: 'sec-cy1-f26', message: message.trim(), type }),
+          }),
+          fetch('/api/instructor/send-message', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ courseId: 'sec-ns1-f26', message: message.trim(), type }),
+          })
+        ]);
+      } else {
+        await fetch('/api/instructor/send-message', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ courseId: course, message: message.trim(), type }),
+        });
+      }
       setMessage(''); setSent(true); setTimeout(() => setSent(false), 3000);
     } finally { setSending(false); }
   }

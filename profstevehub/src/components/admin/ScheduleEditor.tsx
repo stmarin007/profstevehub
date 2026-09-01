@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Check, AlertTriangle, RefreshCw } from 'lucide-react';
-import { useAuthStore } from '../../store';
 import { formatDateTime, cn } from '../../lib';
 
 const SECTION_OPTIONS = [
@@ -126,7 +125,7 @@ function ScheduleForm({ initial, onSave, onCancel, saveLabel = 'Add Item', savin
 }
 
 export default function ScheduleEditor() {
-  const { activeSection } = useAuthStore();
+  const [course, setCourse] = useState(SECTION_OPTIONS[0].sectionId);
 
   const [items, setItems]         = useState<ApiScheduleItem[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -135,7 +134,7 @@ export default function ScheduleEditor() {
   const [deleteId, setDeleteId]   = useState<string | null>(null);
   const [saving, setSaving]       = useState(false);
 
-  const sectionId = activeSection?.sectionId ?? SECTION_OPTIONS[0].sectionId;
+  const sectionId = course;
 
   async function load() {
     setLoading(true);
@@ -213,6 +212,26 @@ export default function ScheduleEditor() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-1 gap-1 w-fit mb-2">
+        <button
+          onClick={() => setCourse('sec-cy1-f26')}
+          className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+            course === 'sec-cy1-f26'
+              ? 'bg-purple-600 text-white font-medium'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+          }`}>
+          CYBR 4310
+        </button>
+        <button
+          onClick={() => setCourse('sec-ns1-f26')}
+          className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+            course === 'sec-ns1-f26'
+              ? 'bg-purple-600 text-white font-medium'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+          }`}>
+          ITSY 2301
+        </button>
+      </div>
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-slate-100">Schedule Editor</h3>

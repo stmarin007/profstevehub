@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Megaphone, RefreshCw, Clock } from 'lucide-react';
 import { formatDate } from '../../lib';
-import { useAuthStore } from '../../store';
 
 const SECTION_OPTIONS = [
   { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
@@ -30,7 +29,7 @@ function nowLocal() {
 }
 
 export default function AnnouncementEditor() {
-  const { instructorView } = useAuthStore();
+  const [filterSection, setFilterSection] = useState('all');
   const [announcements, setAnnouncements] = useState<ApiAnnouncement[]>([]);
   const [loading, setLoading]       = useState(true);
   const [adding, setAdding]         = useState(false);
@@ -38,7 +37,7 @@ export default function AnnouncementEditor() {
   const [deleteId, setDeleteId]     = useState<string | null>(null);
   const [deleting, setDeleting]     = useState<string | null>(null);
 
-  const defaultCourse = instructorView !== 'all' ? instructorView : SECTION_OPTIONS[0].sectionId;
+  const defaultCourse = filterSection !== 'all' ? filterSection : SECTION_OPTIONS[0].sectionId;
 
   const [form, setForm] = useState({
     courseId:   defaultCourse,
@@ -56,12 +55,7 @@ export default function AnnouncementEditor() {
     } finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, [instructorView]);
-
-  // Sync form courseId when VIEWING tab changes
-  useEffect(() => {
-    setForm((f) => ({ ...f, courseId: instructorView !== 'all' ? instructorView : SECTION_OPTIONS[0].sectionId }));
-  }, [instructorView]);
+  useEffect(() => { load(); }, []);
 
   async function handleAdd() {
     if (!form.title.trim() || !form.body.trim()) return;
@@ -102,17 +96,48 @@ export default function AnnouncementEditor() {
     }
   }
 
-  // Filter by top VIEWING bar — no inner tabs needed
-  const displayed = instructorView === 'all'
+  // Filter by inner tabs
+  const displayed = filterSection === 'all'
     ? announcements
-    : announcements.filter((a) => a.sectionId === instructorView);
+    : announcements.filter((a) => a.sectionId === filterSection);
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="font-semibold text-slate-100">Announcements</h3>
-          <p className="text-xs text-slate-400 mt-0.5">{displayed.length} active · Shown on student Home page</p>
+        <div className="flex items-center gap-4">
+          <div>
+            <h3 className="font-semibold text-slate-100">Announcements</h3>
+            <p className="text-xs text-slate-400 mt-0.5">{displayed.length} active · Shown on student Home page</p>
+          </div>
+          <div className="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-1 gap-1">
+            <button
+              onClick={() => setFilterSection('all')}
+              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                filterSection === 'all'
+                  ? 'bg-purple-600 text-white font-medium'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`}>
+              All Courses
+            </button>
+            <button
+              onClick={() => setFilterSection('sec-cy1-f26')}
+              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                filterSection === 'sec-cy1-f26'
+                  ? 'bg-purple-600 text-white font-medium'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`}>
+              CYBR 4310
+            </button>
+            <button
+              onClick={() => setFilterSection('sec-ns1-f26')}
+              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                filterSection === 'sec-ns1-f26'
+                  ? 'bg-purple-600 text-white font-medium'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`}>
+              ITSY 2301
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={load} className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">

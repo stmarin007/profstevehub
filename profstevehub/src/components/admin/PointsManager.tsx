@@ -143,16 +143,35 @@ export default function PointsManager() {
         </div>
         <div className="flex items-center gap-2">
           {/* Filter by course */}
-          <select
-            value={filterSection}
-            onChange={(e) => setFilterSection(e.target.value)}
-            className="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
-          >
-            <option value="all">All Courses</option>
-            {SECTION_OPTIONS.map((s) => (
-              <option key={s.sectionId} value={s.sectionId}>{s.label}</option>
-            ))}
-          </select>
+          <div className="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-1 gap-1">
+            <button
+              onClick={() => setFilterSection('all')}
+              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                filterSection === 'all'
+                  ? 'bg-purple-600 text-white font-medium'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`}>
+              All Courses
+            </button>
+            <button
+              onClick={() => setFilterSection('sec-cy1-f26')}
+              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                filterSection === 'sec-cy1-f26'
+                  ? 'bg-purple-600 text-white font-medium'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`}>
+              CYBR 4310
+            </button>
+            <button
+              onClick={() => setFilterSection('sec-ns1-f26')}
+              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                filterSection === 'sec-ns1-f26'
+                  ? 'bg-purple-600 text-white font-medium'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`}>
+              ITSY 2301
+            </button>
+          </div>
 
           <button onClick={loadEvents} className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
             <RefreshCw className={`w-4 h-4 ${loadingEvents ? 'animate-spin' : ''}`} />
