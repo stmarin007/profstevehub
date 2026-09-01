@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { FileQuestion, CheckCircle, XCircle, ChevronRight, RefreshCw, Send, X } from 'lucide-react';
 import { useAuthStore } from '../store';
 
@@ -400,6 +401,7 @@ function QuizCard({ quiz, onOpen }: { quiz: Quiz; onOpen: () => void }) {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function QuizzesPage() {
   const { activeSection } = useAuthStore();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [active, setActive]   = useState<Quiz | null>(null);
@@ -447,6 +449,16 @@ export default function QuizzesPage() {
           };
         });
         setQuizzes(transformed);
+
+        // Deeplink: if ?quizId= param is present, auto-open that quiz
+        const deepQuizId = searchParams.get('quizId');
+        if (deepQuizId) {
+          const target = transformed.find(q => q.id === deepQuizId);
+          if (target) {
+            setActive(target);
+            setSearchParams({}, { replace: true }); // clean URL after opening
+          }
+        }
       }
     } catch (e) {
       console.error('Failed to load quizzes:', e);

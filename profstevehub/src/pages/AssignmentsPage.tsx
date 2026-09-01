@@ -1,7 +1,12 @@
 import { useEffect, useState, useRef } from 'react';
-import { ClipboardList, ChevronDown, ChevronUp, RefreshCw, Upload, FileText, Check, Clock, AlertCircle, Send, ShieldCheck } from 'lucide-react';
+import {
+  ClipboardList, ChevronDown, ChevronUp, RefreshCw, Upload, FileText,
+  Check, Clock, AlertCircle, Send, Users, FileQuestion,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store';
 
+// ── Shared types ──────────────────────────────────────────────────────────────
 interface Submission {
   submitted: boolean; isLate: boolean;
   textContent: string | null; fileUrl: string | null; fileName: string | null;
@@ -12,36 +17,277 @@ interface ApiAssignment {
   id: string; courseId: string; categoryId: string; categoryName: string;
   title: string; description: string; dueDate: string; maxPoints: number;
   allowTextSubmission: boolean; allowFileSubmission: boolean;
+  quizId: string | null;
   submission: Submission | null;
+}
+interface StudentSubmission {
+  email: string; firstName: string; lastName: string;
+  submitted: boolean; isLate: boolean;
+  textContent: string | null; fileUrl: string | null; fileName: string | null;
+  submittedAt: string | null; points: number | null; maxPoints: number;
+  feedback: string; status: string;
 }
 interface CourseData { courseId: string; assignments: ApiAssignment[]; }
 
 const CAT_COLORS = ['bg-sky-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
 
-function statusInfo(a: ApiAssignment) {
-  const s = a.submission;
-  if (s?.status === 'graded')  return { label: 'Graded',        cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' };
-  if (s?.isLate)               return { label: 'Late',          cls: 'bg-amber-500/20 text-amber-400 border-amber-500/40' };
-  if (s?.submitted)            return { label: 'Submitted',     cls: 'bg-blue-500/20 text-blue-400 border-blue-500/40' };
-  if (a.dueDate && new Date(a.dueDate) < new Date())
-                               return { label: 'Past Due',      cls: 'bg-orange-500/20 text-orange-400 border-orange-500/40' };
-  return                              { label: 'Not Submitted', cls: 'bg-slate-600/20 text-slate-500 border-slate-600/40' };
-}
-
-function dueDateColor(iso: string): string {
-  if (!iso) return 'text-slate-500';
-  const diff = (new Date(iso).getTime() - Date.now()) / 86400000;
-  if (diff < 0)  return 'text-red-400';
-  if (diff <= 3) return 'text-amber-400';
-  return 'text-emerald-400';
-}
-
 function formatDate(iso: string): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
 }
+function dueDateColor(iso: string): string {
+  if (!iso) return 'text-slate-500';
+  const diff = (new Date(iso).getTime() - Date.now()) / 86400000;
+  if (diff < 0) return 'text-red-400';
+  if (diff <= 3) return 'text-amber-400';
+  return 'text-emerald-400';
+}
+function statusInfo(a: ApiAssignment) {
+  const s = a.submission;
+  if (s?.status === 'graded')  return { label: 'Graded',       cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' };
+  if (s?.isLate)               return { label: 'Late',         cls: 'bg-amber-500/20 text-amber-400 border-amber-500/40' };
+  if (s?.submitted)            return { label: 'Submitted',    cls: 'bg-blue-500/20 text-blue-400 border-blue-500/40' };
+  if (a.dueDate && new Date(a.dueDate) < new Date())
+                               return { label: 'Past Due',     cls: 'bg-orange-500/20 text-orange-400 border-orange-500/40' };
+  return                              { label: 'Not Submitted', cls: 'bg-slate-600/20 text-slate-500 border-slate-600/40' };
+}
 
+// ── Instructor submission tracker ─────────────────────────────────────────────
+interface InstructorAssignment {
+  id: string; courseId: string; categoryId: string; categoryName: string;
+  title: string; description: string; dueDate: string; maxPoints: number;
+  published: boolean; quizId: string | null; createdAt: string;
+}
+
+function InstructorAssignmentRow({
+  a, courseId, catColor,
+}: { a: InstructorAssignment; courseId: string; catColor: string }) {
+  const [expanded, setExpanded]   = useState(false);
+  const [subs, setSubs]           = useState<StudentSubmission[]>([]);
+  const [loading, setLoading]     = useState(false);
+
+  async function load() {
+    if (subs.length > 0) { setExpanded(!expanded); return; }
+    setExpanded(true);
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/instructor/assignment-submissions?assignmentId=${a.id}&courseId=${courseId}`);
+      if (r.ok) { const d = await r.json(); setSubs(d.submissions ?? []); }
+    } finally { setLoading(false); }
+  }
+
+  function toggleExpand() {
+    if (!expanded && subs.length === 0) { load(); }
+    else { setExpanded(!expanded); }
+  }
+
+  const submittedCount = subs.filter(s => s.submitted).length;
+
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+      {/* Assignment header row */}
+      <div className="px-5 py-4 flex flex-wrap items-center gap-3">
+        <span className={`shrink-0 w-2.5 h-2.5 rounded-full ${catColor}`} />
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-0.5">
+            <p className="text-slate-100 font-semibold text-sm truncate">{a.title}</p>
+            {a.quizId && (
+              <span className="text-xs px-1.5 py-0.5 bg-violet-500/20 text-violet-400 border border-violet-500/30 rounded-full flex items-center gap-1">
+                <FileQuestion className="w-2.5 h-2.5" /> Quiz
+              </span>
+            )}
+            <span className={`text-xs px-2 py-0.5 rounded-full border ${a.published ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' : 'bg-slate-600/20 text-slate-500 border-slate-700'}`}>
+              {a.published ? 'Published' : 'Draft'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            {a.dueDate && <span className={`flex items-center gap-1 ${dueDateColor(a.dueDate)}`}><Clock className="w-3 h-3" />Due {formatDate(a.dueDate)}</span>}
+            <span>{a.maxPoints} pts</span>
+            {subs.length > 0 && (
+              <span className="text-slate-400">
+                <span className="text-emerald-400 font-semibold">{submittedCount}</span>/{subs.length} submitted
+              </span>
+            )}
+          </div>
+        </div>
+        <button onClick={toggleExpand}
+          className="shrink-0 flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg text-xs font-medium transition-colors">
+          <Users className="w-3.5 h-3.5" />
+          {expanded ? 'Hide' : 'View Submissions'}
+          {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
+      {/* Submissions panel */}
+      {expanded && (
+        <div className="border-t border-slate-700/60">
+          {loading ? (
+            <div className="py-6 text-center"><RefreshCw className="w-4 h-4 animate-spin text-blue-400 mx-auto" /></div>
+          ) : subs.length === 0 ? (
+            <div className="py-6 text-center text-slate-600 text-sm italic">No students enrolled in this course yet</div>
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="bg-slate-900/30 border-b border-slate-700/40">
+                    {['Student','Status','Submitted','Notes','File'].map(h => (
+                      <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5">{h}</th>
+                    ))}
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-700/20">
+                    {subs.map(s => (
+                      <tr key={s.email} className="hover:bg-slate-700/10">
+                        <td className="px-4 py-3 min-w-44">
+                          <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
+                          <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          {s.submitted ? (
+                            <span className={`text-xs px-2 py-0.5 rounded-full border ${s.isLate ? 'bg-amber-500/20 text-amber-400 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'}`}>
+                              {s.isLate ? 'Late' : 'Submitted'}
+                            </span>
+                          ) : (
+                            <span className="text-slate-600 text-xs">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-400">
+                          {s.submittedAt ? formatDate(s.submittedAt) : <span className="text-slate-700">—</span>}
+                        </td>
+                        <td className="px-4 py-3 max-w-56">
+                          {s.textContent
+                            ? <p className="text-slate-400 text-xs italic line-clamp-2">"{s.textContent.substring(0, 120)}{s.textContent.length > 120 ? '…' : ''}"</p>
+                            : <span className="text-slate-700 text-xs">—</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          {s.fileUrl
+                            ? <a href={s.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs flex items-center gap-1 hover:underline"><FileText className="w-3 h-3" />{s.fileName ?? 'File'}</a>
+                            : <span className="text-slate-700 text-xs">—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile cards */}
+              <div className="md:hidden divide-y divide-slate-700/20">
+                {subs.map(s => (
+                  <div key={s.email} className="px-4 py-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-slate-100 text-sm font-medium">{s.firstName} {s.lastName}</p>
+                        <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                      </div>
+                      {s.submitted
+                        ? <span className={`text-xs px-2 py-0.5 rounded-full border ${s.isLate ? 'bg-amber-500/20 text-amber-400 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'}`}>{s.isLate ? 'Late' : 'Submitted'}</span>
+                        : <span className="text-slate-600 text-xs italic">Not submitted</span>}
+                    </div>
+                    {s.submittedAt && <p className="text-xs text-slate-500 flex items-center gap-1"><Clock className="w-3 h-3" />{formatDate(s.submittedAt)}</p>}
+                    {s.textContent && <p className="text-slate-400 text-xs italic bg-slate-900/40 rounded p-2 line-clamp-2">"{s.textContent.substring(0, 100)}…"</p>}
+                    {s.fileUrl && <a href={s.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs flex items-center gap-1 hover:underline"><FileText className="w-3 h-3" />{s.fileName}</a>}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InstructorAssignmentsView() {
+  const { activeSection } = useAuthStore();
+  const [rubric, setRubric]           = useState<{ id: string; name: string; weight: number }[]>([]);
+  const [assignments, setAssignments] = useState<InstructorAssignment[]>([]);
+  const [loading, setLoading]         = useState(true);
+
+  // Use activeSection or default to first course
+  const courseId = activeSection?.sectionId ?? 'sec-cy1-f26';
+  const courseName = activeSection?.title ?? 'CYBR 4310';
+
+  async function load(cId: string) {
+    setLoading(true);
+    try {
+      const [rRes, aRes] = await Promise.all([
+        fetch(`/api/instructor/rubric?courseId=${cId}`),
+        fetch(`/api/instructor/assignments?courseId=${cId}`),
+      ]);
+      if (rRes.ok) { const d = await rRes.json(); setRubric(d.categories ?? []); }
+      if (aRes.ok) { const d = await aRes.json(); setAssignments(d.assignments ?? []); }
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(courseId); }, [courseId]);
+
+  const grouped = rubric.map((cat, i) => ({
+    cat, color: CAT_COLORS[i % CAT_COLORS.length],
+    items: assignments.filter(a => a.categoryId === cat.id),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <ClipboardList className="w-6 h-6 text-amber-400" />
+          <div>
+            <h1 className="text-2xl font-bold text-slate-100">Assignments</h1>
+            <p className="text-slate-400 text-sm">{courseName} — submission tracker</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => load(courseId)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <a href="/admin" className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors">
+            Manage in Admin →
+          </a>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <RefreshCw className="w-6 h-6 animate-spin text-blue-400 mr-2" />
+          <span className="text-slate-400">Loading…</span>
+        </div>
+      ) : assignments.length === 0 ? (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center space-y-3">
+          <ClipboardList className="w-10 h-10 text-slate-600 mx-auto" />
+          <p className="text-slate-400 font-medium">No assignments yet for {courseName}</p>
+          <a href="/admin" className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors">
+            Create assignments in Admin →
+          </a>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {grouped.map(({ cat, color, items }) => items.length > 0 && (
+            <div key={cat.id}>
+              <div className="flex items-center gap-2.5 mb-3">
+                <span className={`w-3 h-3 rounded-full ${color}`} />
+                <h2 className="font-bold text-slate-200 text-base">{cat.name}</h2>
+                <span className="text-slate-500 text-xs">({cat.weight}%)</span>
+                <span className="text-xs px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-500 rounded-full">
+                  {items.length} assignment{items.length !== 1 ? 's' : ''}
+                </span>
+                <div className="flex-1 h-px bg-slate-700/50" />
+              </div>
+              <div className="space-y-3 pl-5 border-l-2 border-slate-700">
+                {items.map(a => (
+                  <InstructorAssignmentRow key={a.id} a={a} courseId={courseId} catColor={color} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Student assignment card ───────────────────────────────────────────────────
 function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catColor: string; onSubmitted: (id: string) => void }) {
+  const navigate = useNavigate();
   const [expanded, setExpanded]       = useState(false);
   const [textVal, setTextVal]         = useState('');
   const [file, setFile]               = useState<File | null>(null);
@@ -52,6 +298,7 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
   const sub = a.submission;
   const alreadyGraded    = sub?.status === 'graded';
   const alreadySubmitted = sub?.submitted;
+  const isQuiz = !!a.quizId;
 
   async function doSubmit() {
     if (!textVal.trim() && !file) { setSubmitError('Please enter text or select a file.'); return; }
@@ -86,6 +333,11 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${cls}`}>{label}</span>
+              {isQuiz && (
+                <span className="text-xs px-1.5 py-0.5 bg-violet-500/20 text-violet-400 border border-violet-500/30 rounded-full flex items-center gap-1">
+                  <FileQuestion className="w-2.5 h-2.5" /> Quiz
+                </span>
+              )}
               {a.dueDate && (
                 <span className={`text-xs font-semibold flex items-center gap-1 ${dueDateColor(a.dueDate)}`}>
                   <Clock className="w-3 h-3" />
@@ -122,7 +374,34 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
             </div>
           )}
 
-          {alreadyGraded && (
+          {/* ── Quiz-linked assignment ── */}
+          {isQuiz && (
+            <div className="bg-violet-900/20 border border-violet-800/30 rounded-xl p-5 space-y-3 text-center">
+              <FileQuestion className="w-8 h-8 text-violet-400 mx-auto" />
+              <div>
+                <p className="text-violet-300 font-semibold text-sm">This assignment is a Quiz</p>
+                <p className="text-slate-400 text-xs mt-1">Complete the linked quiz to fulfill this assignment requirement.</p>
+              </div>
+              {alreadyGraded ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-sm font-medium">
+                  <Check className="w-4 h-4" /> Completed — {sub!.points}/{sub!.maxPoints} pts
+                </div>
+              ) : alreadySubmitted ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-lg text-sm font-medium">
+                  <Check className="w-4 h-4" /> Quiz Submitted — awaiting grade
+                </div>
+              ) : (
+                <button
+                  onClick={() => navigate(`/quizzes?quizId=${a.quizId}`)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-sm font-semibold transition-colors">
+                  <FileQuestion className="w-4 h-4" /> Take Quiz →
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* ── Regular submission form ── */}
+          {!isQuiz && alreadyGraded && (
             <div className="bg-emerald-900/20 border border-emerald-800/30 rounded-xl p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400" />
@@ -137,7 +416,7 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
             </div>
           )}
 
-          {alreadySubmitted && !alreadyGraded && (
+          {!isQuiz && alreadySubmitted && !alreadyGraded && (
             <div className="bg-blue-900/10 border border-blue-800/20 rounded-xl p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Send className="w-4 h-4 text-blue-400" />
@@ -146,19 +425,16 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
                 </span>
                 {sub?.submittedAt && <span className="text-slate-500 text-xs">{formatDate(sub.submittedAt)}</span>}
               </div>
-              {sub?.textContent && (
-                <p className="text-slate-400 text-xs italic bg-slate-900/40 rounded p-2 line-clamp-3">"{sub.textContent}"</p>
-              )}
+              {sub?.textContent && <p className="text-slate-400 text-xs italic bg-slate-900/40 rounded p-2 line-clamp-3">"{sub.textContent}"</p>}
               {sub?.fileUrl && (
-                <a href={sub.fileUrl} target="_blank" rel="noopener noreferrer"
-                  className="text-blue-400 text-xs flex items-center gap-1 hover:underline">
+                <a href={sub.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs flex items-center gap-1 hover:underline">
                   <FileText className="w-3 h-3" />{sub.fileName ?? 'View file'}
                 </a>
               )}
             </div>
           )}
 
-          {!alreadyGraded && !alreadySubmitted && (
+          {!isQuiz && !alreadyGraded && !alreadySubmitted && (
             <div className="space-y-3">
               <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Your Submission</p>
               {a.allowTextSubmission && (
@@ -194,41 +470,7 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
   );
 }
 
-// ── Instructor redirect ───────────────────────────────────────────────────────
-function InstructorAssignmentsRedirect() {
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <ClipboardList className="w-6 h-6 text-amber-400" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Assignments</h1>
-          <p className="text-slate-400 text-sm">Create and manage course assignments</p>
-        </div>
-      </div>
-      <div className="bg-slate-800 border border-blue-700/40 rounded-2xl p-8 text-center space-y-4">
-        <ShieldCheck className="w-10 h-10 text-blue-400 mx-auto" />
-        <div>
-          <p className="text-slate-100 font-semibold text-lg">Instructor Assignment Manager</p>
-          <p className="text-slate-400 text-sm mt-1">
-            Create assignments, set due dates, grade student submissions, and manage all course deliverables from the Admin panel.
-          </p>
-        </div>
-        <a href="/admin"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors">
-          <ShieldCheck className="w-4 h-4" /> Go to Admin → Assignments Tab
-        </a>
-      </div>
-    </div>
-  );
-}
-
 // ── Student assignments view ──────────────────────────────────────────────────
-export default function AssignmentsPage() {
-  const { user } = useAuthStore();
-  if (user?.role === 'instructor') return <InstructorAssignmentsRedirect />;
-  return <StudentAssignmentsView />;
-}
-
 function StudentAssignmentsView() {
   const { activeSection } = useAuthStore();
   const [courses, setCourses] = useState<CourseData[]>([]);
@@ -260,12 +502,10 @@ function StudentAssignmentsView() {
     }));
   }
 
-  // Filter by active section if one is selected
   const filteredCourses = activeSection
     ? courses.filter(c => c.courseId === activeSection.sectionId)
     : courses;
 
-  // Flatten and group all visible assignments by category
   const allAssignments = filteredCourses.flatMap(c => c.assignments);
   const grouped = (() => {
     const catMap: Map<string, { name: string; color: string; courseId: string; items: ApiAssignment[] }> = new Map();
@@ -331,4 +571,11 @@ function StudentAssignmentsView() {
       )}
     </div>
   );
+}
+
+// ── Page entry point ──────────────────────────────────────────────────────────
+export default function AssignmentsPage() {
+  const { user } = useAuthStore();
+  if (user?.role === 'instructor') return <InstructorAssignmentsView />;
+  return <StudentAssignmentsView />;
 }

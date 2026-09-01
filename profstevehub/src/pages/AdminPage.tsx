@@ -1423,8 +1423,9 @@ interface Assignment {
   id: string; courseId: string; categoryId: string; categoryName: string;
   title: string; description: string; dueDate: string; maxPoints: number;
   allowTextSubmission: boolean; allowFileSubmission: boolean;
-  published: boolean; createdAt: string;
+  published: boolean; quizId: string | null; createdAt: string;
 }
+interface QuizOption { quizId: string; title: string; description: string; published: boolean; }
 interface StudentSubmission {
   email: string; firstName: string; lastName: string;
   submitted: boolean; isLate: boolean;
@@ -1440,6 +1441,7 @@ function AssignmentsTab() {
   const [course, setCourse]               = useState(COURSES[0].id);
   const [rubric, setRubric]               = useState<AssignRubricCat[]>([]);
   const [assignments, setAssignments]     = useState<Assignment[]>([]);
+  const [quizOptions, setQuizOptions]     = useState<QuizOption[]>([]);
   const [loading, setLoading]             = useState(true);
   const [showForm, setShowForm]           = useState(false);
   const [editAssignment, setEditAssignment] = useState<Assignment | null>(null);
@@ -1450,32 +1452,39 @@ function AssignmentsTab() {
   const [savingGrade, setSavingGrade]     = useState<string | null>(null);
   const [savedMsg, setSavedMsg]           = useState('');
 
-
   // Form state
   const [form, setForm] = useState({
     categoryId: '', title: '', description: '', dueDate: '',
-    maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true, published: false,
+    maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true,
+    published: false, quizId: '' as string,
   });
 
   async function loadAll(courseId: string) {
     setLoading(true);
     try {
-      const [rRes, aRes] = await Promise.all([
+      const [rRes, aRes, qRes] = await Promise.all([
         fetch(`/api/instructor/rubric?courseId=${courseId}`),
         fetch(`/api/instructor/assignments?courseId=${courseId}`),
+        fetch(`/api/instructor/quizzes?courseId=${courseId}`),
       ]);
       if (rRes.ok) { const d = await rRes.json(); setRubric(d.categories ?? []); }
       if (aRes.ok) { const d = await aRes.json(); setAssignments(d.assignments ?? []); }
+      if (qRes.ok) { const d = await qRes.json(); setQuizOptions(d.quizzes ?? []); }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   }
 
   useEffect(() => { loadAll(course); }, [course]);
 
+  function isQuizCategory(cat: AssignRubricCat | undefined) {
+    return cat?.name?.toLowerCase().includes('quiz') ?? false;
+  }
+
   function openNew() {
     setEditAssignment(null);
     setForm({ categoryId: rubric[0]?.id ?? '', title: '', description: '', dueDate: '',
-      maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true, published: false });
+      maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true,
+      published: false, quizId: '' });
     setShowForm(true);
   }
 
@@ -1484,13 +1493,17 @@ function AssignmentsTab() {
     setForm({ categoryId: a.categoryId, title: a.title, description: a.description,
       dueDate: a.dueDate ? a.dueDate.substring(0,16) : '',
       maxPoints: a.maxPoints, allowTextSubmission: a.allowTextSubmission,
-      allowFileSubmission: a.allowFileSubmission, published: a.published });
+      allowFileSubmission: a.allowFileSubmission, published: a.published,
+      quizId: a.quizId ?? '' });
     setShowForm(true);
   }
 
   async function saveAssignment() {
-    if (!form.categoryId || !form.title) return;
+    if (!form.categoryId) return;
     const cat = rubric.find(r => r.id === form.categoryId);
+    const quizMode = isQuizCategory(cat);
+    if (quizMode && !form.quizId) return; // must select a quiz in quiz mode
+    if (!quizMode && !form.title) return;
     const res = await fetch('/api/instructor/save-assignment', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1499,9 +1512,10 @@ function AssignmentsTab() {
         title: form.title, description: form.description,
         dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : '',
         maxPoints: form.maxPoints,
-        allowTextSubmission: form.allowTextSubmission,
-        allowFileSubmission: form.allowFileSubmission,
+        allowTextSubmission: quizMode ? false : form.allowTextSubmission,
+        allowFileSubmission: quizMode ? false : form.allowFileSubmission,
         published: form.published,
+        quizId: quizMode ? form.quizId : null,
       }),
     });
     if (res.ok) { setShowForm(false); loadAll(course); }
@@ -1611,61 +1625,113 @@ function AssignmentsTab() {
       </div>
 
       {/* Assignment creation/edit form */}
-      {showForm && (
+      {showForm && (() => {
+        const selectedCat = rubric.find(r => r.id === form.categoryId);
+        const quizMode = isQuizCategory(selectedCat);
+        return (
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-slate-100">{editAssignment ? 'Edit Assignment' : 'New Assignment'}</h3>
             <button onClick={() => setShowForm(false)} className="p-1 rounded-lg hover:bg-slate-700 text-slate-400"><X className="w-4 h-4" /></button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
+            {/* Category selector — always visible */}
+            <div className="space-y-1 md:col-span-2">
               <label className="text-xs text-slate-400 font-medium">Category *</label>
-              <select value={form.categoryId} onChange={e => setForm(f=>({...f,categoryId:e.target.value}))}
+              <select value={form.categoryId} onChange={e => setForm(f=>({...f,categoryId:e.target.value,title:'',quizId:''}))}
                 className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm">
                 {rubric.map(r => <option key={r.id} value={r.id}>{r.name} ({r.weight}%)</option>)}
               </select>
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-slate-400 font-medium">Title *</label>
-              <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="Assignment title"
-                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600" />
-            </div>
-            <div className="space-y-1 md:col-span-2">
-              <label className="text-xs text-slate-400 font-medium">Description</label>
-              <textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}
-                rows={3} placeholder="Assignment details and instructions..."
-                className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600 resize-none" />
-            </div>
+
+            {quizMode ? (
+              /* ── Quiz mode ── */
+              quizOptions.length === 0 ? (
+                <div className="md:col-span-2 bg-violet-900/20 border border-violet-800/30 rounded-xl p-5 text-center space-y-3">
+                  <p className="text-violet-300 font-semibold text-sm">No quizzes found for this course</p>
+                  <p className="text-slate-400 text-xs">Create a quiz first, then come back to link it as an assignment.</p>
+                  <button onClick={() => setShowForm(false)}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-sm font-medium transition-colors">
+                    Go to Quizzes tab →
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1 md:col-span-2">
+                    <label className="text-xs text-slate-400 font-medium">Select Quiz *</label>
+                    <select value={form.quizId} onChange={e => {
+                      const qz = quizOptions.find(q => q.quizId === e.target.value);
+                      setForm(f => ({...f, quizId: e.target.value, title: qz?.title ?? '', description: qz?.description ?? '', maxPoints: 100}));
+                    }} className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm">
+                      <option value="">— Select a quiz —</option>
+                      {quizOptions.map(q => <option key={q.quizId} value={q.quizId}>{q.title}{!q.published ? ' (draft)' : ''}</option>)}
+                    </select>
+                    <p className="text-xs text-slate-600 mt-1">The quiz title and description will be auto-filled. Students will see a "Take Quiz" button linking directly to it.</p>
+                  </div>
+                  {form.quizId && (
+                    <div className="md:col-span-2 bg-violet-900/20 border border-violet-800/30 rounded-xl p-4 space-y-1">
+                      <p className="text-xs text-violet-400 font-semibold uppercase tracking-wider">Linked Quiz</p>
+                      <p className="text-slate-200 font-medium text-sm">{form.title}</p>
+                      {form.description && <p className="text-slate-400 text-xs">{form.description.substring(0, 120)}</p>}
+                    </div>
+                  )}
+                </>
+              )
+            ) : (
+              /* ── Regular assignment mode ── */
+              <>
+                <div className="space-y-1">
+                  <label className="text-xs text-slate-400 font-medium">Title *</label>
+                  <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="Assignment title"
+                    className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600" />
+                </div>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs text-slate-400 font-medium">Description</label>
+                  <textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}
+                    rows={3} placeholder="Assignment details and instructions..."
+                    className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600 resize-none" />
+                </div>
+                <div className="flex flex-wrap gap-4 md:col-span-2">
+                  {(['allowTextSubmission','allowFileSubmission'] as const).map(key => (
+                    <label key={key} className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={!!form[key]} onChange={e=>setForm(f=>({...f,[key]:e.target.checked}))}
+                        className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-blue-600" />
+                      <span className="text-sm text-slate-300">{key === 'allowTextSubmission' ? 'Allow text submission' : 'Allow file upload'}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Due date + max points + published — always visible */}
             <div className="space-y-1">
               <label className="text-xs text-slate-400 font-medium">Due Date</label>
               <input type="datetime-local" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))}
                 style={{ colorScheme: 'dark' }}
                 className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
-
             <div className="space-y-1">
               <label className="text-xs text-slate-400 font-medium">Max Points</label>
               <input type="number" min={1} value={form.maxPoints} onChange={e=>setForm(f=>({...f,maxPoints:Number(e.target.value)}))}
                 className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
-            <div className="flex flex-wrap gap-4 md:col-span-2">
-              {([['allowTextSubmission','Allow text submission'],['allowFileSubmission','Allow file upload'],['published','Published (visible to students)']] as [keyof typeof form, string][]).map(([key,label]) => (
-                <label key={key} className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={!!form[key]} onChange={e=>setForm(f=>({...f,[key]:e.target.checked}))}
-                    className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-blue-600" />
-                  <span className="text-sm text-slate-300">{label}</span>
-                </label>
-              ))}
+            <div className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={form.published} onChange={e=>setForm(f=>({...f,published:e.target.checked}))}
+                className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-blue-600" />
+              <span className="text-sm text-slate-300">Published (visible to students)</span>
             </div>
           </div>
           <div className="flex gap-3 pt-2">
-            <button onClick={saveAssignment} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium">
+            <button onClick={saveAssignment}
+              disabled={quizMode ? !form.quizId : !form.title}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium">
               <Save className="w-4 h-4" /> {editAssignment ? 'Update' : 'Create'} Assignment
             </button>
             <button onClick={() => setShowForm(false)} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg text-sm">Cancel</button>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Grading panel */}
       {gradingAssignment && (

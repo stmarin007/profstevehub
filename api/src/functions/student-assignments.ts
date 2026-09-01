@@ -55,6 +55,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           maxPoints: (a as any).maxPoints ?? 0,
           allowTextSubmission: (a as any).allowTextSubmission ?? true,
           allowFileSubmission: (a as any).allowFileSubmission ?? true,
+          quizId: (a as any).quizId ?? null,
           submission,
         });
       }
