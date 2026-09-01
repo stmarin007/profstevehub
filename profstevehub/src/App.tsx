@@ -49,8 +49,9 @@ export default function App() {
     if (!isAuthenticated || !user) { setTosAccepted(null); return; }
     // Instructors don't need TOS
     if (user.role === 'instructor') { setTosAccepted(true); return; }
-    // Check if we already know from the user object (tosAcceptedAt field)
-    const hasAccepted = !!(user as any).tosAcceptedAt;
+    // Check DB field OR localStorage fallback (localStorage survives session refresh during course pick)
+    const localKey = `tos_accepted_${user.email ?? 'student'}`;
+    const hasAccepted = !!(user as any).tosAcceptedAt || localStorage.getItem(localKey) === 'true';
     setTosAccepted(hasAccepted);
   }, [isAuthenticated, user]);
 
@@ -70,7 +71,11 @@ export default function App() {
 
       {/* TOS Gate — blocks navigation for students who haven't accepted */}
       {isAuthenticated && user?.role !== 'instructor' && tosAccepted === false && (
-        <TermsOfUseModal onAccept={() => setTosAccepted(true)} />
+        <TermsOfUseModal onAccept={() => {
+          const localKey = `tos_accepted_${(user as any)?.email ?? 'student'}`;
+          localStorage.setItem(localKey, 'true');
+          setTosAccepted(true);
+        }} />
       )}
 
       <Routes>

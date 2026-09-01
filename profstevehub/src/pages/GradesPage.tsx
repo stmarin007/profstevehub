@@ -197,16 +197,6 @@ function InstructorGradebook() {
         </button>
       </div>
 
-      {/* Course tabs */}
-      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
-        {COURSES.map(c => (
-          <button key={c.id} onClick={() => setCourse(c.id)}
-            className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'}`}
-          >
-            {c.label.split('—')[0].trim()}
-          </button>
-        ))}
-      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
