@@ -282,14 +282,14 @@ export default function ExtraPointsPage() {
           <div className="flex items-center gap-2 mb-4">
             <Zap className="w-4 h-4 text-amber-400" />
             <h3 className="font-semibold text-slate-100">Student Breakdown</h3>
-            <span className="ml-auto text-xs text-slate-500">{Object.keys(
-              displayEvents.reduce<Record<string, boolean>>((acc, e) => { acc[e.studentUsername] = true; return acc; }, {})
-            ).length} students</span>
+            <span className="ml-auto text-xs text-slate-500">
+              {Object.keys(displayEvents.reduce<Record<string,boolean>>((a,e)=>{a[e.studentUsername]=true;return a;},{})).length} students
+            </span>
           </div>
           {displayEvents.length === 0 ? (
             <p className="text-slate-500 text-sm text-center py-6">No points awarded yet.</p>
           ) : (() => {
-            // Group by student
+            // Group events by student
             const byStudent = displayEvents.reduce<Record<string, { username: string; total: number; events: typeof displayEvents }>>((acc, e) => {
               if (!acc[e.studentUsername]) acc[e.studentUsername] = { username: e.studentUsername, total: 0, events: [] };
               acc[e.studentUsername].total += e.points;
@@ -299,23 +299,51 @@ export default function ExtraPointsPage() {
             const ranked = Object.values(byStudent).sort((a, b) => b.total - a.total);
             const medals = ['🥇', '🥈', '🥉'];
             return (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {ranked.map((s, i) => {
-                  const catCounts = s.events.reduce<Record<string, number>>((acc, e) => { acc[e.category] = (acc[e.category] || 0) + e.points; return acc; }, {});
-                  const topCat = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0];
+                  // Per-category summary: { category → { pts, awards[] } }
+                  const catMap = s.events.reduce<Record<string, { pts: number; labels: string[] }>>((acc, e) => {
+                    if (!acc[e.category]) acc[e.category] = { pts: 0, labels: [] };
+                    acc[e.category].pts += e.points;
+                    acc[e.category].labels.push(e.label);
+                    return acc;
+                  }, {});
+                  const catEntries = Object.entries(catMap).sort((a, b) => b[1].pts - a[1].pts);
+                  const bgClass = i === 0 ? 'bg-amber-500/10 border-amber-500/25'
+                    : i === 1 ? 'bg-slate-700/50 border-slate-600/50'
+                    : i === 2 ? 'bg-orange-500/8 border-orange-500/20'
+                    : 'bg-slate-900/80 border-slate-700/50';
                   return (
-                    <div key={s.username} className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors
-                      ${i === 0 ? 'bg-amber-500/10 border-amber-500/20' : i === 1 ? 'bg-slate-700/40 border-slate-600/40' : i === 2 ? 'bg-orange-500/10 border-orange-500/15' : 'bg-slate-900 border-slate-700/50'}`}>
-                      <span className="text-lg w-8 text-center shrink-0">{medals[i] ?? `${i + 1}.`}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-100 font-mono">{s.username}</p>
-                        {topCat && (
-                          <p className="text-xs text-slate-400 mt-0.5">Top: {topCat[0]} · {s.events.length} award{s.events.length !== 1 ? 's' : ''}</p>
-                        )}
+                    <div key={s.username} className={`rounded-xl border p-4 ${bgClass}`}>
+                      {/* Student header row */}
+                      <div className="flex items-center gap-3 mb-3">
+                        <span className="text-lg w-7 text-center shrink-0">{medals[i] ?? `${i + 1}.`}</span>
+                        <p className="text-sm font-bold text-slate-100 font-mono flex-1">{s.username}</p>
+                        <div className="text-right">
+                          <span className="text-lg font-black text-amber-400">{s.total}</span>
+                          <span className="text-xs text-slate-500 ml-1">pts</span>
+                        </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-base font-black text-amber-400">{s.total}</p>
-                        <p className="text-xs text-slate-500">pts</p>
+                      {/* Per-category breakdown */}
+                      <div className="ml-10 space-y-1.5">
+                        {catEntries.map(([cat, info]) => {
+                          const catMeta = POINT_CATEGORIES[cat as keyof typeof POINT_CATEGORIES];
+                          return (
+                            <div key={cat}>
+                              <div className="flex items-center gap-2">
+                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${catMeta?.color ?? 'bg-slate-700 text-slate-400 border-slate-600'}`}>
+                                  {catMeta?.emoji ?? '⭐'} {catMeta?.label ?? cat}
+                                </span>
+                                <span className="text-xs text-slate-400">{info.pts} pts · {info.labels.length} award{info.labels.length !== 1 ? 's' : ''}</span>
+                              </div>
+                              <div className="flex flex-wrap gap-1 mt-1 pl-1">
+                                {info.labels.map((label, li) => (
+                                  <span key={li} className="text-xs text-slate-500 italic">"{label}"</span>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
