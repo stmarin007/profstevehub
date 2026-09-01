@@ -572,6 +572,38 @@ function GradesTab() {
     return ((ws / tw) * 100).toFixed(1) + '%';
   }
 
+  // Track local edits before saving
+  const [localEdits, setLocalEdits] = useState<Record<string, { earned: number; max: number }>>({});
+
+  function getVal(email: string, catId: string, field: 'earned' | 'max'): number {
+    const key = `${email}::${catId}`;
+    if (localEdits[key]) return localEdits[key][field];
+    const s = students.find(s => s.email === email);
+    return s?.grades[catId]?.[field] ?? 0;
+  }
+
+  function setVal(email: string, catId: string, field: 'earned' | 'max', val: number) {
+    const key = `${email}::${catId}`;
+    setLocalEdits(prev => {
+      const existing = prev[key] ?? { earned: getVal(email, catId, 'earned'), max: getVal(email, catId, 'max') };
+      return { ...prev, [key]: { ...existing, [field]: val } };
+    });
+  }
+
+  async function saveCell(email: string, catId: string) {
+    const key = `${email}::${catId}`;
+    const earned = getVal(email, catId, 'earned');
+    const max    = getVal(email, catId, 'max');
+    await saveGrade(email, catId, earned, max);
+    // Update local students state so weighted grade recomputes
+    setStudents(prev => prev.map(s => s.email === email
+      ? { ...s, grades: { ...s.grades, [catId]: { earned, max } } }
+      : s
+    ));
+    // Clear local edit entry
+    setLocalEdits(prev => { const next = { ...prev }; delete next[key]; return next; });
+  }
+
   return (
     <div className="space-y-6">
       {/* Course selector */}
@@ -579,7 +611,7 @@ function GradesTab() {
         {COURSES.map((c) => (
           <button
             key={c.id}
-            onClick={() => setCourse(c.id)}
+            onClick={() => { setCourse(c.id); setLocalEdits({}); }}
             className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
               course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
             }`}
@@ -595,7 +627,7 @@ function GradesTab() {
         </div>
       ) : (
         <>
-          {/* Rubric Editor */}
+          {/* ── Rubric Editor ── */}
           <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-700 flex items-center justify-between">
               <h3 className="font-semibold text-slate-100">Edit Rubric</h3>
@@ -625,18 +657,12 @@ function GradesTab() {
                     />
                     <span className="text-slate-400 text-sm">%</span>
                   </div>
-                  <button
-                    onClick={() => removeCat(cat.id)}
-                    className="p-2 text-slate-600 hover:text-red-400 transition-colors"
-                  >
+                  <button onClick={() => removeCat(cat.id)} className="p-2 text-slate-600 hover:text-red-400 transition-colors">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))}
-              <button
-                onClick={addCat}
-                className="flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300 transition-colors mt-2"
-              >
+              <button onClick={addCat} className="flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300 transition-colors mt-2">
                 <Plus className="w-4 h-4" /> Add Category
               </button>
             </div>
@@ -653,71 +679,210 @@ function GradesTab() {
             </div>
           </div>
 
-          {/* Grade Entry */}
+          {/* ── Gradebook ── */}
           <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-700">
-              <h3 className="font-semibold text-slate-100">Grade Entry</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Enter points earned per student per category, then hit ✓ to save.</p>
+            <div className="px-5 py-4 border-b border-slate-700 flex items-center justify-between">
+              <div>
+                <h3 className="font-semibold text-slate-100">Gradebook</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {students.length} student{students.length !== 1 ? 's' : ''} enrolled · Enter points earned / max per category, then press ✓
+                </p>
+              </div>
+              <button
+                onClick={() => loadAll(course)}
+                className="p-2 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+                title="Refresh"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
             </div>
+
             {students.length === 0 ? (
               <div className="p-12 text-center">
                 <Users className="w-8 h-8 text-slate-600 mx-auto mb-3" />
-                <p className="text-slate-400 text-sm">No students enrolled in this course yet.</p>
+                <p className="text-slate-400 text-sm font-medium">No students enrolled in this course yet.</p>
+                <p className="text-slate-600 text-xs mt-1">Students must use an enrollment code to join.</p>
+              </div>
+            ) : rubric.length === 0 ? (
+              <div className="p-12 text-center">
+                <p className="text-slate-400 text-sm">No rubric categories defined. Add categories above and save the rubric first.</p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-700/50">
-                {students.map((s) => {
-                  const localGrades: Record<string, { earned: number; max: number }> = {};
-                  rubric.forEach((cat) => {
-                    localGrades[cat.id] = { ...(s.grades[cat.id] ?? { earned: 0, max: 0 }) };
-                  });
-                  return (
-                    <div key={s.email} className="px-5 py-4 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-slate-100 text-sm font-medium">{s.firstName} {s.lastName}</p>
-                          <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+              <>
+                {/* ── Desktop: scrollable table ── */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-sm min-w-max">
+                    <thead>
+                      <tr className="border-b border-slate-700/60 bg-slate-900/40">
+                        <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3 sticky left-0 bg-slate-900/40 min-w-48">
+                          Student
+                        </th>
+                        {rubric.map(cat => (
+                          <th key={cat.id} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-3 py-3 min-w-44 whitespace-nowrap">
+                            {cat.name}
+                            <span className="text-slate-600 ml-1 normal-case font-normal">({cat.weight}%)</span>
+                          </th>
+                        ))}
+                        <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 min-w-24">
+                          Grade
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/40">
+                      {students.map(s => {
+                        const weighted = computeWeighted(s);
+                        return (
+                          <tr key={s.email} className="hover:bg-slate-700/20 transition-colors">
+                            {/* Student name */}
+                            <td className="px-5 py-3 sticky left-0 bg-slate-800 hover:bg-slate-700/20">
+                              <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
+                              <p className="text-slate-500 text-xs font-mono truncate max-w-44">{s.email}</p>
+                            </td>
+                            {/* Per-category grade inputs */}
+                            {rubric.map(cat => {
+                              const saveKey = `${s.email}-${cat.id}`;
+                              const earned = getVal(s.email, cat.id, 'earned');
+                              const max    = getVal(s.email, cat.id, 'max');
+                              const catPct = max > 0 ? Math.round((earned / max) * 100) : null;
+                              return (
+                                <td key={cat.id} className="px-3 py-3">
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="number" min={0}
+                                      value={earned}
+                                      onChange={e => setVal(s.email, cat.id, 'earned', Number(e.target.value))}
+                                      onBlur={() => saveCell(s.email, cat.id)}
+                                      className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1 text-slate-100 text-xs focus:outline-none focus:border-blue-500 text-center"
+                                    />
+                                    <span className="text-slate-500 text-xs">/</span>
+                                    <input
+                                      type="number" min={0}
+                                      value={max}
+                                      onChange={e => setVal(s.email, cat.id, 'max', Number(e.target.value))}
+                                      onBlur={() => saveCell(s.email, cat.id)}
+                                      className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1 text-slate-100 text-xs focus:outline-none focus:border-blue-500 text-center"
+                                    />
+                                    <button
+                                      onClick={() => saveCell(s.email, cat.id)}
+                                      disabled={savingGrade === saveKey}
+                                      className="p-1 text-slate-500 hover:text-emerald-400 disabled:opacity-50 transition-colors"
+                                      title="Save"
+                                    >
+                                      {savingGrade === saveKey
+                                        ? <RefreshCw className="w-3 h-3 animate-spin" />
+                                        : <Check className="w-3 h-3" />}
+                                    </button>
+                                  </div>
+                                  {catPct !== null && (
+                                    <div className="mt-1.5 h-1 bg-slate-700 rounded-full overflow-hidden w-28">
+                                      <div
+                                        className={`h-full rounded-full ${catPct >= 90 ? 'bg-emerald-500' : catPct >= 75 ? 'bg-blue-500' : catPct >= 60 ? 'bg-amber-500' : 'bg-red-500'}`}
+                                        style={{ width: `${catPct}%` }}
+                                      />
+                                    </div>
+                                  )}
+                                </td>
+                              );
+                            })}
+                            {/* Weighted grade */}
+                            <td className="px-4 py-3">
+                              <span className={`text-sm font-bold ${
+                                weighted === '—' ? 'text-slate-500' :
+                                parseFloat(weighted) >= 90 ? 'text-emerald-400' :
+                                parseFloat(weighted) >= 80 ? 'text-blue-400' :
+                                parseFloat(weighted) >= 70 ? 'text-amber-400' :
+                                parseFloat(weighted) >= 60 ? 'text-orange-400' : 'text-red-400'
+                              }`}>
+                                {weighted}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* ── Mobile: stacked student cards ── */}
+                <div className="md:hidden divide-y divide-slate-700/50">
+                  {students.map(s => {
+                    const weighted = computeWeighted(s);
+                    return (
+                      <div key={s.email} className="px-4 py-4 space-y-3">
+                        {/* Student header */}
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-slate-100 font-semibold text-sm">{s.firstName} {s.lastName}</p>
+                            <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                          </div>
+                          <span className={`text-sm font-bold px-2.5 py-1 rounded-full border ${
+                            weighted === '—'
+                              ? 'text-slate-400 bg-slate-700 border-slate-600'
+                              : parseFloat(weighted) >= 90 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                              : parseFloat(weighted) >= 80 ? 'text-blue-400 bg-blue-500/10 border-blue-500/30'
+                              : parseFloat(weighted) >= 70 ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
+                              : 'text-red-400 bg-red-500/10 border-red-500/30'
+                          }`}>
+                            {weighted === '—' ? 'No grades' : weighted}
+                          </span>
                         </div>
-                        <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/30">
-                          {computeWeighted(s)}
-                        </span>
+                        {/* Categories */}
+                        <div className="space-y-2">
+                          {rubric.map(cat => {
+                            const saveKey = `${s.email}-${cat.id}`;
+                            const earned = getVal(s.email, cat.id, 'earned');
+                            const max    = getVal(s.email, cat.id, 'max');
+                            const catPct = max > 0 ? Math.round((earned / max) * 100) : null;
+                            return (
+                              <div key={cat.id} className="bg-slate-900 rounded-xl px-3 py-2.5">
+                                <div className="flex items-center justify-between mb-1.5">
+                                  <span className="text-xs text-slate-400 font-medium">{cat.name}</span>
+                                  <span className="text-xs text-slate-600">{cat.weight}%</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="number" min={0}
+                                    value={earned}
+                                    onChange={e => setVal(s.email, cat.id, 'earned', Number(e.target.value))}
+                                    onBlur={() => saveCell(s.email, cat.id)}
+                                    className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500 text-center"
+                                  />
+                                  <span className="text-slate-500 text-sm">/</span>
+                                  <input
+                                    type="number" min={0}
+                                    value={max}
+                                    onChange={e => setVal(s.email, cat.id, 'max', Number(e.target.value))}
+                                    onBlur={() => saveCell(s.email, cat.id)}
+                                    className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500 text-center"
+                                  />
+                                  <button
+                                    onClick={() => saveCell(s.email, cat.id)}
+                                    disabled={savingGrade === saveKey}
+                                    className="ml-auto p-1.5 rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/40 disabled:opacity-50 transition-colors"
+                                    title="Save"
+                                  >
+                                    {savingGrade === saveKey
+                                      ? <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                      : <Check className="w-3.5 h-3.5" />}
+                                  </button>
+                                </div>
+                                {catPct !== null && (
+                                  <div className="mt-2 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full transition-all duration-500 ${catPct >= 90 ? 'bg-emerald-500' : catPct >= 75 ? 'bg-blue-500' : catPct >= 60 ? 'bg-amber-500' : 'bg-red-500'}`}
+                                      style={{ width: `${catPct}%` }}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {rubric.map((cat) => {
-                          const g = localGrades[cat.id];
-                          const key = `${s.email}-${cat.id}`;
-                          return (
-                            <div key={cat.id} className="bg-slate-900 rounded-xl px-3 py-2.5 flex items-center gap-2">
-                              <span className="text-xs text-slate-400 flex-1 truncate">{cat.name}</span>
-                              <input
-                                type="number" min={0}
-                                defaultValue={g.earned}
-                                onChange={(e) => { g.earned = Number(e.target.value); }}
-                                className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1 text-slate-100 text-xs focus:outline-none focus:border-blue-500 text-center"
-                              />
-                              <span className="text-slate-500 text-xs">/</span>
-                              <input
-                                type="number" min={0}
-                                defaultValue={g.max}
-                                onChange={(e) => { g.max = Number(e.target.value); }}
-                                className="w-16 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1 text-slate-100 text-xs focus:outline-none focus:border-blue-500 text-center"
-                              />
-                              <button
-                                onClick={() => saveGrade(s.email, cat.id, g.earned, g.max)}
-                                disabled={savingGrade === key}
-                                className="p-1 text-slate-500 hover:text-emerald-400 disabled:opacity-50 transition-colors"
-                                title="Save"
-                              >
-                                {savingGrade === key ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         </>
