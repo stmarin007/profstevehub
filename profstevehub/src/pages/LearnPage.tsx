@@ -96,7 +96,7 @@ export default function LearnPage() {
   const reviewedCount = cards.filter(c => reviewed.has(c.cardId)).length;
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-3xl">
+    <div className="p-4 md:p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <BookOpen className="w-6 h-6 text-blue-400" />

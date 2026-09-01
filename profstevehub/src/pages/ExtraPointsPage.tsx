@@ -180,6 +180,9 @@ export default function ExtraPointsPage() {
         </button>
       </div>
 
+      {/* Big score card + By Category + Milestones — student view only */}
+      {!isInstructor && (
+        <>
       {/* Big score card */}
       <div className="relative overflow-hidden bg-gradient-to-br from-amber-500/20 via-slate-800 to-purple-600/20 rounded-2xl border border-amber-500/30 p-6 text-center">
         <div className="absolute inset-0 opacity-5 pointer-events-none"
@@ -277,6 +280,8 @@ export default function ExtraPointsPage() {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* ── Instructor: Student Breakdown ─────────────────────────────── */}
       {isInstructor && (

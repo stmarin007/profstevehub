@@ -52,7 +52,7 @@ export default function LabsPage() {
   // Instructor view — show a redirect hint
   if (user?.role === 'instructor') {
     return (
-      <div className="p-6 space-y-4 max-w-2xl">
+      <div className="p-6 space-y-4">
         <div className="flex items-center gap-3 mb-6">
           <FlaskConical className="w-6 h-6 text-emerald-400" />
           <h1 className="text-2xl font-bold text-slate-100">Labs</h1>
@@ -70,7 +70,7 @@ export default function LabsPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-3xl">
+    <div className="p-4 md:p-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">

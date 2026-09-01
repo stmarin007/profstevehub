@@ -87,7 +87,7 @@ export default function ResourcesPage() {
   const categories = [...new Set(resources.map(r => r.category))].sort();
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-3xl">
+    <div className="p-4 md:p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <FolderOpen className="w-6 h-6 text-blue-400" />

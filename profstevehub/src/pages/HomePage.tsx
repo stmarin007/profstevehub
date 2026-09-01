@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store';
 import { formatDate, formatTime, isToday, daysUntil } from '../lib';
-import { Calendar, Bell, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Calendar, Bell, Clock, AlertTriangle, RefreshCw, ExternalLink } from 'lucide-react';
 
 function greeting() {
   const h = new Date().getHours();
@@ -46,8 +47,24 @@ interface Announcement {
 
 export default function HomePage() {
   const { user, activeSection } = useAuthStore();
+  const navigate = useNavigate();
   const isInstructor = user?.role === 'instructor';
   const sectionId = activeSection?.sectionId ?? '';
+
+  // Navigate student to the correct page when they click Launch on a home card
+  function launchItem(item: ScheduleItem) {
+    const type = item.type?.toLowerCase();
+    const itemId = item.id ?? item.itemId ?? '';
+    if (type === 'quiz') {
+      navigate(itemId ? `/quizzes?quizId=${itemId}` : '/quizzes');
+    } else if (type === 'assignment' || type === 'lab') {
+      navigate('/assignments');
+    } else if (type === 'event' || type === 'class' || type === 'office-hours') {
+      navigate('/schedule');
+    } else {
+      navigate('/assignments');
+    }
+  }
 
   const [scheduleItems, setScheduleItems] = useState<ScheduleItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -144,13 +161,20 @@ export default function HomePage() {
                 const dateStr = itemDate(item);
                 return (
                   <div key={item.id ?? item.itemId} className="flex items-center gap-3 p-3 bg-slate-900 rounded-xl">
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${typeColors[item.type] || 'bg-slate-700/50 text-slate-300 border-slate-600'}`}>
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full border shrink-0 ${typeColors[item.type] || 'bg-slate-700/50 text-slate-300 border-slate-600'}`}>
                       {item.type}
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-100 truncate">{item.title}</p>
                       <p className="text-xs text-slate-400">{dateStr ? formatTime(dateStr) : ''}{item.estimatedMinutes ? ` · ${item.estimatedMinutes}min` : ''}</p>
                     </div>
+                    {!isInstructor && (
+                      <button onClick={() => launchItem(item)}
+                        className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                        <ExternalLink className="w-3 h-3" />
+                        Launch
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -184,9 +208,16 @@ export default function HomePage() {
                         <p className="text-xs text-slate-400">Due {formatDate(d)}</p>
                       </div>
                     </div>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${days <= 1 ? 'bg-red-500/20 text-red-300' : days <= 3 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'}`}>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${days <= 1 ? 'bg-red-500/20 text-red-300' : days <= 3 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'}`}>
                       {days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days}d`}
                     </span>
+                    {!isInstructor && (
+                      <button onClick={() => launchItem(item)}
+                        className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                        <ExternalLink className="w-3 h-3" />
+                        Launch
+                      </button>
+                    )}
                   </div>
                 );
               })}
