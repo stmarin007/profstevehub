@@ -145,8 +145,10 @@ export default function HomePage() {
               submittedAt: q.submittedAt ?? null,
             }))
             .sort((a: ScheduleItem, b: ScheduleItem) => {
-              const dateDiff = (a.date ?? '').localeCompare(b.date ?? '');
-              if (dateDiff !== 0) return dateDiff;
+              // Natural sort: extract the number from "Quiz 1", "Quiz 2" etc.
+              const aNum = parseInt(a.title.match(/\d+/)?.[0] ?? '0', 10);
+              const bNum = parseInt(b.title.match(/\d+/)?.[0] ?? '0', 10);
+              if (aNum !== bNum) return aNum - bNum;
               return a.title.localeCompare(b.title);
             });
         }

@@ -273,9 +273,9 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                     <div className="flex-1">
                       <p className="text-slate-100 text-sm font-medium mb-1">Q{i + 1}: {qs.text}</p>
 
-                      {/* Student answer — shown for wrong or pending */}
-                      {(!correct || isPending) && ans && (
-                        <p className="text-xs text-red-300">
+                      {/* Student answer — shown for ALL questions */}
+                      {ans && (
+                        <p className={`text-xs ${correct && !isPending ? 'text-emerald-300' : 'text-red-300'} mt-0.5`}>
                           Your answer: <span className="font-medium">{resolveVal(ans.selected)}</span>
                         </p>
                       )}
