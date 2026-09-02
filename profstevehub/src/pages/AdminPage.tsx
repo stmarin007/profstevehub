@@ -2253,33 +2253,43 @@ function ResourcesAdminTab({ course }: { course: string }) {
     if (!uploadFile || !uploadForm || !uploadForm.title.trim() || course === 'all') return;
     setUploading(true); setUploadProgress(0);
     try {
-      // Single POST: file + metadata → API uploads to Azure Blob and saves record
-      const formData = new FormData();
-      formData.append('file',        uploadFile);
-      formData.append('courseId',    course);
-      formData.append('title',       uploadForm.title);
-      formData.append('description', uploadForm.description);
-      formData.append('category',    uploadForm.category);
-      formData.append('published',   String(uploadForm.published));
+      // Step 1: Ask API for a SAS upload URL (tiny JSON request, no file data)
+      const urlRes = await fetch('/api/instructor/get-upload-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, fileName: uploadFile.name, mimeType: uploadFile.type }),
+      });
+      const urlData = await urlRes.json();
+      if (!urlRes.ok) throw new Error(urlData?.error ?? `Step 1 failed (${urlRes.status})`);
+      const { uploadUrl, downloadUrl, blobName } = urlData;
 
+      // Step 2: Upload file DIRECTLY to Azure Blob (bypasses API size limits — any file size works)
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 95));
+          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 90));
         };
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve();
-          } else {
-            let msg = `Upload failed (${xhr.status})`;
-            try { msg = JSON.parse(xhr.responseText)?.error ?? msg; } catch { /* ignore */ }
-            reject(new Error(msg));
-          }
-        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Blob upload failed (${xhr.status})`)));
         xhr.onerror = () => reject(new Error('Network error during upload'));
-        xhr.open('POST', '/api/instructor/upload-resource');
-        xhr.send(formData);
+        xhr.open('PUT', uploadUrl);
+        xhr.setRequestHeader('x-ms-blob-type', 'BlockBlob');
+        xhr.setRequestHeader('Content-Type', uploadFile.type || 'application/octet-stream');
+        xhr.send(uploadFile);
       });
+      setUploadProgress(95);
+
+      // Step 3: Save metadata record (download SAS URL stored in DB)
+      const saveRes = await fetch('/api/instructor/save-resource', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseId: course, title: uploadForm.title, description: uploadForm.description,
+          type: 'file', url: downloadUrl, content: null, category: uploadForm.category,
+          published: uploadForm.published, blobName, fileName: uploadFile.name, fileSize: uploadFile.size,
+        }),
+      });
+      if (!saveRes.ok) {
+        const d = await saveRes.json().catch(() => ({}));
+        throw new Error(d?.error ?? `Step 3 failed (${saveRes.status})`);
+      }
 
       setUploadProgress(100);
       setTimeout(() => { setUploadFile(null); setUploadForm(null); setUploadProgress(0); load(); }, 800);
