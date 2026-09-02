@@ -380,8 +380,8 @@ function GradebookSection({
 }) {
   const navigate = useNavigate();
 
-  const categoriesWithItems = cats.filter(cat => (assignmentGrades[cat.id] ?? []).length > 0);
-  if (categoriesWithItems.length === 0) return null;
+  // Always show all categories — empty ones get a placeholder
+  if (cats.length === 0) return null;
 
   function itemPct(item: GradeItem): number | null {
     if (item.points === null || item.maxPoints === 0) return null;
@@ -414,7 +414,7 @@ function GradebookSection({
         <span className="text-xs text-slate-500 ml-1">— all graded items</span>
       </div>
       <div className="divide-y divide-slate-700/40">
-        {categoriesWithItems.map((cat, ci) => {
+        {cats.map((cat, ci) => {
           const items = assignmentGrades[cat.id] ?? [];
           const isQuiz = isQuizCat(cat.name);
           return (
@@ -425,26 +425,32 @@ function GradebookSection({
                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{cat.name}</span>
                 <span className="text-xs text-slate-600">({cat.weight}%)</span>
               </div>
-              {/* Items */}
-              <div className="divide-y divide-slate-700/20">
-                {items.map(item => (
-                  <div
-                    key={item.assignmentId}
-                    className={`flex items-center gap-3 px-5 py-3 text-sm ${isQuiz && item.status === 'graded' ? 'cursor-pointer hover:bg-slate-700/20 transition-colors' : ''}`}
-                    onClick={isQuiz && item.status === 'graded' ? () => navigate('/quizzes') : undefined}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-slate-200 font-medium truncate">{item.title}</p>
+              {/* Items or placeholder */}
+              {items.length > 0 ? (
+                <div className="divide-y divide-slate-700/20">
+                  {items.map(item => (
+                    <div
+                      key={item.assignmentId}
+                      className={`flex items-center gap-3 px-5 py-3 text-sm ${isQuiz && item.status === 'graded' ? 'cursor-pointer hover:bg-slate-700/20 transition-colors' : ''}`}
+                      onClick={isQuiz && item.status === 'graded' ? () => navigate('/quizzes') : undefined}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-slate-200 font-medium truncate">{item.title}</p>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-2">
+                        {statusLabel(item)}
+                        {isQuiz && item.status === 'graded' && (
+                          <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
+                        )}
+                      </div>
                     </div>
-                    <div className="shrink-0 flex items-center gap-2">
-                      {statusLabel(item)}
-                      {isQuiz && item.status === 'graded' && (
-                        <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="px-5 py-3">
+                  <span className="text-slate-600 text-xs italic">No graded items yet — your instructor will update as the semester progresses.</span>
+                </div>
+              )}
             </div>
           );
         })}
