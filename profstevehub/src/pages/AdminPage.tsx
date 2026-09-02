@@ -1047,7 +1047,7 @@ function GradesTab() {
 }
 
 // ── Quizzes Tab ───────────────────────────────────────────────────────────────
-type QuestionType = 'multiple_choice' | 'text_input';
+type QuestionType = 'multiple_choice' | 'true_false' | 'text_input';
 
 interface QuizQuestionDraft {
   id: string;
@@ -1056,6 +1056,7 @@ interface QuizQuestionDraft {
   type: QuestionType;
   options: string[];
   correctOptionIndex: number;
+  correctOptionIndices: number[]; // for multi-correct multiple choice
   correctText: string;
   points: number;
   explanation: string;
@@ -1104,6 +1105,7 @@ function emptyQuestion(): QuizQuestionDraft {
     type: 'multiple_choice',
     options: ['', '', '', ''],
     correctOptionIndex: 0,
+    correctOptionIndices: [],
     correctText: '',
     points: 1,
     explanation: '',
@@ -1169,7 +1171,11 @@ function QuizBuilder({ course, initial: _initial, onBack }: { course: string; in
         published: publish,
         questions: draft.questions.map((q) => ({
           ...q,
-          correctAnswer: q.type === 'multiple_choice' ? q.correctOptionIndex : q.correctText,
+          correctAnswer: q.type === 'text_input'
+            ? q.correctText
+            : q.type === 'true_false'
+              ? q.correctOptionIndex
+              : (q.correctOptionIndices?.length > 0 ? q.correctOptionIndices : q.correctOptionIndex),
         })),
       };
       const r = await fetch('/api/instructor/save-quiz', {
@@ -1289,65 +1295,117 @@ function QuizBuilder({ course, initial: _initial, onBack }: { course: string; in
                 <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-600 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-500 cursor-pointer transition-colors ${uploading === q.id ? 'opacity-50' : ''}`}>
                   <Upload className="w-3.5 h-3.5" />
                   {uploading === q.id ? 'Uploading…' : 'Upload Image'}
-                  <input
-                    type="file" accept="image/*" className="hidden"
-                    onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImageUpload(idx, f); }}
-                  />
+                  <input type="file" accept="image/*" className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImageUpload(idx, f); }} />
                 </label>
                 {q.imageUrl && (
-                  <img src={q.imageUrl} alt="preview" className="max-h-16 rounded-lg border border-slate-600 object-contain" />
+                  <button onClick={() => updateQ(idx, { imageUrl: undefined })}
+                    className="text-xs text-red-400 hover:text-red-300 transition-colors">✕ Remove</button>
                 )}
               </div>
+              {q.imageUrl && (
+                <img src={q.imageUrl} alt="Question image preview"
+                  className="mt-1 max-h-56 max-w-full rounded-xl border border-slate-600 object-contain bg-slate-900" />
+              )}
             </div>
 
             {/* Type selector */}
-            <div className="flex gap-2">
-              {(['multiple_choice', 'text_input'] as QuestionType[]).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => updateQ(idx, { type: t })}
+            <div className="flex gap-2 flex-wrap">
+              {(['multiple_choice', 'true_false', 'text_input'] as QuestionType[]).map((t) => (
+                <button key={t}
+                  onClick={() => {
+                    const patch: Partial<QuizQuestionDraft> = { type: t };
+                    if (t === 'true_false') { patch.options = ['True', 'False']; patch.correctOptionIndex = 0; patch.correctOptionIndices = []; }
+                    if (t === 'multiple_choice' && q.type !== 'multiple_choice') { patch.options = ['', '', '', '']; patch.correctOptionIndex = 0; patch.correctOptionIndices = []; }
+                    updateQ(idx, patch);
+                  }}
                   className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
                     q.type === t ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-700 border-slate-600 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t === 'multiple_choice' ? 'Multiple Choice' : 'Text Input'}
+                  }`}>
+                  {t === 'multiple_choice' ? 'Multiple Choice' : t === 'true_false' ? 'True / False' : 'Text Input'}
                 </button>
               ))}
             </div>
 
-            {/* Options */}
+            {/* Multiple Choice options */}
             {q.type === 'multiple_choice' && (
               <div className="space-y-2">
-                <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Options (select correct)</label>
-                {q.options.map((opt, oi) => (
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">
+                    Options ({q.correctOptionIndices?.length > 0 ? 'check all correct' : 'select correct'})
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox"
+                      checked={q.correctOptionIndices?.length > 0}
+                      onChange={(e) => updateQ(idx, {
+                        correctOptionIndices: e.target.checked ? [q.correctOptionIndex] : [],
+                      })}
+                      className="w-3 h-3 accent-blue-500" />
+                    <span className="text-xs text-slate-400">Multiple correct</span>
+                  </label>
+                </div>
+                {q.options.map((opt, oi) => {
+                  const isMulti = q.correctOptionIndices?.length > 0;
+                  return (
+                    <div key={oi} className="flex items-center gap-2">
+                      {isMulti ? (
+                        <input type="checkbox"
+                          checked={q.correctOptionIndices.includes(oi)}
+                          onChange={() => {
+                            const curr = q.correctOptionIndices ?? [];
+                            const next = curr.includes(oi) ? curr.filter(i => i !== oi) : [...curr, oi];
+                            updateQ(idx, { correctOptionIndices: next });
+                          }}
+                          className="accent-blue-500 shrink-0 w-4 h-4" />
+                      ) : (
+                        <input type="radio" name={`correct-${q.id}`}
+                          checked={q.correctOptionIndex === oi}
+                          onChange={() => updateQ(idx, { correctOptionIndex: oi })}
+                          className="accent-blue-500 shrink-0" />
+                      )}
+                      <input value={opt}
+                        onChange={(e) => {
+                          const newOpts = [...q.options];
+                          newOpts[oi] = e.target.value;
+                          updateQ(idx, { options: newOpts });
+                        }}
+                        placeholder={`Option ${String.fromCharCode(65 + oi)}`}
+                        className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+                      {q.options.length > 2 && (
+                        <button
+                          onClick={() => {
+                            const newOpts = q.options.filter((_, i) => i !== oi);
+                            const newIdx = q.correctOptionIndex >= newOpts.length ? newOpts.length - 1 : q.correctOptionIndex;
+                            const newIdxs = (q.correctOptionIndices ?? []).filter(i => i !== oi).map(i => i > oi ? i - 1 : i);
+                            updateQ(idx, { options: newOpts, correctOptionIndex: newIdx, correctOptionIndices: newIdxs });
+                          }}
+                          className="p-1 text-slate-600 hover:text-red-400 transition-colors shrink-0" title="Remove option">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                <button onClick={() => updateQ(idx, { options: [...q.options, ''] })}
+                  className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+                  + Add option
+                </button>
+              </div>
+            )}
+
+            {/* True / False */}
+            {q.type === 'true_false' && (
+              <div className="space-y-2">
+                <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Select correct answer</label>
+                {['True', 'False'].map((opt, oi) => (
                   <div key={oi} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`correct-${q.id}`}
+                    <input type="radio" name={`tf-${q.id}`}
                       checked={q.correctOptionIndex === oi}
                       onChange={() => updateQ(idx, { correctOptionIndex: oi })}
-                      className="accent-blue-500 shrink-0"
-                    />
-                    <input
-                      value={opt}
-                      onChange={(e) => {
-                        const newOpts = [...q.options];
-                        newOpts[oi] = e.target.value;
-                        updateQ(idx, { options: newOpts });
-                      }}
-                      placeholder={`Option ${String.fromCharCode(65 + oi)}`}
-                      className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                    />
+                      className="accent-blue-500 shrink-0" />
+                    <span className="flex-1 bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-200 text-sm">{opt}</span>
                   </div>
                 ))}
-                {q.options.length < 5 && (
-                  <button
-                    onClick={() => updateQ(idx, { options: [...q.options, ''] })}
-                    className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
-                  >
-                    + Add option
-                  </button>
-                )}
               </div>
             )}
 
