@@ -504,6 +504,30 @@ function QuizCard({ quiz, onOpen }: { quiz: Quiz; onOpen: () => void }) {
 }
 
 // ── Submitted Quiz Report ─────────────────────────────────────────────────────
+/** Converts a raw numeric answer (index) back to human-readable option text */
+function resolveAnswer(r: any, val: any): string {
+  if (val === null || val === undefined) return '—';
+  const opts: string[] = r.options ?? [];
+  const type = (r.type ?? '').replace(/-/g, '_');
+
+  if (type === 'true_false') {
+    const idx = parseInt(String(val), 10);
+    return !isNaN(idx) ? (['True', 'False'][idx] ?? String(val)) : String(val);
+  }
+
+  if ((type === 'multiple_choice' || type === 'single_choice') && opts.length > 0) {
+    if (Array.isArray(val)) {
+      const labels = val.map(i => opts[Number(i)] ?? `Option ${i}`);
+      return labels.join(', ');
+    }
+    const idx = parseInt(String(val), 10);
+    return !isNaN(idx) ? (opts[idx] ?? String(val)) : String(val);
+  }
+
+  if (Array.isArray(val)) return val.join(', ');
+  return String(val);
+}
+
 function SubmittedQuizReport({ quiz }: { quiz: Quiz }) {
   const sub = quiz.submission!;
   const [expanded, setExpanded] = useState(false);
@@ -568,11 +592,11 @@ function SubmittedQuizReport({ quiz }: { quiz: Quiz }) {
                     <div className="flex-1 space-y-1 min-w-0">
                       <p className="text-slate-200 font-medium leading-snug">{r.questionText}</p>
                       <p className="text-slate-400">
-                        Your answer: <span className={`font-medium ${r.correct ? 'text-emerald-300' : 'text-red-300'}`}>{String(r.studentAnswer ?? '—')}</span>
+                        Your answer: <span className={`font-medium ${r.correct ? 'text-emerald-300' : 'text-red-300'}`}>{resolveAnswer(r, r.studentAnswer)}</span>
                       </p>
                       {!r.correct && (
                         <p className="text-slate-400">
-                          Correct answer: <span className="font-medium text-emerald-300">{String(r.correctAnswer ?? '')}</span>
+                          Correct answer: <span className="font-medium text-emerald-300">{resolveAnswer(r, r.correctAnswer)}</span>
                         </p>
                       )}
                       {r.explanation && <p className="text-slate-500 italic">{r.explanation}</p>}

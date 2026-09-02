@@ -1,5 +1,5 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
-import { quizSubmissionsTable, ensureTables } from '../lib/db';
+import { quizSubmissionsTable, quizzesTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
@@ -22,8 +22,22 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       return { status: 200, jsonBody: { pendingGrade: true, score: entity.score, maxScore: entity.maxScore } };
     }
 
-    let results: any = {};
+    let results: Record<string, any> = {};
     try { results = JSON.parse(entity.resultsJson ?? '{}'); } catch { /* ignore */ }
+
+    // Fetch quiz questions to enrich results with options (resolves numeric answers to readable text)
+    try {
+      const courseId = entity.courseId as string;
+      if (courseId) {
+        const quizEntity = await quizzesTable().getEntity<any>(courseId, quizId);
+        const questions: any[] = JSON.parse((quizEntity as any).questionsJson ?? '[]');
+        for (const q of questions) {
+          if (results[q.id] && q.options) {
+            results[q.id].options = q.options;
+          }
+        }
+      }
+    } catch { /* ignore — results still returned without option texts */ }
 
     return { status: 200, jsonBody: {
       pendingGrade: false,

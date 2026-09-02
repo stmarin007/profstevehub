@@ -1,5 +1,5 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
-import { studentGradesTable, rubricsTable, studentCoursesTable, assignmentsTable, assignmentSubmissionsTable, ensureTables } from '../lib/db';
+import { studentGradesTable, rubricsTable, studentCoursesTable, assignmentsTable, assignmentSubmissionsTable, quizzesTable, quizSubmissionsTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
 interface RubricCategory { id: string; name: string; weight: number; description?: string; }
@@ -58,25 +58,65 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         assignmentsByCat[catId].push({ id: a.rowKey as string, maxPoints: (a as any).maxPoints ?? 0 });
       }
 
-      // Compute grade per rubric category
+      // Compute grade per rubric category + per-item breakdown
       const grades: Record<string, { points: number; maxPoints: number; feedback: string; gradedAt: string; assignmentCount: number }> = {};
+      const assignmentGrades: Record<string, { assignmentId: string; title: string; points: number | null; maxPoints: number; status: string }[]> = {};
 
       for (const cat of rubric) {
         const catAssignments = assignmentsByCat[cat.id] ?? [];
 
+        // ── Quiz / Quizzes category: aggregate from QuizSubmissions ──────────
+        if (/quiz(zes)?/i.test(cat.name)) {
+          const quizItems: { assignmentId: string; title: string; points: number | null; maxPoints: number; status: string }[] = [];
+          let totalEarned = 0, totalMax = 0;
+          for await (const q of quizzesTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${courseId}' and published eq true` } })) {
+            const quizId = q.rowKey as string;
+            const title  = (q as any).title ?? quizId;
+            let questions: any[] = [];
+            try { questions = JSON.parse((q as any).questionsJson ?? '[]'); } catch {}
+            const qMax = questions.reduce((s: number, qst: any) => s + (qst.points ?? 0), 0);
+            totalMax += qMax;
+            let qScore: number | null = null;
+            let status = 'not_submitted';
+            try {
+              const sub = await quizSubmissionsTable().getEntity<any>(email, quizId);
+              qScore = sub.score ?? 0;
+              totalEarned += qScore ?? 0;
+              status = sub.pendingGrade ? 'submitted' : 'graded';
+            } catch {}
+            quizItems.push({ assignmentId: quizId, title, points: qScore, maxPoints: qMax, status });
+          }
+          if (quizItems.length > 0) {
+            grades[cat.id] = { points: totalEarned, maxPoints: totalMax, feedback: '', gradedAt: '', assignmentCount: quizItems.length };
+            assignmentGrades[cat.id] = quizItems;
+          }
+          continue; // Skip assignment / manual-grade fallback for quiz categories
+        }
+
+        // ── Assignment-driven category ────────────────────────────────────────
         if (catAssignments.length > 0) {
-          // Assignment-driven grade
           let earned = 0, total = 0;
+          const items: { assignmentId: string; title: string; points: number | null; maxPoints: number; status: string }[] = [];
           for (const asgn of catAssignments) {
             total += asgn.maxPoints;
+            let title = asgn.id;
+            try {
+              const a = await assignmentsTable().getEntity<any>(courseId, asgn.id);
+              title = (a as any).title ?? asgn.id;
+            } catch {}
+            let pts: number | null = null;
+            let status = 'not_submitted';
             try {
               const sub = await assignmentSubmissionsTable().getEntity<any>(asgn.id, email);
-              if (sub.status === 'graded' && sub.points != null) earned += Number(sub.points);
+              if (sub.status === 'graded' && sub.points != null) { pts = Number(sub.points); earned += pts; }
+              status = sub.status ?? 'submitted';
             } catch {}
+            items.push({ assignmentId: asgn.id, title, points: pts, maxPoints: asgn.maxPoints, status });
           }
           grades[cat.id] = { points: earned, maxPoints: total, feedback: '', gradedAt: '', assignmentCount: catAssignments.length };
+          assignmentGrades[cat.id] = items;
         } else {
-          // Fallback: manual StudentGrades entry
+          // ── Fallback: manual StudentGrades entry ───────────────────────────
           try {
             const g = await studentGradesTable().getEntity<any>(email, `${courseId}:${cat.id}`);
             grades[cat.id] = {
@@ -87,28 +127,6 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
               assignmentCount: 0,
             };
           } catch { /* no grade yet */ }
-        }
-      }
-
-      // Also compute per-assignment breakdown for the Grades page
-      const assignmentGrades: Record<string, { assignmentId: string; title: string; points: number | null; maxPoints: number; status: string }[]> = {};
-      for (const [catId, catAssignments] of Object.entries(assignmentsByCat)) {
-        assignmentGrades[catId] = [];
-        for (const asgn of catAssignments) {
-          // We need the title — fetch assignment
-          let title = asgn.id;
-          try {
-            const a = await assignmentsTable().getEntity<any>(courseId, asgn.id);
-            title = (a as any).title ?? asgn.id;
-          } catch {}
-          let pts: number | null = null;
-          let status = 'not_submitted';
-          try {
-            const sub = await assignmentSubmissionsTable().getEntity<any>(asgn.id, email);
-            pts = sub.status === 'graded' ? Number(sub.points) : null;
-            status = sub.status ?? 'submitted';
-          } catch {}
-          assignmentGrades[catId].push({ assignmentId: asgn.id, title, points: pts, maxPoints: asgn.maxPoints, status });
         }
       }
 

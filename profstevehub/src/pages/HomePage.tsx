@@ -142,7 +142,8 @@ export default function HomePage() {
         }));
         setAnnouncements(results.flat());
       } else {
-        const r = await fetch('/api/student/announcements');
+        const url = sectionId ? `/api/student/announcements?courseId=${sectionId}` : '/api/student/announcements';
+        const r = await fetch(url);
         if (r.ok) {
           const data = await r.json();
           setAnnouncements(Array.isArray(data) ? data : (data.announcements ?? []));
