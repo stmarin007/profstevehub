@@ -121,12 +121,31 @@ export default function HomePage() {
         }));
         setScheduleItems(results.flat());
       } else {
-        const url = `/api/student/schedule${sectionId ? `?courseId=${sectionId}` : ''}`;
-        const r = await fetch(url);
-        if (r.ok) {
-          const data = await r.json();
-          setScheduleItems(Array.isArray(data) ? data : (data.items ?? []));
+        const [schedR, quizR] = await Promise.all([
+          fetch(`/api/student/schedule${sectionId ? `?courseId=${sectionId}` : ''}`),
+          fetch('/api/student/quizzes'),
+        ]);
+
+        let schedItems: ScheduleItem[] = [];
+        if (schedR.ok) {
+          const data = await schedR.json();
+          const raw: ScheduleItem[] = Array.isArray(data) ? data : (data.items ?? []);
+          // Exclude any quiz-type entries — quizzes are fetched separately with submission status
+          schedItems = raw.filter((s: ScheduleItem) => s.type !== 'quiz');
         }
+
+        let quizItems: ScheduleItem[] = [];
+        if (quizR.ok) {
+          const quizData = await quizR.json();
+          quizItems = (quizData.quizzes ?? []).map((q: any) => ({
+            id: q.quizId, type: 'quiz', title: q.title,
+            date: q.availableTo, sectionId: q.courseId,
+            submitted: q.submitted ?? false,
+            submittedAt: q.submittedAt ?? null,
+          }));
+        }
+
+        setScheduleItems([...schedItems, ...quizItems]);
       }
     } finally { setLoadingSched(false); }
   }
