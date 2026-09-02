@@ -1445,6 +1445,19 @@ function QuizzesTab() {
 
   useEffect(() => { load(course); }, [course]);
 
+  async function deleteQuiz(q: QuizListItem) {
+    const confirmMsg = q.submissionCount > 0
+      ? `Delete "${q.title}"?\n\nThis will permanently delete the quiz and ${q.submissionCount} student submission${q.submissionCount !== 1 ? 's' : ''}.\n\nRubric grade entries are NOT affected — you can wipe those separately from the Grades tab.`
+      : `Delete "${q.title}"?\n\nThis quiz has no submissions. It will be permanently deleted.`;
+    if (!confirm(confirmMsg)) return;
+    const r = await fetch('/api/instructor/delete-quiz', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseId: q.courseId, quizId: q.id }),
+    });
+    if (r.ok) { load(course); }
+    else { const d = await r.json().catch(() => ({})); alert(`Delete failed: ${d?.error ?? 'Unknown error'}`); }
+  }
+
   if (building) {
     return (
       <QuizBuilder
@@ -1532,6 +1545,12 @@ function QuizzesTab() {
                     className="text-xs px-3 py-1.5 rounded-lg border border-slate-600 text-slate-400 hover:text-slate-100 hover:border-slate-500 transition-colors"
                   >
                     Edit
+                  </button>
+                  <button
+                    onClick={() => deleteQuiz(q)}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-red-900/50 text-red-400 hover:bg-red-900/30 hover:border-red-700 transition-colors"
+                  >
+                    Delete
                   </button>
                 </div>
               </div>
@@ -2266,6 +2285,7 @@ function ResourcesAdminTab({ course }: { course: string }) {
   const [linkForm, setLinkForm]     = useState<{ resourceId?: string; title: string; description: string; type: 'link'|'text'; url: string; content: string; category: string; published: boolean } | null>(null);
   const [fileEditForm, setFileEditForm] = useState<{ resourceId: string; courseId: string; title: string; description: string; category: string; published: boolean; url: string; blobName?: string; fileName?: string; fileSize?: number } | null>(null);
   const [saving, setSaving]         = useState(false);
+  const [persistedCategories, setPersistedCategories] = useState<string[]>([]);
   const fileInputRef                = useRef<HTMLInputElement>(null);
 
   async function load() {
@@ -2276,23 +2296,25 @@ function ResourcesAdminTab({ course }: { course: string }) {
           fetch('/api/instructor/resources?courseId=sec-cy1-f26'),
           fetch('/api/instructor/resources?courseId=sec-ns1-f26'),
         ]);
-        const d1 = r1.ok ? await r1.json() : { resources: [] };
-        const d2 = r2.ok ? await r2.json() : { resources: [] };
+        const d1 = r1.ok ? await r1.json() : { resources: [], categories: [] };
+        const d2 = r2.ok ? await r2.json() : { resources: [], categories: [] };
         const combined = [...(d1.resources ?? []), ...(d2.resources ?? [])];
         const unique = Array.from(new Map(combined.map(r => [r.resourceId, r])).values());
         setResources(unique);
+        const mergedCats = [...new Set([...(d1.categories ?? []), ...(d2.categories ?? [])])].sort() as string[];
+        setPersistedCategories(mergedCats);
       } else {
         const r = await fetch(`/api/instructor/resources?courseId=${course}`);
-        if (r.ok) { const d = await r.json(); setResources(d.resources ?? []); }
+        if (r.ok) { const d = await r.json(); setResources(d.resources ?? []); setPersistedCategories(d.categories ?? []); }
       }
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, [course]);
 
-  // Derive existing categories for the combobox dropdown
+  // Merge API-persisted categories with categories on loaded resources (union, sorted)
   const existingCategories = useMemo(
-    () => [...new Set(resources.map((r: any) => r.category).filter(Boolean))].sort() as string[],
-    [resources]
+    () => [...new Set([...persistedCategories, ...resources.map((r: any) => r.category).filter(Boolean)])].sort() as string[],
+    [resources, persistedCategories]
   );
 
   function pickFile(file: File) {

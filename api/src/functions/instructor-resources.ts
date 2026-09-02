@@ -22,9 +22,18 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         createdAt: (e as any).createdAt,
       });
     }
-    // Sort by createdAt descending (newest first)
     resources.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-    return { status: 200, jsonBody: { resources } };
+
+    // Load persisted categories (survive file deletion)
+    let persisted: string[] = [];
+    try {
+      const meta = await resourcesTable().getEntity('__meta__', courseId);
+      if ((meta as any).categories) persisted = ((meta as any).categories as string).split(',').filter(Boolean);
+    } catch { /* not created yet */ }
+    const resourceCats = resources.map(r => r.category).filter(Boolean);
+    const categories = [...new Set([...persisted, ...resourceCats])].sort();
+
+    return { status: 200, jsonBody: { resources, categories } };
   } catch (e: any) { return { status: 500, jsonBody: { error: e?.message } }; }
 }
 app.http('instructor-resources', { methods: ['GET'], authLevel: 'anonymous', route: 'instructor/resources', handler });
