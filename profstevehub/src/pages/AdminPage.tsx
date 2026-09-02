@@ -2203,13 +2203,11 @@ export default function AdminPage() {
 function ResourcesAdminTab({ course }: { course: string }) {
   const [resources, setResources]   = useState<any[]>([]);
   const [loading, setLoading]       = useState(true);
-  // Upload state
   const [dragOver, setDragOver]     = useState(false);
   const [uploading, setUploading]   = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadForm, setUploadForm] = useState<{ title: string; description: string; category: string; published: boolean } | null>(null);
-  // Link/text form (secondary)
   const [linkForm, setLinkForm]     = useState<{ resourceId?: string; title: string; description: string; type: 'link'|'text'; url: string; content: string; category: string; published: boolean } | null>(null);
   const [saving, setSaving]         = useState(false);
   const fileInputRef                = useRef<HTMLInputElement>(null);
@@ -2219,8 +2217,8 @@ function ResourcesAdminTab({ course }: { course: string }) {
     try {
       if (course === 'all') {
         const [r1, r2] = await Promise.all([
-          fetch('/api/student/resources?courseId=sec-cy1-f26'),
-          fetch('/api/student/resources?courseId=sec-ns1-f26'),
+          fetch('/api/instructor/resources?courseId=sec-cy1-f26'),
+          fetch('/api/instructor/resources?courseId=sec-ns1-f26'),
         ]);
         const d1 = r1.ok ? await r1.json() : { resources: [] };
         const d2 = r2.ok ? await r2.json() : { resources: [] };
@@ -2228,18 +2226,24 @@ function ResourcesAdminTab({ course }: { course: string }) {
         const unique = Array.from(new Map(combined.map(r => [r.resourceId, r])).values());
         setResources(unique);
       } else {
-        const r = await fetch(`/api/student/resources?courseId=${course}`);
+        const r = await fetch(`/api/instructor/resources?courseId=${course}`);
         if (r.ok) { const d = await r.json(); setResources(d.resources ?? []); }
       }
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, [course]);
 
-  // ── File upload helpers ─────────────────────────────────────────────────────
+  // Derive existing categories for the combobox dropdown
+  const existingCategories = useMemo(
+    () => [...new Set(resources.map((r: any) => r.category).filter(Boolean))].sort() as string[],
+    [resources]
+  );
+
   function pickFile(file: File) {
     setUploadFile(file);
     const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-    setUploadForm({ title: nameWithoutExt, description: '', category: 'General', published: true });
+    const lastCategory = resources[0]?.category ?? 'General';
+    setUploadForm({ title: nameWithoutExt, description: '', category: lastCategory, published: true });
     setLinkForm(null);
   }
 
@@ -2253,7 +2257,6 @@ function ResourcesAdminTab({ course }: { course: string }) {
     if (!uploadFile || !uploadForm || !uploadForm.title.trim() || course === 'all') return;
     setUploading(true); setUploadProgress(0);
     try {
-      // Step 1: Ask API for a SAS upload URL (tiny JSON request, no file data)
       const urlRes = await fetch('/api/instructor/get-upload-url', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ courseId: course, fileName: uploadFile.name, mimeType: uploadFile.type }),
@@ -2262,7 +2265,6 @@ function ResourcesAdminTab({ course }: { course: string }) {
       if (!urlRes.ok) throw new Error(urlData?.error ?? `Step 1 failed (${urlRes.status})`);
       const { uploadUrl, downloadUrl, blobName } = urlData;
 
-      // Step 2: Upload file DIRECTLY to Azure Blob (bypasses API size limits — any file size works)
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.upload.onprogress = (e) => {
@@ -2277,7 +2279,6 @@ function ResourcesAdminTab({ course }: { course: string }) {
       });
       setUploadProgress(95);
 
-      // Step 3: Save metadata record (download SAS URL stored in DB)
       const saveRes = await fetch('/api/instructor/save-resource', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2290,7 +2291,6 @@ function ResourcesAdminTab({ course }: { course: string }) {
         const d = await saveRes.json().catch(() => ({}));
         throw new Error(d?.error ?? `Step 3 failed (${saveRes.status})`);
       }
-
       setUploadProgress(100);
       setTimeout(() => { setUploadFile(null); setUploadForm(null); setUploadProgress(0); load(); }, 800);
     } catch (err: any) {
@@ -2298,7 +2298,6 @@ function ResourcesAdminTab({ course }: { course: string }) {
     } finally { setUploading(false); }
   }
 
-  // ── Link/Text save ──────────────────────────────────────────────────────────
   async function saveLink() {
     if (!linkForm || !linkForm.title.trim()) return;
     setSaving(true);
@@ -2322,24 +2321,26 @@ function ResourcesAdminTab({ course }: { course: string }) {
 
   function fileIcon(fileName?: string) {
     const ext = fileName?.split('.').pop()?.toLowerCase() ?? '';
-    if (['pdf'].includes(ext)) return '📄';
-    if (['pptx', 'ppt'].includes(ext)) return '📊';
-    if (['docx', 'doc'].includes(ext)) return '📝';
-    if (['xlsx', 'xls'].includes(ext)) return '📈';
-    if (['zip', 'tar', 'gz'].includes(ext)) return '🗜️';
-    if (['mp4', 'mov', 'avi'].includes(ext)) return '🎥';
-    if (['png', 'jpg', 'jpeg', 'gif', 'svg'].includes(ext)) return '🖼️';
+    if (ext === 'pdf') return '📄';
+    if (['pptx','ppt'].includes(ext)) return '📊';
+    if (['docx','doc'].includes(ext)) return '📝';
+    if (['xlsx','xls'].includes(ext)) return '📈';
+    if (['zip','tar','gz'].includes(ext)) return '🗜️';
+    if (['mp4','mov','avi'].includes(ext)) return '🎥';
+    if (['png','jpg','jpeg','gif','svg'].includes(ext)) return '🖼️';
     return '📁';
   }
 
   function formatSize(bytes?: number) {
     if (!bytes) return '';
     if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MB`;
+    return `${(bytes / 1073741824).toFixed(2)} GB`;
   }
 
   const canUpload = course !== 'all';
+  const catListId = 'res-categories';
 
   return (
     <div className="space-y-6">
@@ -2348,7 +2349,7 @@ function ResourcesAdminTab({ course }: { course: string }) {
         {!canUpload && <p className="text-xs text-slate-500 italic">Select a specific course to add resources</p>}
       </div>
 
-      {/* ── Drag-and-Drop Upload Zone ─────────────────────────────────────── */}
+      {/* Drag-and-Drop Upload Zone */}
       {canUpload && !linkForm && (
         <div className="space-y-4">
           {!uploadFile ? (
@@ -2358,22 +2359,18 @@ function ResourcesAdminTab({ course }: { course: string }) {
               onDrop={onDrop}
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all ${
-                dragOver
-                  ? 'border-blue-400 bg-blue-500/10'
-                  : 'border-slate-600 hover:border-slate-400 hover:bg-slate-800/50'
+                dragOver ? 'border-blue-400 bg-blue-500/10' : 'border-slate-600 hover:border-slate-400 hover:bg-slate-800/50'
               }`}
             >
               <div className="text-4xl mb-3">☁️</div>
               <p className="text-slate-200 font-semibold text-sm">Drag & drop a file here</p>
-              <p className="text-slate-500 text-xs mt-1">or click to browse — PPTX, PDF, DOCX, XLSX, ZIP, and more</p>
-              <input
-                ref={fileInputRef} type="file" className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); }}
-              />
+              <p className="text-slate-500 text-xs mt-1">or click to browse — PPTX, PDF, DOCX, XLSX, ZIP, MP4, and more</p>
+              <input ref={fileInputRef} type="file" className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); }} />
             </div>
           ) : uploadForm && (
             <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
-              {/* File preview */}
+              {/* File preview row */}
               <div className="flex items-center gap-3 bg-slate-900 rounded-xl px-4 py-3">
                 <span className="text-2xl">{fileIcon(uploadFile.name)}</span>
                 <div className="flex-1 min-w-0">
@@ -2385,18 +2382,15 @@ function ResourcesAdminTab({ course }: { course: string }) {
                 </button>
               </div>
 
-              {/* Upload progress */}
+              {/* Progress bar */}
               {uploading && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-slate-400">
-                    <span>{uploadProgress < 95 ? 'Uploading…' : uploadProgress < 100 ? 'Saving…' : '✓ Done!'}</span>
+                    <span>{uploadProgress < 90 ? 'Uploading…' : uploadProgress < 100 ? 'Saving…' : '✓ Done!'}</span>
                     <span>{uploadProgress}%</span>
                   </div>
                   <div className="w-full bg-slate-700 rounded-full h-2 overflow-hidden">
-                    <div
-                      className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${uploadProgress}%` }}
-                    />
+                    <div className="bg-blue-500 h-2 rounded-full transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
                   </div>
                 </div>
               )}
@@ -2406,113 +2400,116 @@ function ResourcesAdminTab({ course }: { course: string }) {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Title *</label>
-                    <input
-                      value={uploadForm.title}
+                    <input value={uploadForm.title}
                       onChange={(e) => setUploadForm((f) => f && ({ ...f, title: e.target.value }))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
-                    />
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Category</label>
-                    <input
-                      value={uploadForm.category}
+                    <input list={catListId} value={uploadForm.category}
                       onChange={(e) => setUploadForm((f) => f && ({ ...f, category: e.target.value }))}
-                      placeholder="e.g. Week 3, Labs, Tools"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
-                    />
+                      placeholder="Type new or pick existing…"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+                    <datalist id={catListId}>
+                      {existingCategories.map(cat => <option key={cat} value={cat} />)}
+                    </datalist>
                   </div>
                   <div className="flex items-center gap-3 pt-5">
-                    <input
-                      type="checkbox" id="blob-pub" checked={uploadForm.published}
+                    <input type="checkbox" id="blob-pub" checked={uploadForm.published}
                       onChange={(e) => setUploadForm((f) => f && ({ ...f, published: e.target.checked }))}
-                      className="w-4 h-4 rounded"
-                    />
+                      className="w-4 h-4 rounded" />
                     <label htmlFor="blob-pub" className="text-sm text-slate-300">Published (visible to students)</label>
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Description <span className="text-slate-600 normal-case">(optional)</span></label>
-                    <input
-                      value={uploadForm.description}
+                    <input value={uploadForm.description}
                       onChange={(e) => setUploadForm((f) => f && ({ ...f, description: e.target.value }))}
                       placeholder="Short description for students"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500"
-                    />
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
                   </div>
                 </div>
               )}
 
               {!uploading && (
                 <div className="flex gap-3">
-                  <button onClick={uploadBlob} disabled={!uploadForm.title.trim()} className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors">
+                  <button onClick={uploadBlob} disabled={!uploadForm.title.trim()}
+                    className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors">
                     <Upload className="w-4 h-4" /> Upload File
                   </button>
-                  <button onClick={() => { setUploadFile(null); setUploadForm(null); }} className="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm transition-colors">Cancel</button>
+                  <button onClick={() => { setUploadFile(null); setUploadForm(null); }}
+                    className="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm transition-colors">Cancel</button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Secondary: link / text option */}
           {!uploadFile && (
-            <button
-              onClick={() => setLinkForm({ title: '', description: '', type: 'link', url: '', content: '', category: 'General', published: true })}
-              className="text-xs text-slate-500 hover:text-slate-300 underline transition-colors"
-            >
+            <button onClick={() => setLinkForm({ title: '', description: '', type: 'link', url: '', content: '', category: existingCategories[0] ?? 'General', published: true })}
+              className="text-xs text-slate-500 hover:text-slate-300 underline transition-colors">
               + Add a link or text resource instead
             </button>
           )}
         </div>
       )}
 
-      {/* ── Link / Text form ─────────────────────────────────────────────── */}
+      {/* Link / Text form */}
       {linkForm && (
         <div className="bg-slate-800 border border-slate-600 rounded-2xl p-6 space-y-4">
           <h3 className="font-bold text-slate-100">{linkForm.resourceId ? 'Edit' : 'New'} Resource</h3>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Title *</label>
-              <input value={linkForm.title} onChange={(e) => setLinkForm((f) => f && ({ ...f, title: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+              <input value={linkForm.title} onChange={(e) => setLinkForm((f) => f && ({ ...f, title: e.target.value }))}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Category</label>
-              <input value={linkForm.category} onChange={(e) => setLinkForm((f) => f && ({ ...f, category: e.target.value }))} placeholder="e.g. Tools, References" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+              <input list={catListId} value={linkForm.category} onChange={(e) => setLinkForm((f) => f && ({ ...f, category: e.target.value }))}
+                placeholder="Type new or pick existing…"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</label>
-              <select value={linkForm.type} onChange={(e) => setLinkForm((f) => f && ({ ...f, type: e.target.value as any }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500">
+              <select value={linkForm.type} onChange={(e) => setLinkForm((f) => f && ({ ...f, type: e.target.value as any }))}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500">
                 <option value="link">Link (external URL)</option>
                 <option value="text">Text (inline content)</option>
               </select>
             </div>
             <div className="flex items-center gap-3 pt-5">
-              <input type="checkbox" id="res-pub" checked={linkForm.published} onChange={(e) => setLinkForm((f) => f && ({ ...f, published: e.target.checked }))} className="w-4 h-4 rounded" />
+              <input type="checkbox" id="res-pub" checked={linkForm.published}
+                onChange={(e) => setLinkForm((f) => f && ({ ...f, published: e.target.checked }))} className="w-4 h-4 rounded" />
               <label htmlFor="res-pub" className="text-sm text-slate-300">Published (visible to students)</label>
             </div>
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Description</label>
-              <input value={linkForm.description} onChange={(e) => setLinkForm((f) => f && ({ ...f, description: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+              <input value={linkForm.description} onChange={(e) => setLinkForm((f) => f && ({ ...f, description: e.target.value }))}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
             </div>
             {linkForm.type === 'link' && (
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">URL</label>
-                <input type="url" value={linkForm.url} onChange={(e) => setLinkForm((f) => f && ({ ...f, url: e.target.value }))} placeholder="https://…" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+                <input type="url" value={linkForm.url} onChange={(e) => setLinkForm((f) => f && ({ ...f, url: e.target.value }))}
+                  placeholder="https://…" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
               </div>
             )}
             {linkForm.type === 'text' && (
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Content</label>
-                <textarea rows={6} value={linkForm.content} onChange={(e) => setLinkForm((f) => f && ({ ...f, content: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm resize-y focus:outline-none focus:border-blue-500" />
+                <textarea rows={6} value={linkForm.content} onChange={(e) => setLinkForm((f) => f && ({ ...f, content: e.target.value }))}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm resize-y focus:outline-none focus:border-blue-500" />
               </div>
             )}
           </div>
           <div className="flex gap-3">
-            <button onClick={saveLink} disabled={saving} className="px-6 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white rounded-xl text-sm font-medium transition-colors">{saving ? 'Saving…' : 'Save'}</button>
+            <button onClick={saveLink} disabled={saving}
+              className="px-6 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white rounded-xl text-sm font-medium transition-colors">{saving ? 'Saving…' : 'Save'}</button>
             <button onClick={() => setLinkForm(null)} className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm transition-colors">Cancel</button>
           </div>
         </div>
       )}
 
-      {/* ── Resource list ─────────────────────────────────────────────────── */}
+      {/* Resource list */}
       {loading ? <p className="text-slate-400 text-sm">Loading…</p> : resources.length === 0 ? (
         <p className="text-slate-500 text-sm italic">No resources yet. Drag & drop a file above to get started.</p>
       ) : (
@@ -2521,11 +2518,14 @@ function ResourcesAdminTab({ course }: { course: string }) {
             <div key={r.resourceId} className="flex items-center gap-3 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3">
               <span className="text-xl shrink-0">{r.type === 'file' ? fileIcon(r.fileName) : r.type === 'link' ? '🔗' : '📋'}</span>
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-slate-200 text-sm truncate">{r.title}</p>
+                <div className="flex items-center gap-2">
+                  <p className="font-semibold text-slate-200 text-sm truncate">{r.title}</p>
+                  {!r.published && (
+                    <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-amber-900/40 text-amber-400 rounded font-medium">Draft</span>
+                  )}
+                </div>
                 <p className="text-xs text-slate-500">
-                  {r.category} · {r.published ? '✅ Published' : '⬜ Draft'}
-                  {r.fileName && <span> · {r.fileName}</span>}
-                  {r.fileSize && <span> ({formatSize(r.fileSize)})</span>}
+                  {r.category}{r.fileName && ` · ${r.fileName}`}{r.fileSize ? ` (${formatSize(r.fileSize)})` : ''}
                 </p>
               </div>
               {r.type !== 'text' && r.url && (

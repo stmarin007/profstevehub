@@ -43,6 +43,7 @@ import './functions/instructor-save-resource';
 import './functions/instructor-delete-resource';
 import './functions/instructor-upload-resource';
 import './functions/instructor-get-upload-url';
+import './functions/instructor-resources';
 import './functions/student-resources';
 import './functions/instructor-save-learn-card';
 import './functions/instructor-delete-learn-card';
