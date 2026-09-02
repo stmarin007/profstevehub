@@ -1,4 +1,5 @@
 import { useState, useEffect, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import SearchModal from './SearchModal';
 import AdminFAB from './AdminFAB';
@@ -6,6 +7,7 @@ import InstructorCourseTabs from './InstructorCourseTabs';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const { pathname } = useLocation();
 
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
@@ -21,8 +23,6 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-slate-950">
-
-
       <Sidebar onSearchOpen={() => setSearchOpen(true)} />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <AdminFAB />
@@ -30,8 +30,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       {/* Main content — pt-14 on mobile offsets the fixed top header */}
       <main className="md:ml-16 pt-14 md:pt-0 min-h-screen">
         <div className="w-full px-3 md:px-6 py-4 md:py-6">
-          {/* Instructor course filter tabs — shown on every page for instructors */}
-          <InstructorCourseTabs />
+          {/* Hide VIEWING bar on /admin — each section has its own inner course tabs */}
+          {pathname !== '/admin' && <InstructorCourseTabs />}
           {children}
         </div>
       </main>
