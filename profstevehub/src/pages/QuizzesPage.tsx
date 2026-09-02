@@ -107,8 +107,18 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     if (timeUp && !result && !submitting) submitQuiz();
   }, [timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const q     = quiz.questions[current];
-  const total = quiz.questions.length;
+  // Shuffle questions once when modal opens — answers are keyed by questionId so backend is unaffected
+  const [shuffledQuestions] = useState(() => {
+    const arr = [...quiz.questions];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  });
+
+  const q     = shuffledQuestions[current];
+  const total = shuffledQuestions.length;
   const progress = ((current + 1) / total) * 100;
 
   async function submitQuiz() {
@@ -169,7 +179,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
   }
 
   // Count properly answered questions (exclude empty multi-correct arrays)
-  const answeredCount = quiz.questions.filter(qst => {
+  const answeredCount = shuffledQuestions.filter(qst => {
     const ans = answers[qst.id];
     if (ans === undefined) return false;
     if (Array.isArray(ans)) return ans.length > 0;
@@ -220,7 +230,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
 
           {/* Per-question breakdown */}
           <div className="space-y-3">
-            {quiz.questions.map((qs, i) => {
+            {shuffledQuestions.map((qs, i) => {
               const ans = result.answers.find((a) => a.questionId === qs.id);
               const correct = ans?.correct ?? false;
               const isPending = ans?.pendingManualGrade ?? false;
