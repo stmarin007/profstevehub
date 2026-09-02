@@ -34,6 +34,7 @@ interface ScheduleItem {
   categoryName?: string;
   sectionId?: string;
   estimatedMinutes?: number;
+  submitted?: boolean;   // for quiz items — hide Launch if already submitted
 }
 
 interface Announcement {
@@ -111,6 +112,7 @@ export default function HomePage() {
           const quizItems: ScheduleItem[] = (quizData.quizzes ?? []).map((q: any) => ({
             id: q.quizId, type: 'quiz', title: q.title,
             date: q.availableTo, sectionId: id,
+            submitted: q.submitted ?? false,
           }));
 
           return [...schedItems, ...assignItems, ...quizItems];
@@ -225,12 +227,21 @@ export default function HomePage() {
                       <p className="text-xs text-slate-400">{dateStr ? formatTime(dateStr) : ''}{item.estimatedMinutes ? ` · ${item.estimatedMinutes}min` : ''}</p>
                     </div>
                     {!isInstructor && (
-                      <button onClick={() => launchItem(item)}
-                        className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
-                        <ExternalLink className="w-3 h-3" />
-                        Launch
-                      </button>
+                      item.type === 'quiz' && item.submitted ? (
+                        <button onClick={() => navigate('/quizzes')}
+                          className="shrink-0 flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                          <ExternalLink className="w-3 h-3" />
+                          View Results
+                        </button>
+                      ) : (
+                        <button onClick={() => launchItem(item)}
+                          className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                          <ExternalLink className="w-3 h-3" />
+                          Launch
+                        </button>
+                      )
                     )}
+
                   </div>
                 );
               })}
@@ -268,12 +279,21 @@ export default function HomePage() {
                       {days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days}d`}
                     </span>
                     {!isInstructor && (
-                      <button onClick={() => launchItem(item)}
-                        className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
-                        <ExternalLink className="w-3 h-3" />
-                        Launch
-                      </button>
+                      item.type === 'quiz' && item.submitted ? (
+                        <button onClick={() => navigate('/quizzes')}
+                          className="shrink-0 flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                          <ExternalLink className="w-3 h-3" />
+                          View Results
+                        </button>
+                      ) : (
+                        <button onClick={() => launchItem(item)}
+                          className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
+                          <ExternalLink className="w-3 h-3" />
+                          Launch
+                        </button>
+                      )
                     )}
+
                   </div>
                 );
               })}

@@ -186,6 +186,20 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
   }
 
+  // Safety guard — submitted quizzes have questions: [] (API strips them)
+  if (!q && !result) {
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
+        <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center space-y-4 max-w-sm w-full">
+          <p className="text-2xl">✅</p>
+          <p className="text-slate-200 font-semibold">Already Submitted</p>
+          <p className="text-slate-400 text-sm">You have already submitted this quiz. Go to the Quizzes page to view your results.</p>
+          <button onClick={onClose} className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-colors">Close</button>
+        </div>
+      </div>
+    );
+  }
+
   // Results screen
   if (result) {
     const pct = Math.round((result.score / result.maxScore) * 100);
@@ -887,14 +901,15 @@ function StudentQuizzesView() {
         });
         setQuizzes(transformed);
 
-        // Deeplink: if ?quizId= param is present, auto-open that quiz
+        // Deeplink: if ?quizId= param is present, auto-open that quiz (only if it's open)
         const deepQuizId = searchParams.get('quizId');
         if (deepQuizId) {
           const target = transformed.find(q => q.id === deepQuizId);
-          if (target) {
+          if (target && target.status === 'open') {
             setActive(target);
-            setSearchParams({}, { replace: true }); // clean URL after opening
           }
+          // Always clean the URL regardless of status
+          setSearchParams({}, { replace: true });
         }
       }
     } catch (e) {
