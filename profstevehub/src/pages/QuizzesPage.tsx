@@ -733,25 +733,43 @@ function InstructorQuizRow({ quiz, courseId }: { quiz: InstructorQuiz; courseId:
             <div className="py-6 text-center text-slate-600 text-sm italic">No students enrolled yet</div>
           ) : (
             <div className="divide-y divide-slate-700/20">
-              {subs.map(s => (
-                <div key={s.email}>
-                  {/* Main student row */}
-                  <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm hover:bg-slate-700/10">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-slate-100 font-medium">{s.firstName} {s.lastName}</p>
-                      <p className="text-slate-500 text-xs font-mono">{s.email}</p>
-                    </div>
-                    {s.submitted ? (
-                      <>
-                        <span className="text-xs px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-400 border-emerald-500/40">Submitted</span>
-                        {s.maxScore ? (
-                          <span className="font-semibold text-blue-400 text-sm">
-                            {s.score}/{s.maxScore} <span className="text-slate-500 text-xs font-normal">({Math.round((s.score! / s.maxScore) * 100)}%)</span>
-                          </span>
-                        ) : null}
-                        <span className="text-xs text-slate-500">{s.submittedAt ? formatDate(s.submittedAt) : ''}</span>
-                        {/* Review button — shown when pending, or when text answers exist */}
-                        {(s.pendingGrade || Object.values(s.results ?? {}).some((r: any) => r.type === 'text_input')) && (
+              {subs.map(s => {
+                // Helper: resolve numeric answer index → text label
+                function resolveInstructorAnswer(r: any, val: any): string {
+                  if (val === null || val === undefined) return '(blank)';
+                  const opts: string[] = r.options ?? [];
+                  if (r.type === 'true_false') {
+                    if (val === 0 || val === '0') return 'True';
+                    if (val === 1 || val === '1') return 'False';
+                    return String(val);
+                  }
+                  if (r.type === 'multiple_choice' || r.type === 'single_choice') {
+                    if (Array.isArray(val)) return val.map((i: number) => opts[i] ?? `Option ${i}`).join(', ');
+                    const idx = Number(val);
+                    return isNaN(idx) ? String(val) : (opts[idx] ?? `Option ${idx}`);
+                  }
+                  if (Array.isArray(val)) return val.map((i: number) => opts[i] ?? `Option ${i}`).join(', ');
+                  return String(val);
+                }
+
+                return (
+                  <div key={s.email}>
+                    {/* Main student row */}
+                    <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm hover:bg-slate-700/10">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-slate-100 font-medium">{s.firstName} {s.lastName}</p>
+                        <p className="text-slate-500 text-xs font-mono">{s.email}</p>
+                      </div>
+                      {s.submitted ? (
+                        <>
+                          <span className="text-xs px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-400 border-emerald-500/40">Submitted</span>
+                          {s.maxScore ? (
+                            <span className="font-semibold text-blue-400 text-sm">
+                              {s.score}/{s.maxScore} <span className="text-slate-500 text-xs font-normal">({Math.round((s.score! / s.maxScore) * 100)}%)</span>
+                            </span>
+                          ) : null}
+                          <span className="text-xs text-slate-500">{s.submittedAt ? formatDate(s.submittedAt) : ''}</span>
+                          {/* Answers button — always shown for submitted students */}
                           <button
                             onClick={() => setReviewing(reviewing === s.email ? null : s.email)}
                             className={`text-xs px-2.5 py-1 rounded-lg border font-semibold transition-colors ${
@@ -762,55 +780,66 @@ function InstructorQuizRow({ quiz, courseId }: { quiz: InstructorQuiz; courseId:
                           >
                             {s.pendingGrade ? '⚠️ Review' : '📋 Answers'}
                           </button>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-slate-600 text-xs italic">Not submitted</span>
-                    )}
-                  </div>
-
-                  {/* Inline review panel for text answers */}
-                  {reviewing === s.email && s.submitted && (
-                    <div className="bg-slate-900/60 border-t border-slate-700/40 px-4 pb-3 pt-2 space-y-2">
-                      <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Text Answer Review</p>
-                      {Object.entries(s.results ?? {})
-                        .filter(([, r]: [string, any]) => r.type === 'text_input' || r.type === 'text-input')
-                        .map(([qId, r]: [string, any]) => (
-                          <div key={qId} className={`rounded-lg p-3 text-xs border space-y-1 ${
-                            r.pendingManualGrade
-                              ? 'border-amber-500/30 bg-amber-900/10'
-                              : r.correct
-                              ? 'border-emerald-700/30 bg-emerald-900/10'
-                              : 'border-red-700/30 bg-red-900/10'
-                          }`}>
-                            <p className="text-slate-300 font-medium">{r.questionText}</p>
-                            <p className="text-slate-400">Student wrote: <span className="font-mono text-slate-200">{String(r.studentAnswer || '(blank)')}</span></p>
-                            <p className="text-slate-500">Expected: <span className="font-mono text-emerald-400">{String(r.correctAnswer ?? '')}</span></p>
-                            {r.pendingManualGrade ? (
-                              <div className="flex gap-2 pt-1">
-                                <button
-                                  onClick={() => gradeAnswer(s.email, qId, true)}
-                                  className="flex-1 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 hover:bg-emerald-600/50 border border-emerald-600/40 font-semibold transition-colors"
-                                >✓ Mark Correct</button>
-                                <button
-                                  onClick={() => gradeAnswer(s.email, qId, false)}
-                                  className="flex-1 py-1.5 rounded-lg bg-red-900/30 text-red-400 hover:bg-red-900/50 border border-red-700/40 font-semibold transition-colors"
-                                >✗ Mark Incorrect</button>
-                              </div>
-                            ) : (
-                              <p className="text-slate-500 pt-0.5">
-                                {r.manuallyGraded ? '(manually graded) ' : ''}{r.correct ? '✓ Correct' : '✗ Incorrect'} — {r.pointsEarned}/{r.pointsMax} pts
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      {Object.values(s.results ?? {}).filter((r: any) => r.type === 'text_input' || r.type === 'text-input').length === 0 && (
-                        <p className="text-slate-600 text-xs italic">No text input answers for this submission.</p>
+                        </>
+                      ) : (
+                        <span className="text-slate-600 text-xs italic">Not submitted</span>
                       )}
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    {/* Full answers panel */}
+                    {reviewing === s.email && s.submitted && (
+                      <div className="bg-slate-900/60 border-t border-slate-700/40 px-4 pb-3 pt-2 space-y-2">
+                        <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">All Answers</p>
+                        {Object.keys(s.results ?? {}).length === 0 && (
+                          <p className="text-slate-600 text-xs italic">No submission data available (old submission format).</p>
+                        )}
+                        {Object.entries(s.results ?? {}).map(([qId, r]: [string, any]) => {
+                          const isText = r.type === 'text_input' || r.type === 'text-input';
+                          const studentAns = resolveInstructorAnswer(r, r.studentAnswer);
+                          const correctAns = isText ? String(r.correctAnswer ?? '') : resolveInstructorAnswer(r, r.correctAnswer);
+                          return (
+                            <div key={qId} className={`rounded-lg p-3 text-xs border space-y-1 ${
+                              r.pendingManualGrade
+                                ? 'border-amber-500/30 bg-amber-900/10'
+                                : r.correct
+                                ? 'border-emerald-700/30 bg-emerald-900/10'
+                                : 'border-red-700/30 bg-red-900/10'
+                            }`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-slate-300 font-medium flex-1">{r.questionText}</p>
+                                <span className="shrink-0 text-slate-500">{r.pointsEarned ?? '?'}/{r.pointsMax}pt</span>
+                              </div>
+                              <p className="text-slate-400">
+                                Student: <span className={`font-mono ${r.correct ? 'text-emerald-300' : r.pendingManualGrade ? 'text-amber-300' : 'text-red-300'}`}>{studentAns}</span>
+                              </p>
+                              {!r.correct && !r.pendingManualGrade && (
+                                <p className="text-slate-500">Expected: <span className="font-mono text-emerald-400">{correctAns}</span></p>
+                              )}
+                              {isText && r.pendingManualGrade ? (
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    onClick={() => gradeAnswer(s.email, qId, true)}
+                                    className="flex-1 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 hover:bg-emerald-600/50 border border-emerald-600/40 font-semibold transition-colors"
+                                  >✓ Mark Correct</button>
+                                  <button
+                                    onClick={() => gradeAnswer(s.email, qId, false)}
+                                    className="flex-1 py-1.5 rounded-lg bg-red-900/30 text-red-400 hover:bg-red-900/50 border border-red-700/40 font-semibold transition-colors"
+                                  >✗ Mark Incorrect</button>
+                                </div>
+                              ) : (
+                                <p className="text-slate-600 pt-0.5">
+                                  {r.pendingManualGrade ? '⚠️ Awaiting manual grade' : r.correct ? '✓ Correct' : '✗ Incorrect'}
+                                  {r.manuallyGraded ? ' (manually graded)' : ''}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

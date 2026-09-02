@@ -161,10 +161,10 @@ export default function HomePage() {
   const itemDate = (s: ScheduleItem) => s.date ?? s.startsAt ?? '';
   const itemDue  = (s: ScheduleItem) => s.date ?? s.dueAt ?? '';
 
-  const todayItems = scheduleItems.filter((s) => isToday(itemDate(s)));
+  const todayItems = scheduleItems.filter((s) => isToday(itemDate(s)) && !(s.type === 'quiz' && s.submitted));
   const dueSoon    = scheduleItems.filter((s) => {
     const d = itemDue(s);
-    return !!d && daysUntil(d) >= 0 && daysUntil(d) <= 7;
+    return !!d && daysUntil(d) >= 0 && daysUntil(d) <= 7 && !(s.type === 'quiz' && s.submitted);
   });
 
   return (

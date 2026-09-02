@@ -1,5 +1,5 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
-import { quizSubmissionsTable, studentCoursesTable, usersTable, ensureTables } from '../lib/db';
+import { quizSubmissionsTable, quizzesTable, studentCoursesTable, usersTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
@@ -12,7 +12,21 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const courseId = req.query.get('courseId') ?? '';
     if (!quizId) return { status: 400, jsonBody: { error: 'quizId required' } };
 
-    // Get all enrolled students for the course (full scan + JS filter — safe against RowKey-only query limits)
+    // Fetch quiz questions to resolve answer options (same approach as student-quiz-result)
+    const questionMap: Record<string, any> = {};
+    if (courseId) {
+      try {
+        const quizEntity = await quizzesTable().getEntity<any>(courseId, quizId);
+        const questions: any[] = JSON.parse(quizEntity.questionsJson ?? '[]');
+        for (const q of questions) {
+          questionMap[q.id] = q;
+        }
+      } catch (e) {
+        console.error('[instructor-quiz-submissions] failed to fetch quiz questions:', e);
+      }
+    }
+
+    // Get all enrolled students for the course
     const enrolledEmails: string[] = [];
     if (courseId) {
       for await (const e of studentCoursesTable().listEntities()) {
@@ -20,7 +34,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       }
     }
 
-    // Get all quiz submissions (full scan + JS filter by quizId for reliability)
+    // Get all quiz submissions (full scan + JS filter by quizId)
     const subsMap: Record<string, any> = {};
     for await (const s of quizSubmissionsTable().listEntities()) {
       if ((s.rowKey as string) === quizId) {
@@ -28,7 +42,6 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       }
     }
 
-    // If no courseId provided, fall back to just the submitters
     const emails = enrolledEmails.length > 0 ? enrolledEmails : Object.keys(subsMap);
 
     const results = await Promise.all(emails.map(async (email) => {
@@ -41,19 +54,25 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
       const s = subsMap[email];
       let answers: Record<string, any> = {};
-      let results: Record<string, any> = {};
-      try { answers = JSON.parse((s as any)?.answersJson ?? '{}'); } catch { /* ignore */ }
-      try { results = JSON.parse((s as any)?.resultsJson ?? '{}'); } catch { /* ignore */ }
+      let resultsData: Record<string, any> = {};
+      try { answers = JSON.parse((s as any)?.answersJson ?? '{}'); } catch {}
+      try { resultsData = JSON.parse((s as any)?.resultsJson ?? '{}'); } catch {}
+
+      // Merge question options into results (so frontend can resolve MC/TF answer labels)
+      for (const [qId, r] of Object.entries(resultsData)) {
+        const q = questionMap[qId];
+        if (q?.options) (r as any).options = q.options;
+      }
 
       return {
         email, firstName, lastName,
         submitted: !!s,
-        score:       s ? ((s as any).score    ?? 0)  : null,
-        maxScore:    s ? ((s as any).maxScore  ?? 0)  : null,
+        score:       s ? ((s as any).score    ?? 0) : null,
+        maxScore:    s ? ((s as any).maxScore  ?? 0) : null,
         submittedAt: s ? ((s as any).submittedAt ?? '') : null,
         pendingGrade: s ? ((s as any).pendingGrade ?? false) : false,
         answers,
-        results,
+        results: resultsData,
       };
     }));
 
