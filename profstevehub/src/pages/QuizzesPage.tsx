@@ -273,22 +273,21 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                     <div className="flex-1">
                       <p className="text-slate-100 text-sm font-medium mb-1">Q{i + 1}: {qs.text}</p>
 
-                      {/* Student answer — shown for ALL questions */}
-                      {ans && (
-                        <p className={`text-xs ${correct && !isPending ? 'text-emerald-300' : 'text-red-300'} mt-0.5`}>
+                      {/* Student answer — only shown for wrong or pending */}
+                      {(!correct || isPending) && ans && (
+                        <p className="text-xs text-red-300 mt-0.5">
                           Your answer: <span className="font-medium">{resolveVal(ans.selected)}</span>
                         </p>
                       )}
 
-                      {/* Correct answer / pending notice */}
+                      {/* Correct answer or pending notice */}
                       {isText && isPending ? (
                         <p className="text-xs text-amber-300 mt-0.5">⏳ Pending manual review by instructor</p>
-                      ) : !correct && !isPending ? (
-                        // Wrong auto-graded — show correct answer
+                      ) : (
                         <p className="text-xs text-emerald-300 mt-0.5">
                           Correct: <span className="font-medium">{resolveVal(ans?.correctAnswer)}</span>
                         </p>
-                      ) : null /* correct answers: no "Correct:" label needed */ }
+                      )}
 
                       {qs.explanation && (
                         <p className="text-xs text-slate-400 mt-1 italic">{qs.explanation}</p>
