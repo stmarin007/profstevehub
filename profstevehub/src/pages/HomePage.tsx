@@ -114,7 +114,7 @@ export default function HomePage() {
             id: q.quizId, type: 'quiz', title: q.title,
             date: q.availableTo, sectionId: id,
             submitted: q.submitted ?? false,
-            submittedAt: q.submission?.submittedAt ?? null,
+            submittedAt: q.submittedAt ?? null,
           }));
 
           return [...schedItems, ...assignItems, ...quizItems];

@@ -125,9 +125,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     }, 'Replace');
 
     // Return summary results to the frontend (same shape as before, + pendingGrade flag)
-    const frontendResults: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string }> = {};
+    const frontendResults: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string; pendingManualGrade: boolean }> = {};
     for (const [qId, r] of Object.entries(results)) {
-      frontendResults[qId] = { correct: r.correct, correctAnswer: r.correctAnswer, explanation: r.explanation, type: r.type };
+      frontendResults[qId] = { correct: r.correct, correctAnswer: r.correctAnswer, explanation: r.explanation, type: r.type, pendingManualGrade: r.pendingManualGrade };
     }
 
     return { status: 200, jsonBody: { score, maxScore, pendingGrade: hasPendingGrade, results: frontendResults } };
