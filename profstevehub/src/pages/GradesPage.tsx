@@ -578,7 +578,7 @@ function StudentGradeView() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-700/60">
-                    {['Category', 'Earned / Max', 'Weight', 'Contribution', 'Progress'].map(h => (
+                    {['Category', 'Earned / Max', 'Weight', 'Contribution', 'Grade'].map(h => (
                       <th key={h} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3">{h}</th>
                     ))}
                   </tr>

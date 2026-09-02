@@ -39,7 +39,7 @@ interface Quiz {
 interface SubmitResult {
   score: number;
   maxScore: number;
-  answers: { questionId: string; correct: boolean; selected: string | number | number[] | null; correctAnswer: string | number | number[]; explanation?: string }[];
+  answers: { questionId: string; correct: boolean; selected: string | number | number[] | null; correctAnswer: string | number | number[]; explanation?: string; pendingManualGrade?: boolean }[];
 }
 
 // ── Status badge ──────────────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
       if (r.ok) {
         const data = await r.json() as {
           score: number; maxScore: number;
-          results: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string }>;
+          results: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string; pendingManualGrade?: boolean }>;
         };
         const transformed: SubmitResult = {
           score: data.score,
@@ -144,6 +144,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
               ? (Array.isArray(res.correctAnswer) ? res.correctAnswer : Number(res.correctAnswer))
               : res.correctAnswer,
             explanation: res.explanation,
+            pendingManualGrade: res.pendingManualGrade ?? false,
           })),
         };
         setResult(transformed);
@@ -222,30 +223,60 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
             {quiz.questions.map((qs, i) => {
               const ans = result.answers.find((a) => a.questionId === qs.id);
               const correct = ans?.correct ?? false;
+              const isPending = ans?.pendingManualGrade ?? false;
+              const isText = qs.type === 'text_input';
+
+              // Resolve numeric indices → human-readable text for MC/TF/multi-correct
+              function resolveVal(val: any): string {
+                if (val === null || val === undefined) return '(none)';
+                if (qs.type === 'true_false') {
+                  if (val === 0 || val === '0') return 'True';
+                  if (val === 1 || val === '1') return 'False';
+                  return String(val);
+                }
+                if (Array.isArray(val)) {
+                  return val.map((idx: number) => (qs.options ?? [])[idx] ?? `Option ${idx}`).join(', ');
+                }
+                if (typeof val === 'number' && (qs.options ?? []).length > 0) {
+                  return (qs.options ?? [])[val] ?? `Option ${val}`;
+                }
+                return String(val);
+              }
+
+              const borderClass = isPending
+                ? 'border-amber-500/40 bg-amber-500/10'
+                : correct
+                ? 'border-emerald-500/40 bg-emerald-500/10'
+                : 'border-red-500/40 bg-red-500/10';
+
               return (
-                <div key={qs.id} className={`rounded-xl border p-4 ${correct ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-red-500/40 bg-red-500/10'}`}>
+                <div key={qs.id} className={`rounded-xl border p-4 ${borderClass}`}>
                   <div className="flex items-start gap-3">
-                    {correct
+                    {isPending
+                      ? <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                      : correct
                       ? <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                       : <XCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />}
                     <div className="flex-1">
                       <p className="text-slate-100 text-sm font-medium mb-1">Q{i + 1}: {qs.text}</p>
-                      {!correct && ans && (
+
+                      {/* Student answer — shown for wrong or pending */}
+                      {(!correct || isPending) && ans && (
                         <p className="text-xs text-red-300">
-                          Your answer: <span className="font-medium">
-                          {(qs.type === 'multiple_choice' || qs.type === 'true_false') && typeof ans.selected === 'number'
-                              ? (qs.type === 'true_false' ? ['True', 'False'] : (qs.options ?? []))[ans.selected] ?? ans.selected
-                              : String(ans.selected ?? '(none)')}
-                          </span>
+                          Your answer: <span className="font-medium">{resolveVal(ans.selected)}</span>
                         </p>
                       )}
-                      <p className="text-xs text-emerald-300 mt-0.5">
-                        Correct: <span className="font-medium">
-                          {(qs.type === 'multiple_choice' || qs.type === 'true_false') && typeof ans?.correctAnswer === 'number'
-                            ? (qs.type === 'true_false' ? ['True', 'False'] : (qs.options ?? []))[ans.correctAnswer] ?? ans?.correctAnswer
-                            : String(ans?.correctAnswer ?? '')}
-                        </span>
-                      </p>
+
+                      {/* Correct answer / pending notice */}
+                      {isText && isPending ? (
+                        <p className="text-xs text-amber-300 mt-0.5">⏳ Pending manual review by instructor</p>
+                      ) : !correct && !isPending ? (
+                        // Wrong auto-graded — show correct answer
+                        <p className="text-xs text-emerald-300 mt-0.5">
+                          Correct: <span className="font-medium">{resolveVal(ans?.correctAnswer)}</span>
+                        </p>
+                      ) : null /* correct answers: no "Correct:" label needed */ }
+
                       {qs.explanation && (
                         <p className="text-xs text-slate-400 mt-1 italic">{qs.explanation}</p>
                       )}

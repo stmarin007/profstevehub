@@ -35,6 +35,7 @@ interface ScheduleItem {
   sectionId?: string;
   estimatedMinutes?: number;
   submitted?: boolean;   // for quiz items — hide Launch if already submitted
+  submittedAt?: string;  // ISO date when submitted
 }
 
 interface Announcement {
@@ -113,6 +114,7 @@ export default function HomePage() {
             id: q.quizId, type: 'quiz', title: q.title,
             date: q.availableTo, sectionId: id,
             submitted: q.submitted ?? false,
+            submittedAt: q.submission?.submittedAt ?? null,
           }));
 
           return [...schedItems, ...assignItems, ...quizItems];
@@ -161,10 +163,10 @@ export default function HomePage() {
   const itemDate = (s: ScheduleItem) => s.date ?? s.startsAt ?? '';
   const itemDue  = (s: ScheduleItem) => s.date ?? s.dueAt ?? '';
 
-  const todayItems = scheduleItems.filter((s) => isToday(itemDate(s)) && !(s.type === 'quiz' && s.submitted));
+  const todayItems = scheduleItems.filter((s) => isToday(itemDate(s)));
   const dueSoon    = scheduleItems.filter((s) => {
     const d = itemDue(s);
-    return !!d && daysUntil(d) >= 0 && daysUntil(d) <= 7 && !(s.type === 'quiz' && s.submitted);
+    return !!d && daysUntil(d) >= 0 && daysUntil(d) <= 7;
   });
 
   return (
@@ -228,12 +230,11 @@ export default function HomePage() {
                       <p className="text-xs text-slate-400">{dateStr ? formatTime(dateStr) : ''}{item.estimatedMinutes ? ` · ${item.estimatedMinutes}min` : ''}</p>
                     </div>
                     {!isInstructor && (
-                      item.type === 'quiz' && item.submitted ? (
-                        <button onClick={() => navigate('/quizzes')}
-                          className="shrink-0 flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors">
-                          <ExternalLink className="w-3 h-3" />
-                          View Results
-                        </button>
+                      item.submitted ? (
+                        <span className="shrink-0 text-xs text-emerald-400 font-medium text-right leading-tight">
+                          ✓ Submitted<br />
+                          <span className="text-slate-500 font-normal">{item.submittedAt ? formatTime(item.submittedAt) : ''}</span>
+                        </span>
                       ) : (
                         <button onClick={() => launchItem(item)}
                           className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
@@ -280,12 +281,11 @@ export default function HomePage() {
                       {days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days}d`}
                     </span>
                     {!isInstructor && (
-                      item.type === 'quiz' && item.submitted ? (
-                        <button onClick={() => navigate('/quizzes')}
-                          className="shrink-0 flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors">
-                          <ExternalLink className="w-3 h-3" />
-                          View Results
-                        </button>
+                      item.submitted ? (
+                        <span className="shrink-0 text-xs text-emerald-400 font-medium text-right leading-tight">
+                          ✓ Submitted<br />
+                          <span className="text-slate-500 font-normal">{item.submittedAt ? formatTime(item.submittedAt) : ''}</span>
+                        </span>
                       ) : (
                         <button onClick={() => launchItem(item)}
                           className="shrink-0 flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors">
