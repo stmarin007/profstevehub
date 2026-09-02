@@ -2253,39 +2253,34 @@ function ResourcesAdminTab({ course }: { course: string }) {
     if (!uploadFile || !uploadForm || !uploadForm.title.trim() || course === 'all') return;
     setUploading(true); setUploadProgress(0);
     try {
-      // Step 1: Get SAS upload URL from API
-      const urlRes = await fetch('/api/instructor/get-upload-url', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: course, fileName: uploadFile.name, mimeType: uploadFile.type }),
-      });
-      if (!urlRes.ok) throw new Error('Failed to get upload URL');
-      const { uploadUrl, downloadUrl, blobName } = await urlRes.json();
+      // Single POST: file + metadata → API uploads to Azure Blob and saves record
+      const formData = new FormData();
+      formData.append('file',        uploadFile);
+      formData.append('courseId',    course);
+      formData.append('title',       uploadForm.title);
+      formData.append('description', uploadForm.description);
+      formData.append('category',    uploadForm.category);
+      formData.append('published',   String(uploadForm.published));
 
-      // Step 2: Upload directly to Azure Blob (XHR for progress tracking)
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 90));
+          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 95));
         };
-        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed: ${xhr.status}`)));
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            let msg = `Upload failed (${xhr.status})`;
+            try { msg = JSON.parse(xhr.responseText)?.error ?? msg; } catch { /* ignore */ }
+            reject(new Error(msg));
+          }
+        };
         xhr.onerror = () => reject(new Error('Network error during upload'));
-        xhr.open('PUT', uploadUrl);
-        xhr.setRequestHeader('x-ms-blob-type', 'BlockBlob');
-        xhr.setRequestHeader('Content-Type', uploadFile.type || 'application/octet-stream');
-        xhr.send(uploadFile);
+        xhr.open('POST', '/api/instructor/upload-resource');
+        xhr.send(formData);
       });
-      setUploadProgress(95);
 
-      // Step 3: Save metadata with 2-year download SAS URL
-      await fetch('/api/instructor/save-resource', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          courseId: course, title: uploadForm.title, description: uploadForm.description,
-          type: 'file', url: downloadUrl, content: null, category: uploadForm.category,
-          published: uploadForm.published, blobName, fileName: uploadFile.name,
-          fileSize: uploadFile.size,
-        }),
-      });
       setUploadProgress(100);
       setTimeout(() => { setUploadFile(null); setUploadForm(null); setUploadProgress(0); load(); }, 800);
     } catch (err: any) {
