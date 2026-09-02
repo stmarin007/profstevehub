@@ -1446,13 +1446,14 @@ function QuizzesTab() {
   useEffect(() => { load(course); }, [course]);
 
   async function deleteQuiz(q: QuizListItem) {
+    const qid = (q as any).quizId ?? q.id;
     const confirmMsg = q.submissionCount > 0
       ? `Delete "${q.title}"?\n\nThis will permanently delete the quiz and ${q.submissionCount} student submission${q.submissionCount !== 1 ? 's' : ''}.\n\nRubric grade entries are NOT affected — you can wipe those separately from the Grades tab.`
       : `Delete "${q.title}"?\n\nThis quiz has no submissions. It will be permanently deleted.`;
     if (!confirm(confirmMsg)) return;
     const r = await fetch('/api/instructor/delete-quiz', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ courseId: q.courseId, quizId: q.id }),
+      body: JSON.stringify({ courseId: q.courseId, quizId: qid }),
     });
     if (r.ok) { load(course); }
     else { const d = await r.json().catch(() => ({})); alert(`Delete failed: ${d?.error ?? 'Unknown error'}`); }
