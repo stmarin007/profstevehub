@@ -294,8 +294,8 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                         <p className="text-xs text-slate-400 mt-1 italic">{qs.explanation}</p>
                       )}
                     </div>
-                    <span className={`text-xs shrink-0 font-semibold whitespace-nowrap ${isPending ? 'text-amber-400' : correct ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {isPending ? `?/${qs.points}` : correct ? `${qs.points}/${qs.points}` : `0/${qs.points}`}pt
+                    <span className={`text-xs shrink-0 font-semibold whitespace-nowrap ${isPending ? 'text-amber-400' : correct ? 'text-emerald-400' : 'text-slate-400'}`}>
+                      {correct ? `${qs.points}/${qs.points}` : `${qs.points}`}pt
                     </span>
                   </div>
                 </div>

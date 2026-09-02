@@ -137,12 +137,18 @@ export default function HomePage() {
         let quizItems: ScheduleItem[] = [];
         if (quizR.ok) {
           const quizData = await quizR.json();
-          quizItems = (quizData.quizzes ?? []).map((q: any) => ({
-            id: q.quizId, type: 'quiz', title: q.title,
-            date: q.availableTo, sectionId: q.courseId,
-            submitted: q.submitted ?? false,
-            submittedAt: q.submittedAt ?? null,
-          }));
+          quizItems = (quizData.quizzes ?? [])
+            .map((q: any) => ({
+              id: q.quizId, type: 'quiz', title: q.title,
+              date: q.availableTo, sectionId: q.courseId,
+              submitted: q.submitted ?? false,
+              submittedAt: q.submittedAt ?? null,
+            }))
+            .sort((a: ScheduleItem, b: ScheduleItem) => {
+              const dateDiff = (a.date ?? '').localeCompare(b.date ?? '');
+              if (dateDiff !== 0) return dateDiff;
+              return a.title.localeCompare(b.title);
+            });
         }
 
         setScheduleItems([...schedItems, ...quizItems]);
