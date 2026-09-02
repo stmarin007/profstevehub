@@ -2198,6 +2198,61 @@ export default function AdminPage() {
   );
 }
 
+// ── Category Picker ───────────────────────────────────────────────────────────
+function CategoryPicker({ value, onChange, categories }: {
+  value: string; onChange: (v: string) => void; categories: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newCat, setNewCat] = useState('');
+
+  if (creating) {
+    return (
+      <div className="flex gap-2">
+        <input autoFocus value={newCat} onChange={e => setNewCat(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && newCat.trim()) { onChange(newCat.trim()); setCreating(false); }
+            if (e.key === 'Escape') setCreating(false);
+          }}
+          placeholder="New category name…"
+          className="flex-1 bg-slate-900 border border-blue-500 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none" />
+        <button type="button" onClick={() => { if (newCat.trim()) { onChange(newCat.trim()); setCreating(false); } }}
+          className="px-3 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-semibold">✓</button>
+        <button type="button" onClick={() => setCreating(false)}
+          className="px-3 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-xl text-sm">✕</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between bg-slate-900 border border-slate-700 hover:border-slate-500 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none transition-colors">
+        <span className={value ? 'text-slate-100' : 'text-slate-500'}>{value || 'Select or create…'}</span>
+        <span className="text-slate-400 text-xs ml-2">▼</span>
+      </button>
+      {open && (
+        <div className="absolute top-full mt-1 left-0 right-0 bg-slate-800 border border-slate-700 rounded-xl shadow-xl z-20 overflow-hidden">
+          {categories.length === 0 && (
+            <p className="px-4 py-3 text-xs text-slate-500 italic">No categories yet — create one below</p>
+          )}
+          {categories.map(cat => (
+            <button key={cat} type="button" onClick={() => { onChange(cat); setOpen(false); }}
+              className={`w-full text-left px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${value === cat ? 'text-blue-400 font-semibold bg-slate-700/40' : 'text-slate-200'}`}>
+              {cat}
+            </button>
+          ))}
+          <div className="border-t border-slate-700/80">
+            <button type="button" onClick={() => { setOpen(false); setCreating(true); setNewCat(''); }}
+              className="w-full text-left px-4 py-2.5 text-sm text-blue-400 hover:bg-slate-700 transition-colors font-medium">
+              ＋ Create new category
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ── Resources Admin Tab ──────────────────────────────────────────────────────
 function ResourcesAdminTab({ course }: { course: string }) {
@@ -2209,6 +2264,7 @@ function ResourcesAdminTab({ course }: { course: string }) {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadForm, setUploadForm] = useState<{ title: string; description: string; category: string; published: boolean } | null>(null);
   const [linkForm, setLinkForm]     = useState<{ resourceId?: string; title: string; description: string; type: 'link'|'text'; url: string; content: string; category: string; published: boolean } | null>(null);
+  const [fileEditForm, setFileEditForm] = useState<{ resourceId: string; courseId: string; title: string; description: string; category: string; published: boolean; url: string; blobName?: string; fileName?: string; fileSize?: number } | null>(null);
   const [saving, setSaving]         = useState(false);
   const fileInputRef                = useRef<HTMLInputElement>(null);
 
@@ -2310,6 +2366,25 @@ function ResourcesAdminTab({ course }: { course: string }) {
     } finally { setSaving(false); }
   }
 
+  async function saveFileEdit() {
+    if (!fileEditForm || !fileEditForm.title.trim()) return;
+    setSaving(true);
+    try {
+      await fetch('/api/instructor/save-resource', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          resourceId: fileEditForm.resourceId, courseId: fileEditForm.courseId,
+          title: fileEditForm.title, description: fileEditForm.description,
+          type: 'file', url: fileEditForm.url, content: null,
+          category: fileEditForm.category, published: fileEditForm.published,
+          blobName: fileEditForm.blobName, fileName: fileEditForm.fileName,
+          fileSize: fileEditForm.fileSize,
+        }),
+      });
+      setFileEditForm(null); load();
+    } finally { setSaving(false); }
+  }
+
   async function del(r: any) {
     if (!confirm(`Delete "${r.title}"?`)) return;
     await fetch('/api/instructor/delete-resource', {
@@ -2340,7 +2415,7 @@ function ResourcesAdminTab({ course }: { course: string }) {
   }
 
   const canUpload = course !== 'all';
-  const catListId = 'res-categories';
+
 
   return (
     <div className="space-y-6">
@@ -2406,13 +2481,9 @@ function ResourcesAdminTab({ course }: { course: string }) {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Category</label>
-                    <input list={catListId} value={uploadForm.category}
-                      onChange={(e) => setUploadForm((f) => f && ({ ...f, category: e.target.value }))}
-                      placeholder="Type new or pick existing…"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
-                    <datalist id={catListId}>
-                      {existingCategories.map(cat => <option key={cat} value={cat} />)}
-                    </datalist>
+                    <CategoryPicker value={uploadForm.category}
+                      onChange={(v) => setUploadForm((f) => f && ({ ...f, category: v }))}
+                      categories={existingCategories} />
                   </div>
                   <div className="flex items-center gap-3 pt-5">
                     <input type="checkbox" id="blob-pub" checked={uploadForm.published}
@@ -2464,9 +2535,9 @@ function ResourcesAdminTab({ course }: { course: string }) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Category</label>
-              <input list={catListId} value={linkForm.category} onChange={(e) => setLinkForm((f) => f && ({ ...f, category: e.target.value }))}
-                placeholder="Type new or pick existing…"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+              <CategoryPicker value={linkForm.category}
+                onChange={(v) => setLinkForm((f) => f && ({ ...f, category: v }))}
+                categories={existingCategories} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</label>
@@ -2515,26 +2586,64 @@ function ResourcesAdminTab({ course }: { course: string }) {
       ) : (
         <div className="space-y-2">
           {resources.map((r) => (
-            <div key={r.resourceId} className="flex items-center gap-3 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3">
-              <span className="text-xl shrink-0">{r.type === 'file' ? fileIcon(r.fileName) : r.type === 'link' ? '🔗' : '📋'}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="font-semibold text-slate-200 text-sm truncate">{r.title}</p>
-                  {!r.published && (
-                    <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-amber-900/40 text-amber-400 rounded font-medium">Draft</span>
-                  )}
+            <div key={r.resourceId} className="rounded-xl overflow-hidden border border-slate-700">
+              {/* Row */}
+              <div className="flex items-center gap-3 bg-slate-800 px-4 py-3">
+                <span className="text-xl shrink-0">{r.type === 'file' ? fileIcon(r.fileName) : r.type === 'link' ? '🔗' : '📋'}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-slate-200 text-sm truncate">{r.title}</p>
+                    {!r.published && <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-amber-900/40 text-amber-400 rounded font-medium">Draft</span>}
+                  </div>
+                  <p className="text-xs text-slate-500">{r.category}{r.fileName && ` · ${r.fileName}`}{r.fileSize ? ` (${formatSize(r.fileSize)})` : ''}</p>
                 </div>
-                <p className="text-xs text-slate-500">
-                  {r.category}{r.fileName && ` · ${r.fileName}`}{r.fileSize ? ` (${formatSize(r.fileSize)})` : ''}
-                </p>
+                {r.type !== 'text' && r.url && (
+                  <a href={r.url} target="_blank" rel="noreferrer" className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition-colors">Preview</a>
+                )}
+                <button
+                  onClick={() => {
+                    const isOpen = fileEditForm?.resourceId === r.resourceId;
+                    setFileEditForm(isOpen ? null : (r.type === 'file'
+                      ? { resourceId: r.resourceId, courseId: r.courseId ?? course, title: r.title, description: r.description ?? '', category: r.category ?? 'General', published: r.published, url: r.url ?? '', blobName: r.blobName, fileName: r.fileName, fileSize: r.fileSize }
+                      : null));
+                    if (r.type !== 'file') setLinkForm(isOpen ? null : { resourceId: r.resourceId, title: r.title, description: r.description ?? '', type: r.type, url: r.url ?? '', content: r.content ?? '', category: r.category ?? 'General', published: r.published });
+                  }}
+                  className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition-colors">Edit</button>
+                <button onClick={() => del(r)} className="text-xs px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-400 rounded-lg transition-colors">Delete</button>
               </div>
-              {r.type !== 'text' && r.url && (
-                <a href={r.url} target="_blank" rel="noreferrer" className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition-colors">Preview</a>
+
+              {/* Inline file edit panel */}
+              {fileEditForm?.resourceId === r.resourceId && r.type === 'file' && fileEditForm && (
+                <div className="bg-slate-800/50 border-t border-slate-700 px-5 pb-5 pt-4 space-y-4">
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Title</label>
+                      <input value={fileEditForm.title} onChange={e => setFileEditForm(f => f && ({ ...f, title: e.target.value }))}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Category</label>
+                      <CategoryPicker value={fileEditForm.category} onChange={v => setFileEditForm(f => f && ({ ...f, category: v }))} categories={existingCategories} />
+                    </div>
+                    <div className="flex items-center gap-3 pt-5">
+                      <input type="checkbox" id={`pub-${r.resourceId}`} checked={fileEditForm.published}
+                        onChange={e => setFileEditForm(f => f && ({ ...f, published: e.target.checked }))} className="w-4 h-4 rounded" />
+                      <label htmlFor={`pub-${r.resourceId}`} className="text-sm text-slate-300">Published (visible to students)</label>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Description</label>
+                      <input value={fileEditForm.description} onChange={e => setFileEditForm(f => f && ({ ...f, description: e.target.value }))}
+                        placeholder="Short description for students"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:border-blue-500" />
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <button onClick={saveFileEdit} disabled={saving}
+                      className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors">{saving ? 'Saving…' : 'Save changes'}</button>
+                    <button onClick={() => setFileEditForm(null)} className="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm transition-colors">Cancel</button>
+                  </div>
+                </div>
               )}
-              {r.type !== 'file' && (
-                <button onClick={() => setLinkForm({ resourceId: r.resourceId, title: r.title, description: r.description ?? '', type: r.type, url: r.url ?? '', content: r.content ?? '', category: r.category ?? 'General', published: r.published })} className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition-colors">Edit</button>
-              )}
-              <button onClick={() => del(r)} className="text-xs px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-400 rounded-lg transition-colors">Delete</button>
             </div>
           ))}
         </div>
