@@ -477,7 +477,9 @@ function QuizCard({ quiz, onOpen }: { quiz: Quiz; onOpen: () => void }) {
       <div className="text-xs text-slate-500 space-y-1">
         <p>Opens: <span className="text-slate-400">{from}</span></p>
         <p>Closes: <span className="text-slate-400">{to}</span></p>
-        <p>Points: <span className="text-slate-300 font-semibold">{quiz.totalPoints}</span></p>
+        {quiz.status === 'submitted' && quiz.submission
+          ? <p>Score: <span className="text-slate-300 font-semibold">{quiz.submission.score}<span className="text-slate-500 font-normal">/{quiz.submission.maxScore}</span></span></p>
+          : <p>Points: <span className="text-slate-300 font-semibold">{quiz.totalPoints}</span></p>}
       </div>
 
       {quiz.status === 'open' && (

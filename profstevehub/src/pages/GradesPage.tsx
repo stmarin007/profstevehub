@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, RefreshCw, TrendingUp, BarChart3, Users } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { GraduationCap, RefreshCw, TrendingUp, BarChart3, Users, BookOpen, ExternalLink, CheckCircle2, Clock3 } from 'lucide-react';
 import { useAuthStore } from '../store';
 
 // ── Fallback rubric colors for RubricCard ─────────────────────────────────────
@@ -355,10 +356,101 @@ function InstructorGradebook() {
 // ═══════════════════════════════════════════════════════════════════════════════
 // STUDENT GRADE VIEW
 // ═══════════════════════════════════════════════════════════════════════════════
+interface GradeItem {
+  assignmentId: string;
+  title: string;
+  points: number | null;
+  maxPoints: number;
+  status: string;
+}
 interface CourseGrades {
   courseId: string;
   courseName: string;
   categories: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number }[];
+  assignmentGrades: Record<string, GradeItem[]>;
+}
+
+// ── GradebookSection ──────────────────────────────────────────────────────────
+function GradebookSection({
+  cats,
+  assignmentGrades,
+}: {
+  cats: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number }[];
+  assignmentGrades: Record<string, GradeItem[]>;
+}) {
+  const navigate = useNavigate();
+
+  const categoriesWithItems = cats.filter(cat => (assignmentGrades[cat.id] ?? []).length > 0);
+  if (categoriesWithItems.length === 0) return null;
+
+  function itemPct(item: GradeItem): number | null {
+    if (item.points === null || item.maxPoints === 0) return null;
+    return Math.round((item.points / item.maxPoints) * 100);
+  }
+
+  function statusLabel(item: GradeItem) {
+    if (item.status === 'not_submitted') return <span className="text-slate-600 text-xs italic">Not submitted</span>;
+    if (item.status === 'submitted') return <span className="text-amber-400 text-xs flex items-center gap-1"><Clock3 className="w-3 h-3" />Pending grade</span>;
+    if (item.status === 'graded' && item.points !== null) {
+      const p = itemPct(item);
+      return (
+        <span className="flex items-center gap-1.5">
+          <span className="font-semibold text-slate-200">{item.points}<span className="text-slate-500 font-normal">/{item.maxPoints}</span></span>
+          {p !== null && <span className={`text-xs font-bold ${p >= 90 ? 'text-emerald-400' : p >= 75 ? 'text-blue-400' : p >= 60 ? 'text-amber-400' : 'text-red-400'}`}>({p}%)</span>}
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+        </span>
+      );
+    }
+    return <span className="text-slate-600 text-xs italic">—</span>;
+  }
+
+  const isQuizCat = (name: string) => /quiz(zes)?/i.test(name);
+
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
+      <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-700">
+        <BookOpen className="w-4 h-4 text-blue-400" />
+        <h3 className="font-semibold text-slate-100">Gradebook</h3>
+        <span className="text-xs text-slate-500 ml-1">— all graded items</span>
+      </div>
+      <div className="divide-y divide-slate-700/40">
+        {categoriesWithItems.map((cat, ci) => {
+          const items = assignmentGrades[cat.id] ?? [];
+          const isQuiz = isQuizCat(cat.name);
+          return (
+            <div key={cat.id}>
+              {/* Category header */}
+              <div className="px-5 py-2.5 bg-slate-900/30 flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${RUBRIC_COLORS[ci % RUBRIC_COLORS.length]}`} />
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{cat.name}</span>
+                <span className="text-xs text-slate-600">({cat.weight}%)</span>
+              </div>
+              {/* Items */}
+              <div className="divide-y divide-slate-700/20">
+                {items.map(item => (
+                  <div
+                    key={item.assignmentId}
+                    className={`flex items-center gap-3 px-5 py-3 text-sm ${isQuiz && item.status === 'graded' ? 'cursor-pointer hover:bg-slate-700/20 transition-colors' : ''}`}
+                    onClick={isQuiz && item.status === 'graded' ? () => navigate('/quizzes') : undefined}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-200 font-medium truncate">{item.title}</p>
+                    </div>
+                    <div className="shrink-0 flex items-center gap-2">
+                      {statusLabel(item)}
+                      {isQuiz && item.status === 'graded' && (
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function StudentGradeView() {
@@ -371,7 +463,7 @@ function StudentGradeView() {
     try {
       const r = await fetch('/api/student/grades');
       if (r.ok) {
-        const data = await r.json() as { courses: { courseId: string; courseName: string; rubric: { id: string; name: string; weight: number }[]; grades: Record<string, { points: number; maxPoints: number }> }[] };
+        const data = await r.json() as { courses: { courseId: string; courseName: string; rubric: { id: string; name: string; weight: number }[]; grades: Record<string, { points: number; maxPoints: number }>; assignmentGrades: Record<string, GradeItem[]> }[] };
         const transformed: CourseGrades[] = (data.courses ?? []).map(c => ({
           courseId: c.courseId,
           courseName: c.courseName,
@@ -380,6 +472,7 @@ function StudentGradeView() {
             earnedPoints: c.grades?.[cat.id]?.points ?? 0,
             maxPoints: c.grades?.[cat.id]?.maxPoints ?? 0,
           })),
+          assignmentGrades: c.assignmentGrades ?? {},
         }));
         setCourses(transformed);
       }
@@ -539,6 +632,9 @@ function StudentGradeView() {
               })}
             </div>
           </div>
+
+          {/* ── Detailed Gradebook ── */}
+          <GradebookSection cats={displayCats} assignmentGrades={current?.assignmentGrades ?? {}} />
 
           {/* Rubric reference */}
           <RubricCard courseId={displayCourseId} courseName={displayCourseName} />
