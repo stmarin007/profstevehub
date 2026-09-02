@@ -3,8 +3,16 @@ import { quizzesTable, quizSubmissionsTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
 interface Question {
-  id: string; type: 'multiple-choice' | 'text-input';
-  correctAnswer: string; points: number; explanation?: string;
+  id: string;
+  type: string; // 'multiple_choice' | 'true_false' | 'text_input' (underscores) — or legacy hyphens
+  correctAnswer: string | number | number[]; // index for MC/TF, string for text, array for multi-correct
+  points: number;
+  explanation?: string;
+}
+
+function normalizeType(t: string): string {
+  // Normalize both hyphen and underscore variants
+  return t.replace(/-/g, '_'); // 'multiple-choice' → 'multiple_choice'
 }
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
@@ -42,22 +50,47 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     const questions: Question[] = JSON.parse(quizEntity.questionsJson ?? '[]');
 
-    // Grade
+    // ── Grade ────────────────────────────────────────────────────────────────
     let score = 0;
     let maxScore = 0;
-    const results: Record<string, { correct: boolean; correctAnswer: string; explanation?: string; type: string; pointsEarned: number; pointsMax: number }> = {};
+    const results: Record<string, {
+      correct: boolean; correctAnswer: string | number | number[];
+      explanation?: string; type: string; pointsEarned: number; pointsMax: number;
+    }> = {};
 
     for (const q of questions) {
       maxScore += q.points;
-      const studentAnswer = (answers[q.id] ?? '').trim();
-      if (q.type === 'multiple-choice') {
-        const correct = studentAnswer === q.correctAnswer;
-        if (correct) score += q.points;
-        results[q.id] = { correct, correctAnswer: q.correctAnswer, explanation: q.explanation, type: q.type, pointsEarned: correct ? q.points : 0, pointsMax: q.points };
-      } else {
-        // text-input: no auto-grade, mark as needs review
-        results[q.id] = { correct: false, correctAnswer: q.correctAnswer, explanation: q.explanation, type: q.type, pointsEarned: 0, pointsMax: q.points };
+      const rawAnswer = (answers[q.id] ?? '').trim();
+      const type = normalizeType(q.type);
+      let correct = false;
+
+      if (type === 'multiple_choice' || type === 'true_false') {
+        const studentIdx = parseInt(rawAnswer, 10);
+        if (!isNaN(studentIdx)) {
+          const ca = q.correctAnswer;
+          if (Array.isArray(ca)) {
+            // Multi-correct: student gets credit if they picked any correct answer
+            correct = ca.map(Number).includes(studentIdx);
+          } else {
+            correct = studentIdx === Number(ca);
+          }
+        }
+      } else if (type === 'text_input' || type === 'text-input') {
+        // Auto-grade: case-insensitive, trimmed comparison
+        const studentText = rawAnswer.toLowerCase();
+        const correctText = String(q.correctAnswer ?? '').trim().toLowerCase();
+        correct = studentText === correctText;
       }
+
+      if (correct) score += q.points;
+      results[q.id] = {
+        correct,
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+        type: q.type,
+        pointsEarned: correct ? q.points : 0,
+        pointsMax: q.points,
+      };
     }
 
     // Save submission

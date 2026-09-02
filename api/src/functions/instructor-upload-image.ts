@@ -1,11 +1,12 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
-import { quizImagesContainer, ensureTables } from '../lib/db';
+import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
 import { getSessionUser } from '../lib/auth';
 import { v4 as uuidv4 } from 'uuid';
 
+const CONN_STR = process.env.STORAGE_CONNECTION_STRING!;
+
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
-    await ensureTables();
     const user = await getSessionUser(req);
     if (!user || user.role !== 'instructor') return { status: 403, jsonBody: { error: 'Forbidden' } };
 
@@ -14,10 +15,15 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       return { status: 400, jsonBody: { error: 'filename, contentType, and data (base64) required' } };
     }
 
-    const container = quizImagesContainer();
-    await container.createIfNotExists({ access: 'blob' });
+    const blobService = BlobServiceClient.fromConnectionString(CONN_STR);
+    const container = blobService.getContainerClient('quiz-images');
 
-    const ext = body.filename.split('.').pop() ?? 'bin';
+    // Ensure container exists with blob-level public access
+    try {
+      await container.createIfNotExists({ access: 'blob' });
+    } catch { /* already exists */ }
+
+    const ext = body.filename.split('.').pop()?.toLowerCase() ?? 'bin';
     const blobName = `${uuidv4()}.${ext}`;
     const buffer = Buffer.from(body.data, 'base64');
 
@@ -26,9 +32,17 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       blobHTTPHeaders: { blobContentType: body.contentType },
     });
 
-    return { status: 200, jsonBody: { url: blockBlob.url } };
+    // Generate a long-lived read SAS URL (10 years) so images always load
+    // regardless of container public access settings
+    const url = await blockBlob.generateSasUrl({
+      permissions: BlobSASPermissions.parse('r'),
+      startsOn: new Date(Date.now() - 60 * 1000),
+      expiresOn: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
+    });
+
+    return { status: 200, jsonBody: { url } };
   } catch (e: any) {
-    return { status: 500, jsonBody: { error: e?.message } };
+    return { status: 500, jsonBody: { error: e?.message ?? 'Unknown error' } };
   }
 }
 
