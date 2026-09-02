@@ -14,25 +14,20 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     // Support two containers: 'resources' (default) and 'quiz-images'
     const isQuizImages = containerParam === 'quiz-images';
-    const CONTAINER = isQuizImages ? 'quiz-images' : 'resources';
 
     if (!fileName) return { status: 400, jsonBody: { error: 'fileName required' } };
     if (!isQuizImages && !courseId) return { status: 400, jsonBody: { error: 'courseId required' } };
 
     const safeName = fileName.replace(/[^a-zA-Z0-9._\-]/g, '_');
+    // Always use the existing 'resources' container — quiz images get a quiz-images/ prefix
+    const CONTAINER = 'resources';
     const blobName = isQuizImages
-      ? `${crypto.randomUUID()}-${safeName}`
+      ? `quiz-images/${crypto.randomUUID()}-${safeName}`
       : `${courseId}/${crypto.randomUUID()}-${safeName}`;
 
     const blobServiceClient = BlobServiceClient.fromConnectionString(CONN_STR);
     const containerClient   = blobServiceClient.getContainerClient(CONTAINER);
-
-    // For quiz-images, ensure container exists
-    if (isQuizImages) {
-      await containerClient.createIfNotExists({ access: 'blob' });
-    }
-
-    const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+    const blockBlobClient   = containerClient.getBlockBlobClient(blobName);
 
     // Upload SAS — write permission, valid 2 hours
     const uploadUrl = await blockBlobClient.generateSasUrl({
