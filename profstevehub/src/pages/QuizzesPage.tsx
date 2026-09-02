@@ -13,7 +13,7 @@ interface QuizQuestion {
   id: string;
   text: string;
   imageUrl?: string;
-  type: 'multiple_choice' | 'text_input';
+  type: 'multiple_choice' | 'true_false' | 'text_input';
   options?: string[];
   points: number;
   correctAnswer?: string | number;
@@ -120,7 +120,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
             questionId,
             correct: res.correct,
             selected: answers[questionId] ?? null,
-            correctAnswer: res.type === 'multiple-choice' ? Number(res.correctAnswer) : res.correctAnswer,
+            correctAnswer: (res.type === 'multiple_choice' || res.type === 'true_false') ? Number(res.correctAnswer) : res.correctAnswer,
             explanation: res.explanation,
           })),
         };
@@ -172,16 +172,16 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                       {!correct && ans && (
                         <p className="text-xs text-red-300">
                           Your answer: <span className="font-medium">
-                            {qs.type === 'multiple_choice' && typeof ans.selected === 'number'
-                              ? qs.options?.[ans.selected] ?? ans.selected
+                          {(qs.type === 'multiple_choice' || qs.type === 'true_false') && typeof ans.selected === 'number'
+                              ? (qs.type === 'true_false' ? ['True', 'False'] : (qs.options ?? []))[ans.selected] ?? ans.selected
                               : String(ans.selected ?? '(none)')}
                           </span>
                         </p>
                       )}
                       <p className="text-xs text-emerald-300 mt-0.5">
                         Correct: <span className="font-medium">
-                          {qs.type === 'multiple_choice' && typeof ans?.correctAnswer === 'number'
-                            ? qs.options?.[ans.correctAnswer] ?? ans?.correctAnswer
+                          {(qs.type === 'multiple_choice' || qs.type === 'true_false') && typeof ans?.correctAnswer === 'number'
+                            ? (qs.type === 'true_false' ? ['True', 'False'] : (qs.options ?? []))[ans.correctAnswer] ?? ans?.correctAnswer
                             : String(ans?.correctAnswer ?? '')}
                         </span>
                       </p>
@@ -270,6 +270,32 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                       selected ? 'bg-blue-500 border-blue-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-400'
                     }`}>
                       {String.fromCharCode(65 + idx)}
+                    </span>
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {q.type === 'true_false' && (
+            <div className="space-y-2">
+              {['True', 'False'].map((opt, idx) => {
+                const selected = answers[q.id] === idx;
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => setAnswer(q.id, idx)}
+                    className={`w-full text-left px-4 py-3.5 rounded-xl border transition-all text-sm font-medium ${
+                      selected
+                        ? 'bg-blue-600/20 border-blue-500 text-blue-300 ring-1 ring-blue-500/40'
+                        : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500 hover:bg-slate-700/60'
+                    }`}
+                  >
+                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold mr-3 border ${
+                      selected ? 'bg-blue-500 border-blue-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-400'
+                    }`}>
+                      {opt[0]}
                     </span>
                     {opt}
                   </button>
@@ -689,7 +715,11 @@ function StudentQuizzesView() {
           else if (q.availableTo && now > q.availableTo) status = 'closed';
           const questions: QuizQuestion[] = (q.questions ?? []).map(qst => ({
             ...qst,
-            type: qst.type === 'multiple-choice' ? 'multiple_choice' : 'text_input',
+            type: (qst.type === 'multiple_choice' || qst.type === 'multiple-choice')
+              ? 'multiple_choice'
+              : qst.type === 'true_false'
+                ? 'true_false'
+                : 'text_input',
           } as QuizQuestion));
           return {
             id: q.quizId,
