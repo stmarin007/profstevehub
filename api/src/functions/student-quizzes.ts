@@ -56,6 +56,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           description: (q as any).description ?? '',
           availableFrom: (q as any).availableFrom ?? '',
           availableTo: (q as any).availableTo ?? '',
+          timeLimitMinutes: (q as any).timeLimitMinutes ?? null,
           questions: submitted ? [] : questions.map(stripCorrectAnswer),
           submitted,
           score,

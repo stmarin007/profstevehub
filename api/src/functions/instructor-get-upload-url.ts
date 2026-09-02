@@ -2,36 +2,49 @@ import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/fu
 import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
 import { getSessionUser } from '../lib/auth';
 
-const CONTAINER = 'resources';
-const CONN_STR  = process.env.STORAGE_CONNECTION_STRING!;
+const CONN_STR = process.env.STORAGE_CONNECTION_STRING!;
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
     const user = await getSessionUser(req);
     if (!user || user.role !== 'instructor') return { status: 403, jsonBody: { error: 'Forbidden' } };
 
-    const { courseId, fileName, mimeType } = await req.json() as any;
-    if (!courseId || !fileName) return { status: 400, jsonBody: { error: 'courseId and fileName required' } };
+    const body = await req.json() as any;
+    const { courseId, fileName, mimeType, container: containerParam } = body;
 
-    // Unique path: courseId/uuid-sanitized-name  (avoids collisions, groups by course)
+    // Support two containers: 'resources' (default) and 'quiz-images'
+    const isQuizImages = containerParam === 'quiz-images';
+    const CONTAINER = isQuizImages ? 'quiz-images' : 'resources';
+
+    if (!fileName) return { status: 400, jsonBody: { error: 'fileName required' } };
+    if (!isQuizImages && !courseId) return { status: 400, jsonBody: { error: 'courseId required' } };
+
     const safeName = fileName.replace(/[^a-zA-Z0-9._\-]/g, '_');
-    const blobName = `${courseId}/${crypto.randomUUID()}-${safeName}`;
+    const blobName = isQuizImages
+      ? `${crypto.randomUUID()}-${safeName}`
+      : `${courseId}/${crypto.randomUUID()}-${safeName}`;
 
     const blobServiceClient = BlobServiceClient.fromConnectionString(CONN_STR);
     const containerClient   = blobServiceClient.getContainerClient(CONTAINER);
-    const blockBlobClient   = containerClient.getBlockBlobClient(blobName);
 
-    // Upload SAS — write permission, valid 2 hours (browser upload window)
+    // For quiz-images, ensure container exists
+    if (isQuizImages) {
+      await containerClient.createIfNotExists({ access: 'blob' });
+    }
+
+    const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+
+    // Upload SAS — write permission, valid 2 hours
     const uploadUrl = await blockBlobClient.generateSasUrl({
       permissions: BlobSASPermissions.parse('cw'),
       expiresOn:   new Date(Date.now() + 2 * 60 * 60 * 1000),
       contentType: mimeType || 'application/octet-stream',
     });
 
-    // Download SAS — read only, valid 2 years (effectively permanent for class use)
+    // Download SAS — read only, valid 10 years (permanent for class use)
     const downloadUrl = await blockBlobClient.generateSasUrl({
       permissions: BlobSASPermissions.parse('r'),
-      expiresOn:   new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000),
+      expiresOn:   new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
     });
 
     return { status: 200, jsonBody: { uploadUrl, downloadUrl, blobName } };

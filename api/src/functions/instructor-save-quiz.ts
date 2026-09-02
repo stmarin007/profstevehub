@@ -11,7 +11,8 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     const body = await req.json() as {
       courseId?: string; quizId?: string; title?: string; description?: string;
-      questions?: unknown[]; availableFrom?: string; availableTo?: string; published?: boolean;
+      questions?: unknown[]; availableFrom?: string; availableTo?: string;
+      timeLimitMinutes?: number | null; published?: boolean;
     };
 
     const { courseId, title, questions, availableFrom, availableTo } = body;
@@ -27,6 +28,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       questionsJson: JSON.stringify(questions ?? []),
       availableFrom: availableFrom ?? '',
       availableTo: availableTo ?? '',
+      timeLimitMinutes: body.timeLimitMinutes ?? null,
       published: body.published ?? false,
       createdAt: body.quizId ? undefined : new Date().toISOString(), // preserve original createdAt on update
     }, body.quizId ? 'Merge' : 'Replace');

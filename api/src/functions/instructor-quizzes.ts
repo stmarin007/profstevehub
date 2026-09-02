@@ -39,6 +39,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         questions,
         availableFrom: (q as any).availableFrom ?? '',
         availableTo: (q as any).availableTo ?? '',
+        timeLimitMinutes: (q as any).timeLimitMinutes ?? null,
         published: (q as any).published ?? false,
         createdAt: (q as any).createdAt ?? '',
         submissionCount,

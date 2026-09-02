@@ -33,6 +33,7 @@ interface Quiz {
   totalPoints: number;
   questions: QuizQuestion[];
   submission?: { score: number; maxScore: number; submittedAt: string };
+  timeLimitMinutes?: number | null;
 }
 
 interface SubmitResult {
@@ -89,6 +90,23 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
   const [result, setResult]     = useState<SubmitResult | null>(null);
   const [confirm, setConfirm]   = useState(false);
 
+  // ── Per-quiz countdown timer ─────────────────────────────────────────────
+  const limitSec = quiz.timeLimitMinutes ? quiz.timeLimitMinutes * 60 : null;
+  const [timeLeft, setTimeLeft] = useState<number | null>(limitSec);
+  const [timeUp, setTimeUp]     = useState(false);
+
+  useEffect(() => {
+    if (timeLeft === null || result || timeUp) return;
+    if (timeLeft <= 0) { setTimeUp(true); return; }
+    const id = setTimeout(() => setTimeLeft(t => t !== null ? Math.max(0, t - 1) : null), 1000);
+    return () => clearTimeout(id);
+  }, [timeLeft, result, timeUp]);
+
+  // Auto-submit when time runs out
+  useEffect(() => {
+    if (timeUp && !result && !submitting) submitQuiz();
+  }, [timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const q     = quiz.questions[current];
   const total = quiz.questions.length;
   const progress = ((current + 1) / total) * 100;
@@ -97,11 +115,10 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     setSubmit(true);
     setConfirm(false);
     try {
-      // Pass multi-correct answers as arrays; single-choice as string indices
       const apiAnswers: Record<string, string | number[]> = {};
       for (const [qId, val] of Object.entries(answers)) {
         if (Array.isArray(val)) {
-          apiAnswers[qId] = val; // send as number[] for multi-correct
+          apiAnswers[qId] = val;
         } else {
           apiAnswers[qId] = String(val);
         }
@@ -130,9 +147,17 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
           })),
         };
         setResult(transformed);
+      } else {
+        const errData = await r.json().catch(() => ({}));
+        if (r.status === 409) {
+          alert('This quiz has already been submitted. No retakes are allowed.');
+        } else {
+          alert(`Submission error: ${(errData as any).error ?? r.statusText}`);
+        }
       }
     } catch (e) {
       console.error('Submit failed:', e);
+      alert('A network error occurred. Please check your connection and try again.');
     } finally {
       setSubmit(false);
     }
@@ -142,7 +167,24 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     setAnswers((prev) => ({ ...prev, [qId]: val }));
   }
 
+  // Count properly answered questions (exclude empty multi-correct arrays)
+  const answeredCount = quiz.questions.filter(qst => {
+    const ans = answers[qst.id];
+    if (ans === undefined) return false;
+    if (Array.isArray(ans)) return ans.length > 0;
+    return String(ans).trim() !== '';
+  }).length;
+
   const isLast = current === total - 1;
+
+  // Timer display helper
+  function fmtTime(sec: number) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
 
   // Results screen
   if (result) {
@@ -226,8 +268,19 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
           </div>
         </div>
         <div className="text-right">
-          <Countdown to={quiz.availableTo} />
-          <p className="text-xs text-slate-500">time remaining</p>
+          {timeLeft !== null ? (
+            <>
+              <span className={`font-mono text-sm font-bold ${timeLeft <= 300 ? 'text-red-400 animate-pulse' : 'text-amber-400'}`}>
+                {timeUp ? "Time's up!" : fmtTime(timeLeft)}
+              </span>
+              <p className="text-xs text-slate-500">time remaining</p>
+            </>
+          ) : (
+            <>
+              <Countdown to={quiz.availableTo} />
+              <p className="text-xs text-slate-500">until close</p>
+            </>
+          )}
         </div>
       </div>
 
@@ -368,7 +421,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full space-y-4">
             <h3 className="text-slate-100 font-bold text-lg">Submit Quiz?</h3>
             <p className="text-slate-400 text-sm">
-              You have answered {Object.keys(answers).length} of {total} questions.
+              You have answered {answeredCount} of {total} questions.
               This cannot be undone.
             </p>
             <div className="flex gap-3">
@@ -719,7 +772,7 @@ function StudentQuizzesView() {
         const data = await r.json() as {
           quizzes: {
             quizId: string; courseId: string; title: string; description?: string;
-            availableFrom: string; availableTo: string;
+            availableFrom: string; availableTo: string; timeLimitMinutes?: number;
             questions: { id: string; type: string; text: string; imageUrl?: string; options?: string[]; isMultiCorrect?: boolean; points: number; explanation?: string }[];
             submitted: boolean; score?: number; maxScore?: number; submittedAt?: string; isOpen: boolean;
           }[]
@@ -747,6 +800,7 @@ function StudentQuizzesView() {
             description: q.description,
             availableFrom: q.availableFrom,
             availableTo: q.availableTo,
+            timeLimitMinutes: (q as any).timeLimitMinutes ?? null,
             status,
             totalPoints: questions.reduce((s, qst) => s + (qst.points ?? 0), 0),
             questions,

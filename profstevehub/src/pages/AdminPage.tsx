@@ -1068,6 +1068,7 @@ interface QuizDraft {
   description: string;
   availableFrom: string;
   availableTo: string;
+  timeLimitMinutes?: number | null;
   published: boolean;
   questions: QuizQuestionDraft[];
 }
@@ -1079,26 +1080,32 @@ interface QuizListItem {
   published: boolean;
   availableFrom: string;
   availableTo: string;
+  timeLimitMinutes?: number | null;
   questionCount: number;
   submissionCount: number;
   courseId: string;
-  questions?: any[]; // full question objects from API (including correctAnswer)
+  questions?: any[];
 }
 
 async function uploadImage(file: File): Promise<string> {
-  const data = await new Promise<string>((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve((reader.result as string).split(',')[1]);
-    reader.readAsDataURL(file);
-  });
-  const r = await fetch('/api/instructor/upload-image', {
+  // Step 1: Get a short-lived SAS write URL + long-lived SAS read URL from the API
+  const r1 = await fetch('/api/instructor/get-upload-url', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filename: file.name, contentType: file.type, data }),
+    body: JSON.stringify({ container: 'quiz-images', fileName: file.name, mimeType: file.type }),
   });
-  const result = await r.json();
-  if (!r.ok || !result.url) throw new Error(result.error ?? 'Upload failed');
-  return result.url;
+  const j1 = await r1.json();
+  if (!r1.ok || !j1.uploadUrl) throw new Error(j1.error ?? 'Could not get upload URL');
+
+  // Step 2: PUT the raw file directly to Azure Blob (same as resource uploads)
+  const r2 = await fetch(j1.uploadUrl, {
+    method: 'PUT',
+    headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type },
+    body: file,
+  });
+  if (!r2.ok) throw new Error(`Blob upload failed: ${r2.status}`);
+
+  return j1.downloadUrl as string;
 }
 
 function emptyQuestion(): QuizQuestionDraft {
@@ -1121,6 +1128,7 @@ function emptyDraft(): QuizDraft {
     description: '',
     availableFrom: '',
     availableTo: '',
+    timeLimitMinutes: null,
     published: false,
     questions: [emptyQuestion()],
   };
@@ -1153,6 +1161,7 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
       description: initial.description ?? '',
       availableFrom: initial.availableFrom,
       availableTo: initial.availableTo,
+      timeLimitMinutes: initial.timeLimitMinutes ?? null,
       published: initial.published,
       questions: questions.length > 0 ? questions : [emptyQuestion()],
     };
@@ -1276,15 +1285,29 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
           </div>
         </div>
 
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={draft.published}
-            onChange={(e) => setField('published', e.target.checked)}
-            className="w-4 h-4 rounded border-slate-600 bg-slate-700 accent-blue-500"
-          />
-          <span className="text-sm text-slate-300">Publish immediately</span>
-        </label>
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex-1 min-w-[160px]">
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Time Limit <span className="text-slate-600 normal-case font-normal">(minutes, optional)</span></label>
+            <input
+              type="number"
+              min={1}
+              max={360}
+              placeholder="No limit"
+              value={draft.timeLimitMinutes ?? ''}
+              onChange={(e) => setField('timeLimitMinutes', e.target.value ? parseInt(e.target.value, 10) : null)}
+              className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <label className="flex items-center gap-3 cursor-pointer mt-5">
+            <input
+              type="checkbox"
+              checked={draft.published}
+              onChange={(e) => setField('published', e.target.checked)}
+              className="w-4 h-4 rounded border-slate-600 bg-slate-700 accent-blue-500"
+            />
+            <span className="text-sm text-slate-300">Publish immediately</span>
+          </label>
+        </div>
       </div>
 
       {/* Questions */}
@@ -1503,6 +1526,88 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
   );
 }
 
+// ── QuizResultsPanel ──────────────────────────────────────────────────────────
+function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: string }) {
+  const [open, setOpen]     = useState(false);
+  const [loading, setLoad]  = useState(false);
+  const [subs, setSubs]     = useState<any[] | null>(null);
+
+  async function load() {
+    if (subs !== null) return; // already loaded
+    setLoad(true);
+    try {
+      const r = await fetch(`/api/instructor/quiz-submissions?quizId=${quizId}&courseId=${courseId}`);
+      if (r.ok) { const d = await r.json(); setSubs(d.submissions ?? []); }
+    } catch { /* ignore */ }
+    finally { setLoad(false); }
+  }
+
+  function toggle() {
+    if (!open) load();
+    setOpen(o => !o);
+  }
+
+  const submitted = subs ? subs.filter(s => s.submitted) : [];
+  const notSubmitted = subs ? subs.filter(s => !s.submitted) : [];
+
+  return (
+    <div className="border border-slate-700/60 rounded-xl overflow-hidden">
+      <button
+        onClick={toggle}
+        className="w-full flex items-center justify-between px-4 py-2.5 text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-700/30 transition-colors"
+      >
+        <span className="flex items-center gap-1.5">
+          <span>📊</span>
+          {subs === null ? 'View Submissions' : `${submitted.length} submitted${notSubmitted.length > 0 ? ` · ${notSubmitted.length} not yet` : ''}`}
+        </span>
+        <span>{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div className="bg-slate-900/50 px-4 pb-3 space-y-1 max-h-64 overflow-y-auto">
+          {loading && <p className="text-xs text-slate-500 py-2">Loading…</p>}
+          {subs !== null && subs.length === 0 && (
+            <p className="text-xs text-slate-500 py-2">No students enrolled in this course.</p>
+          )}
+          {subs !== null && subs.length > 0 && (
+            <table className="w-full text-xs mt-1">
+              <thead>
+                <tr className="text-slate-500 border-b border-slate-700">
+                  <th className="text-left py-1.5 font-semibold">Student</th>
+                  <th className="text-center py-1.5 font-semibold">Score</th>
+                  <th className="text-center py-1.5 font-semibold">%</th>
+                  <th className="text-center py-1.5 font-semibold">Submitted</th>
+                </tr>
+              </thead>
+              <tbody>
+                {subs.map((s) => (
+                  <tr key={s.email} className="border-b border-slate-800 last:border-0">
+                    <td className="py-1.5 text-slate-300">{s.firstName} {s.lastName}</td>
+                    <td className="py-1.5 text-center">
+                      {s.submitted ? `${s.score}/${s.maxScore}` : <span className="text-slate-600">—</span>}
+                    </td>
+                    <td className="py-1.5 text-center">
+                      {s.submitted ? (
+                        <span className={`font-semibold ${s.score / s.maxScore >= 0.7 ? 'text-emerald-400' : 'text-red-400'}`}>
+                          {Math.round((s.score / s.maxScore) * 100)}%
+                        </span>
+                      ) : <span className="text-slate-600">—</span>}
+                    </td>
+                    <td className="py-1.5 text-center">
+                      {s.submitted
+                        ? <span className="text-emerald-400">✓ {new Date(s.submittedAt).toLocaleDateString()}</span>
+                        : <span className="text-slate-500">Pending</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function QuizzesTab() {
   const [course, setCourse]       = useState<'all' | string>('all');
   const [quizzes, setQuizzes]     = useState<QuizListItem[]>([]);
@@ -1646,10 +1751,11 @@ function QuizzesTab() {
                   </button>
                 </div>
               </div>
-              {/* Results placeholder */}
-              <div className="bg-slate-900 rounded-xl px-4 py-3 text-xs text-slate-500 italic border border-slate-700/50">
-                📊 Quiz results endpoint coming soon — submission data will appear here.
-              </div>
+              {/* Quiz Results — lazy-loaded when expanded */}
+              <QuizResultsPanel
+                quizId={(q as any).quizId ?? q.id}
+                courseId={(q as any).courseId ?? ''}
+              />
             </div>
           ))}
         </div>
