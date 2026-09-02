@@ -3,7 +3,7 @@ import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
 import { getSessionUser } from '../lib/auth';
 
 const CONTAINER = 'resources';
-const CONN_STR  = process.env.AZURE_STORAGE_CONNECTION_STRING!;
+const CONN_STR  = process.env.STORAGE_CONNECTION_STRING!;
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
