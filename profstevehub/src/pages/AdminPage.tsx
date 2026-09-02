@@ -1474,6 +1474,7 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
                   placeholder="Expected answer text"
                   className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
+                <p className="mt-1 text-xs text-slate-600">Tip: use <span className="text-slate-500 font-mono">|</span> to accept multiple answers — e.g. <span className="text-slate-500 font-mono">NAT | Network Address Translation</span>. Punctuation and capitalisation are ignored automatically.</p>
               </div>
             )}
 
@@ -1531,9 +1532,10 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
   const [open, setOpen]     = useState(false);
   const [loading, setLoad]  = useState(false);
   const [subs, setSubs]     = useState<any[] | null>(null);
+  const [reviewing, setReviewing] = useState<string | null>(null); // email being reviewed
 
   async function load() {
-    if (subs !== null) return; // already loaded
+    if (subs !== null) return;
     setLoad(true);
     try {
       const r = await fetch(`/api/instructor/quiz-submissions?quizId=${quizId}&courseId=${courseId}`);
@@ -1547,7 +1549,28 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
     setOpen(o => !o);
   }
 
+  async function gradeAnswer(email: string, questionId: string, correct: boolean) {
+    const r = await fetch('/api/instructor/grade-answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quizId, email, questionId, correct }),
+    });
+    if (r.ok) {
+      const data = await r.json();
+      // Update local subs state with the new score/pendingGrade
+      setSubs(prev => prev ? prev.map(s => {
+        if (s.email !== email) return s;
+        const updatedResults = { ...s.results };
+        if (updatedResults[questionId]) {
+          updatedResults[questionId] = { ...updatedResults[questionId], correct, pendingManualGrade: false, pointsEarned: correct ? updatedResults[questionId].pointsMax : 0, manuallyGraded: true };
+        }
+        return { ...s, score: data.score, pendingGrade: data.pendingGrade, results: updatedResults };
+      }) : prev);
+    }
+  }
+
   const submitted = subs ? subs.filter(s => s.submitted) : [];
+  const pending   = submitted.filter(s => s.pendingGrade);
   const notSubmitted = subs ? subs.filter(s => !s.submitted) : [];
 
   return (
@@ -1558,49 +1581,87 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
       >
         <span className="flex items-center gap-1.5">
           <span>📊</span>
-          {subs === null ? 'View Submissions' : `${submitted.length} submitted${notSubmitted.length > 0 ? ` · ${notSubmitted.length} not yet` : ''}`}
+          {subs === null ? 'View Submissions' : (
+            <>
+              {submitted.length} submitted{notSubmitted.length > 0 ? ` · ${notSubmitted.length} pending` : ''}
+              {pending.length > 0 && <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">⚠️ {pending.length} need grading</span>}
+            </>
+          )}
         </span>
         <span>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div className="bg-slate-900/50 px-4 pb-3 space-y-1 max-h-64 overflow-y-auto">
+        <div className="bg-slate-900/50 px-4 pb-3 space-y-1 max-h-96 overflow-y-auto">
           {loading && <p className="text-xs text-slate-500 py-2">Loading…</p>}
-          {subs !== null && subs.length === 0 && (
-            <p className="text-xs text-slate-500 py-2">No students enrolled in this course.</p>
-          )}
+          {subs !== null && subs.length === 0 && <p className="text-xs text-slate-500 py-2">No students enrolled.</p>}
           {subs !== null && subs.length > 0 && (
-            <table className="w-full text-xs mt-1">
-              <thead>
-                <tr className="text-slate-500 border-b border-slate-700">
-                  <th className="text-left py-1.5 font-semibold">Student</th>
-                  <th className="text-center py-1.5 font-semibold">Score</th>
-                  <th className="text-center py-1.5 font-semibold">%</th>
-                  <th className="text-center py-1.5 font-semibold">Submitted</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subs.map((s) => (
-                  <tr key={s.email} className="border-b border-slate-800 last:border-0">
-                    <td className="py-1.5 text-slate-300">{s.firstName} {s.lastName}</td>
-                    <td className="py-1.5 text-center">
-                      {s.submitted ? `${s.score}/${s.maxScore}` : <span className="text-slate-600">—</span>}
-                    </td>
-                    <td className="py-1.5 text-center">
-                      {s.submitted ? (
+            <div className="space-y-1 mt-1">
+              {subs.map((s) => (
+                <div key={s.email} className="border border-slate-800 rounded-lg overflow-hidden">
+                  {/* Summary row */}
+                  <div className="flex items-center gap-2 px-3 py-2 text-xs">
+                    <span className="text-slate-300 font-medium flex-1">{s.firstName} {s.lastName}</span>
+                    {s.submitted ? (
+                      <>
+                        <span className="text-blue-400 font-semibold">{s.score}/{s.maxScore}</span>
                         <span className={`font-semibold ${s.score / s.maxScore >= 0.7 ? 'text-emerald-400' : 'text-red-400'}`}>
-                          {Math.round((s.score / s.maxScore) * 100)}%
+                          ({Math.round((s.score / s.maxScore) * 100)}%)
                         </span>
-                      ) : <span className="text-slate-600">—</span>}
-                    </td>
-                    <td className="py-1.5 text-center">
-                      {s.submitted
-                        ? <span className="text-emerald-400">✓ {new Date(s.submittedAt).toLocaleDateString()}</span>
-                        : <span className="text-slate-500">Pending</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <span className="text-slate-500">{new Date(s.submittedAt).toLocaleDateString()}</span>
+                        {s.pendingGrade && (
+                          <button
+                            onClick={() => setReviewing(reviewing === s.email ? null : s.email)}
+                            className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 hover:bg-amber-500/30 transition-colors"
+                          >
+                            ⚠️ Review
+                          </button>
+                        )}
+                        {!s.pendingGrade && Object.values(s.results ?? {}).some((r: any) => r.type === 'text_input') && (
+                          <button
+                            onClick={() => setReviewing(reviewing === s.email ? null : s.email)}
+                            className="px-2 py-0.5 rounded-full bg-slate-700 text-slate-400 border border-slate-600 hover:bg-slate-600 transition-colors"
+                          >
+                            📋 Answers
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-slate-600">Not submitted</span>
+                    )}
+                  </div>
+
+                  {/* Text answer review panel */}
+                  {reviewing === s.email && s.submitted && (
+                    <div className="border-t border-slate-700/50 bg-slate-800/50 px-3 pb-2 space-y-2 pt-2">
+                      {Object.entries(s.results ?? {})
+                        .filter(([, r]: [string, any]) => r.type === 'text_input' || r.type === 'text-input')
+                        .map(([qId, r]: [string, any]) => (
+                          <div key={qId} className={`rounded-lg p-2 text-xs border ${r.pendingManualGrade ? 'border-amber-500/30 bg-amber-900/10' : r.correct ? 'border-emerald-700/30 bg-emerald-900/10' : 'border-red-700/30 bg-red-900/10'}`}>
+                            <p className="text-slate-400 font-medium mb-1">{r.questionText}</p>
+                            <p className="text-slate-300">Student: <span className="font-mono">{String(r.studentAnswer || '(blank)')}</span></p>
+                            <p className="text-slate-500">Expected: <span className="font-mono text-emerald-400">{String(r.correctAnswer ?? '')}</span></p>
+                            {r.pendingManualGrade && (
+                              <div className="flex gap-2 mt-1.5">
+                                <button
+                                  onClick={() => gradeAnswer(s.email, qId, true)}
+                                  className="flex-1 py-1 rounded-lg bg-emerald-600/30 text-emerald-400 hover:bg-emerald-600/50 border border-emerald-600/40 transition-colors font-semibold"
+                                >✓ Mark Correct</button>
+                                <button
+                                  onClick={() => gradeAnswer(s.email, qId, false)}
+                                  className="flex-1 py-1 rounded-lg bg-red-900/30 text-red-400 hover:bg-red-900/50 border border-red-700/40 transition-colors font-semibold"
+                                >✗ Mark Incorrect</button>
+                              </div>
+                            )}
+                            {!r.pendingManualGrade && (
+                              <p className="mt-1 text-slate-500">{r.manuallyGraded ? '(manually graded)' : ''} {r.correct ? '✓ Correct' : '✗ Incorrect'} — {r.pointsEarned}/{r.pointsMax} pts</p>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}

@@ -32,7 +32,7 @@ interface Quiz {
   availableTo: string;
   totalPoints: number;
   questions: QuizQuestion[];
-  submission?: { score: number; maxScore: number; submittedAt: string };
+  submission?: { score: number; maxScore: number; submittedAt: string; pendingGrade?: boolean };
   timeLimitMinutes?: number | null;
 }
 
@@ -474,15 +474,7 @@ function QuizCard({ quiz, onOpen }: { quiz: Quiz; onOpen: () => void }) {
       )}
 
       {quiz.status === 'submitted' && quiz.submission && (
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl px-3 py-2 flex items-center justify-between">
-          <span className="text-xs text-blue-400 font-medium">Score</span>
-          <span className="text-blue-300 font-bold text-sm">
-            {quiz.submission.score}/{quiz.submission.maxScore}
-            <span className="text-blue-500 font-normal text-xs ml-1">
-              ({Math.round((quiz.submission.score / quiz.submission.maxScore) * 100)}%)
-            </span>
-          </span>
-        </div>
+        <SubmittedQuizReport quiz={quiz} />
       )}
 
       {quiz.status === 'open' && (
@@ -492,6 +484,92 @@ function QuizCard({ quiz, onOpen }: { quiz: Quiz; onOpen: () => void }) {
         >
           Start Quiz <ChevronRight className="w-4 h-4" />
         </button>
+      )}
+    </div>
+  );
+}
+
+// ── Submitted Quiz Report ─────────────────────────────────────────────────────
+function SubmittedQuizReport({ quiz }: { quiz: Quiz }) {
+  const sub = quiz.submission!;
+  const [expanded, setExpanded] = useState(false);
+  const [loading, setLoading]   = useState(false);
+  const [report, setReport]     = useState<any>(null);
+
+  async function loadReport() {
+    if (report) return;
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/student/quiz-result?quizId=${quiz.id}`);
+      if (r.ok) setReport(await r.json());
+    } catch { /* ignore */ } finally { setLoading(false); }
+  }
+
+  function toggle() {
+    if (!expanded) loadReport();
+    setExpanded(e => !e);
+  }
+
+  const isPending = sub.pendingGrade ?? false;
+  const pct = Math.round((sub.score / sub.maxScore) * 100);
+
+  return (
+    <div className="space-y-2">
+      {/* Score row */}
+      <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl px-3 py-2 flex items-center justify-between">
+        <span className="text-xs text-blue-400 font-medium flex items-center gap-1.5">
+          Score
+          {isPending && <span className="text-xs text-amber-400 font-normal">(partial — pending review)</span>}
+        </span>
+        <span className="text-blue-300 font-bold text-sm">
+          {sub.score}/{sub.maxScore}
+          <span className="text-blue-500 font-normal text-xs ml-1">({pct}%)</span>
+        </span>
+      </div>
+
+      {/* View Report button */}
+      <button
+        onClick={toggle}
+        className="w-full text-xs text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 py-1.5 rounded-lg hover:bg-slate-700/30 transition-colors"
+      >
+        📋 {expanded ? 'Hide Report' : 'View Report'}
+      </button>
+
+      {/* Report panel */}
+      {expanded && (
+        <div className="bg-slate-900/60 border border-slate-700/50 rounded-xl p-3 space-y-2">
+          {loading && <p className="text-xs text-slate-500 text-center">Loading…</p>}
+          {!loading && isPending && (
+            <div className="text-center space-y-1 py-2">
+              <p className="text-amber-400 text-sm">⏳ Awaiting Instructor Review</p>
+              <p className="text-slate-400 text-xs">Your text answers are being reviewed. Full results will appear once grading is complete.</p>
+            </div>
+          )}
+          {!loading && report && !report.pendingGrade && (
+            <div className="space-y-2">
+              {Object.entries(report.results as Record<string, any>).map(([qId, r]: [string, any]) => (
+                <div key={qId} className={`rounded-lg p-2.5 border text-xs ${r.correct ? 'bg-emerald-900/20 border-emerald-700/40' : 'bg-red-900/20 border-red-700/40'}`}>
+                  <div className="flex items-start gap-2">
+                    <span className={`text-base mt-0.5 shrink-0 ${r.correct ? 'text-emerald-400' : 'text-red-400'}`}>{r.correct ? '✓' : '✗'}</span>
+                    <div className="flex-1 space-y-1 min-w-0">
+                      <p className="text-slate-200 font-medium leading-snug">{r.questionText}</p>
+                      <p className="text-slate-400">
+                        Your answer: <span className={`font-medium ${r.correct ? 'text-emerald-300' : 'text-red-300'}`}>{String(r.studentAnswer ?? '—')}</span>
+                      </p>
+                      {!r.correct && (
+                        <p className="text-slate-400">
+                          Correct answer: <span className="font-medium text-emerald-300">{String(r.correctAnswer ?? '')}</span>
+                        </p>
+                      )}
+                      {r.explanation && <p className="text-slate-500 italic">{r.explanation}</p>}
+                    </div>
+                    <span className="text-slate-500 shrink-0">{r.pointsEarned}/{r.pointsMax}pt</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
@@ -804,7 +882,7 @@ function StudentQuizzesView() {
             status,
             totalPoints: questions.reduce((s, qst) => s + (qst.points ?? 0), 0),
             questions,
-            submission: q.submitted ? { score: q.score ?? 0, maxScore: q.maxScore ?? 0, submittedAt: q.submittedAt ?? '' } : undefined,
+            submission: q.submitted ? { score: q.score ?? 0, maxScore: q.maxScore ?? 0, submittedAt: q.submittedAt ?? '', pendingGrade: (q as any).pendingGrade ?? false } : undefined,
           };
         });
         setQuizzes(transformed);

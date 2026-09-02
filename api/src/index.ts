@@ -35,6 +35,8 @@ import './functions/student-change-password';
 import './functions/student-grades';
 import './functions/student-quizzes';
 import './functions/student-submit-quiz';
+import './functions/student-quiz-result';
+import './functions/instructor-grade-answer';
 import './functions/student-assignments';
 import './functions/student-submit-assignment';
 import './functions/instructor-wipe-student-data';

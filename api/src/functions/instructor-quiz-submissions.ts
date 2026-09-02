@@ -41,7 +41,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
       const s = subsMap[email];
       let answers: Record<string, any> = {};
+      let results: Record<string, any> = {};
       try { answers = JSON.parse((s as any)?.answersJson ?? '{}'); } catch { /* ignore */ }
+      try { results = JSON.parse((s as any)?.resultsJson ?? '{}'); } catch { /* ignore */ }
 
       return {
         email, firstName, lastName,
@@ -49,7 +51,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         score:       s ? ((s as any).score    ?? 0)  : null,
         maxScore:    s ? ((s as any).maxScore  ?? 0)  : null,
         submittedAt: s ? ((s as any).submittedAt ?? '') : null,
+        pendingGrade: s ? ((s as any).pendingGrade ?? false) : false,
         answers,
+        results,
       };
     }));
 

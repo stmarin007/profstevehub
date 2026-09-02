@@ -37,13 +37,14 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         const quizId = q.rowKey as string;
 
         // Check submission
-        let submitted = false; let score: number | undefined; let maxScore: number | undefined; let submittedAt: string | undefined;
+        let submitted = false; let score: number | undefined; let maxScore: number | undefined; let submittedAt: string | undefined; let pendingGrade = false;
         try {
-          const sub = await quizSubmissionsTable().getEntity<{ score: number; maxScore: number; submittedAt: string }>(email, quizId);
+          const sub = await quizSubmissionsTable().getEntity<{ score: number; maxScore: number; submittedAt: string; pendingGrade?: boolean }>(email, quizId);
           submitted = true;
           score = sub.score;
           maxScore = sub.maxScore;
           submittedAt = sub.submittedAt;
+          pendingGrade = sub.pendingGrade ?? false;
         } catch { /* not submitted */ }
 
         let questions: Question[] = [];
@@ -62,6 +63,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           score,
           maxScore,
           submittedAt,
+          pendingGrade,
           isOpen: (q as any).availableFrom <= now && now <= (q as any).availableTo,
         });
       }

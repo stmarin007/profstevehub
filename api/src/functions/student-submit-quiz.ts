@@ -4,15 +4,21 @@ import { getSessionUser } from '../lib/auth';
 
 interface Question {
   id: string;
-  type: string; // 'multiple_choice' | 'true_false' | 'text_input' (underscores) — or legacy hyphens
-  correctAnswer: string | number | number[]; // index for MC/TF, string for text, array for multi-correct
+  text: string;
+  type: string;
+  correctAnswer: string | number | number[];
   points: number;
   explanation?: string;
 }
 
+// ── Text normalizer ───────────────────────────────────────────────────────────
+// Strips punctuation, normalises whitespace, lowercases — handles "NAT." === "NAT"
+function normalizeText(str: string): string {
+  return str.trim().toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 function normalizeType(t: string): string {
-  // Normalize both hyphen and underscore variants
-  return t.replace(/-/g, '_'); // 'multiple-choice' → 'multiple_choice'
+  return t.replace(/-/g, '_');
 }
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
@@ -33,83 +39,98 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     // Fetch quiz
     let quizEntity: any;
-    try {
-      quizEntity = await quizzesTable().getEntity(courseId, quizId);
-    } catch {
-      return { status: 404, jsonBody: { error: 'Quiz not found' } };
-    }
+    try { quizEntity = await quizzesTable().getEntity(courseId, quizId); }
+    catch { return { status: 404, jsonBody: { error: 'Quiz not found' } }; }
 
     // Check time window
     const now = new Date().toISOString();
-    if (quizEntity.availableFrom && now < quizEntity.availableFrom) {
-      return { status: 403, jsonBody: { error: 'Quiz not yet available' } };
-    }
-    if (quizEntity.availableTo && now > quizEntity.availableTo) {
-      return { status: 403, jsonBody: { error: 'Quiz window has closed' } };
-    }
+    if (quizEntity.availableFrom && now < quizEntity.availableFrom) return { status: 403, jsonBody: { error: 'Quiz not yet available' } };
+    if (quizEntity.availableTo   && now > quizEntity.availableTo)   return { status: 403, jsonBody: { error: 'Quiz window has closed' } };
 
     const questions: Question[] = JSON.parse(quizEntity.questionsJson ?? '[]');
 
-    // ── Grade ────────────────────────────────────────────────────────────────
+    // ── Grade ─────────────────────────────────────────────────────────────────
     let score = 0;
     let maxScore = 0;
+    let hasPendingGrade = false;
+
     const results: Record<string, {
-      correct: boolean; correctAnswer: string | number | number[];
-      explanation?: string; type: string; pointsEarned: number; pointsMax: number;
+      questionText: string; type: string;
+      correct: boolean; pendingManualGrade: boolean;
+      studentAnswer: string | number | number[];
+      correctAnswer: string | number | number[];
+      explanation?: string; pointsEarned: number; pointsMax: number;
     }> = {};
 
     for (const q of questions) {
       maxScore += q.points;
       const type = normalizeType(q.type);
       let correct = false;
+      let pendingManualGrade = false;
 
       if (type === 'multiple_choice' || type === 'true_false') {
         const ca = q.correctAnswer;
         const rawAnswer = answers[q.id];
         if (Array.isArray(ca)) {
-          // Multi-correct: student's selection must include all correct options and no wrong ones
           const studentSelections: number[] = Array.isArray(rawAnswer)
             ? rawAnswer.map(Number)
             : String(rawAnswer ?? '').split(',').map(Number).filter(n => !isNaN(n));
-          const correctSet = new Set(ca.map(Number));
-          const studentSet = new Set(studentSelections);
-          correct = studentSet.size === correctSet.size &&
-                    [...correctSet].every(c => studentSet.has(c));
+          const correctSet  = new Set(ca.map(Number));
+          const studentSet  = new Set(studentSelections);
+          correct = studentSet.size === correctSet.size && [...correctSet].every(c => studentSet.has(c));
         } else {
           const studentIdx = parseInt(String(rawAnswer ?? ''), 10);
           if (!isNaN(studentIdx)) correct = studentIdx === Number(ca);
         }
       } else if (type === 'text_input' || type === 'text-input') {
-        // Auto-grade: case-insensitive, trimmed comparison
-        const studentText = String(answers[q.id] ?? '').trim().toLowerCase();
-        const correctText = String(q.correctAnswer ?? '').trim().toLowerCase();
-        correct = studentText === correctText;
+        const studentNorm = normalizeText(String(answers[q.id] ?? ''));
+        // Accept pipe-separated alternatives: "NAT | Network Address Translation"
+        const acceptedAnswers = String(q.correctAnswer ?? '').split('|').map(normalizeText).filter(a => a.length > 0);
+        correct = acceptedAnswers.some(ca => ca === studentNorm);
+
+        // If not auto-correct AND student actually answered → flag for manual review
+        if (!correct && studentNorm.length > 0) {
+          pendingManualGrade = true;
+          hasPendingGrade = true;
+        }
       }
 
       if (correct) score += q.points;
+
       results[q.id] = {
+        questionText: q.text ?? '',
+        type: q.type,
         correct,
+        pendingManualGrade,
+        studentAnswer: answers[q.id] ?? '',
         correctAnswer: q.correctAnswer,
         explanation: q.explanation,
-        type: q.type,
         pointsEarned: correct ? q.points : 0,
         pointsMax: q.points,
       };
     }
 
-    // Save submission
+    // Save submission (includes full resultsJson for detailed report)
     await quizSubmissionsTable().upsertEntity({
       partitionKey: user.email,
       rowKey: quizId,
       courseId,
       quizId,
       answersJson: JSON.stringify(answers),
+      resultsJson: JSON.stringify(results),
       score,
       maxScore,
+      pendingGrade: hasPendingGrade,
       submittedAt: new Date().toISOString(),
     }, 'Replace');
 
-    return { status: 200, jsonBody: { score, maxScore, results } };
+    // Return summary results to the frontend (same shape as before, + pendingGrade flag)
+    const frontendResults: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string }> = {};
+    for (const [qId, r] of Object.entries(results)) {
+      frontendResults[qId] = { correct: r.correct, correctAnswer: r.correctAnswer, explanation: r.explanation, type: r.type };
+    }
+
+    return { status: 200, jsonBody: { score, maxScore, pendingGrade: hasPendingGrade, results: frontendResults } };
   } catch (e: any) {
     return { status: 500, jsonBody: { error: e?.message } };
   }
