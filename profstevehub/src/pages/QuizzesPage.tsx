@@ -110,8 +110,11 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
   // Shuffle questions once when modal opens — answers are keyed by questionId so backend is unaffected
   const [shuffledQuestions] = useState(() => {
     const arr = [...quiz.questions];
+    // Use crypto.getRandomValues for strong randomness
     for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      const j = buf[0] % (i + 1);
       [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
@@ -291,7 +294,9 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                         <p className="text-xs text-slate-400 mt-1 italic">{qs.explanation}</p>
                       )}
                     </div>
-                    <span className="text-xs text-slate-400 shrink-0">{qs.points}pt</span>
+                    <span className={`text-xs shrink-0 font-semibold whitespace-nowrap ${isPending ? 'text-amber-400' : correct ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {isPending ? `?/${qs.points}` : correct ? `${qs.points}/${qs.points}` : `0/${qs.points}`}pt
+                    </span>
                   </div>
                 </div>
               );
