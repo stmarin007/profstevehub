@@ -15,8 +15,9 @@ interface QuizQuestion {
   imageUrl?: string;
   type: 'multiple_choice' | 'true_false' | 'text_input';
   options?: string[];
+  isMultiCorrect?: boolean;
   points: number;
-  correctAnswer?: string | number;
+  correctAnswer?: string | number | number[];
   explanation?: string;
 }
 
@@ -37,7 +38,7 @@ interface Quiz {
 interface SubmitResult {
   score: number;
   maxScore: number;
-  answers: { questionId: string; correct: boolean; selected: string | number | null; correctAnswer: string | number; explanation?: string }[];
+  answers: { questionId: string; correct: boolean; selected: string | number | number[] | null; correctAnswer: string | number | number[]; explanation?: string }[];
 }
 
 // ── Status badge ──────────────────────────────────────────────────────────────
@@ -83,7 +84,7 @@ function Countdown({ to }: { to: string }) {
 // ── Quiz Modal ─────────────────────────────────────────────────────────────────
 function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
   const [current, setCurrent]   = useState(0);
-  const [answers, setAnswers]   = useState<Record<string, string | number>>({});
+  const [answers, setAnswers]   = useState<Record<string, string | number | number[]>>({});
   const [submitting, setSubmit] = useState(false);
   const [result, setResult]     = useState<SubmitResult | null>(null);
   const [confirm, setConfirm]   = useState(false);
@@ -96,10 +97,14 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     setSubmit(true);
     setConfirm(false);
     try {
-      // Convert answers: for MC answers stored as numbers, send as string index
-      const apiAnswers: Record<string, string> = {};
+      // Pass multi-correct answers as arrays; single-choice as string indices
+      const apiAnswers: Record<string, string | number[]> = {};
       for (const [qId, val] of Object.entries(answers)) {
-        apiAnswers[qId] = String(val);
+        if (Array.isArray(val)) {
+          apiAnswers[qId] = val; // send as number[] for multi-correct
+        } else {
+          apiAnswers[qId] = String(val);
+        }
       }
       const r = await fetch('/api/student/submit-quiz', {
         method: 'POST',
@@ -107,12 +112,10 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
         body: JSON.stringify({ quizId: quiz.id, courseId: quiz.courseId, answers: apiAnswers }),
       });
       if (r.ok) {
-        // API returns: { score, maxScore, results: { [questionId]: { correct, correctAnswer, explanation, type } } }
         const data = await r.json() as {
           score: number; maxScore: number;
-          results: Record<string, { correct: boolean; correctAnswer: string; explanation?: string; type: string }>;
+          results: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string }>;
         };
-        // Transform to the SubmitResult shape the UI uses
         const transformed: SubmitResult = {
           score: data.score,
           maxScore: data.maxScore,
@@ -120,7 +123,9 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
             questionId,
             correct: res.correct,
             selected: answers[questionId] ?? null,
-            correctAnswer: (res.type === 'multiple_choice' || res.type === 'true_false') ? Number(res.correctAnswer) : res.correctAnswer,
+            correctAnswer: (res.type === 'multiple_choice' || res.type === 'true_false')
+              ? (Array.isArray(res.correctAnswer) ? res.correctAnswer : Number(res.correctAnswer))
+              : res.correctAnswer,
             explanation: res.explanation,
           })),
         };
@@ -133,7 +138,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
     }
   }
 
-  function setAnswer(qId: string, val: string | number) {
+  function setAnswer(qId: string, val: string | number | number[]) {
     setAnswers((prev) => ({ ...prev, [qId]: val }));
   }
 
@@ -254,22 +259,34 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
 
           {q.type === 'multiple_choice' && q.options && (
             <div className="space-y-2">
+              {q.isMultiCorrect && (
+                <p className="text-xs text-blue-400 font-medium">Select all that apply</p>
+              )}
               {q.options.map((opt, idx) => {
-                const selected = answers[q.id] === idx;
+                const selectedArr = Array.isArray(answers[q.id]) ? answers[q.id] as number[] : [];
+                const selected = q.isMultiCorrect ? selectedArr.includes(idx) : answers[q.id] === idx;
                 return (
                   <button
                     key={idx}
-                    onClick={() => setAnswer(q.id, idx)}
+                    onClick={() => {
+                      if (q.isMultiCorrect) {
+                        const curr = Array.isArray(answers[q.id]) ? answers[q.id] as number[] : [];
+                        const next = curr.includes(idx) ? curr.filter(i => i !== idx) : [...curr, idx];
+                        setAnswer(q.id, next);
+                      } else {
+                        setAnswer(q.id, idx);
+                      }
+                    }}
                     className={`w-full text-left px-4 py-3.5 rounded-xl border transition-all text-sm font-medium ${
                       selected
                         ? 'bg-blue-600/20 border-blue-500 text-blue-300 ring-1 ring-blue-500/40'
                         : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500 hover:bg-slate-700/60'
                     }`}
                   >
-                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold mr-3 border ${
+                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-${q.isMultiCorrect ? 'md' : 'full'} text-xs font-bold mr-3 border ${
                       selected ? 'bg-blue-500 border-blue-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-400'
                     }`}>
-                      {String.fromCharCode(65 + idx)}
+                      {q.isMultiCorrect ? (selected ? '✓' : '') : String.fromCharCode(65 + idx)}
                     </span>
                     {opt}
                   </button>
@@ -703,7 +720,7 @@ function StudentQuizzesView() {
           quizzes: {
             quizId: string; courseId: string; title: string; description?: string;
             availableFrom: string; availableTo: string;
-            questions: { id: string; type: string; text: string; imageUrl?: string; options?: string[]; points: number; explanation?: string }[];
+            questions: { id: string; type: string; text: string; imageUrl?: string; options?: string[]; isMultiCorrect?: boolean; points: number; explanation?: string }[];
             submitted: boolean; score?: number; maxScore?: number; submittedAt?: string; isOpen: boolean;
           }[]
         };
@@ -720,6 +737,7 @@ function StudentQuizzesView() {
               : qst.type === 'true_false'
                 ? 'true_false'
                 : 'text_input',
+            isMultiCorrect: qst.isMultiCorrect ?? false,
           } as QuizQuestion));
           return {
             id: q.quizId,

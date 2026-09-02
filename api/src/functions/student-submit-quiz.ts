@@ -21,7 +21,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const user = await getSessionUser(req);
     if (!user) return { status: 401, jsonBody: { error: 'Not authenticated' } };
 
-    const body = await req.json() as { quizId?: string; courseId?: string; answers?: Record<string, string> };
+    const body = await req.json() as { quizId?: string; courseId?: string; answers?: Record<string, string | number[]> };
     const { quizId, courseId, answers } = body;
     if (!quizId || !courseId || !answers) return { status: 400, jsonBody: { error: 'quizId, courseId, and answers required' } };
 
@@ -60,24 +60,28 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     for (const q of questions) {
       maxScore += q.points;
-      const rawAnswer = (answers[q.id] ?? '').trim();
       const type = normalizeType(q.type);
       let correct = false;
 
       if (type === 'multiple_choice' || type === 'true_false') {
-        const studentIdx = parseInt(rawAnswer, 10);
-        if (!isNaN(studentIdx)) {
-          const ca = q.correctAnswer;
-          if (Array.isArray(ca)) {
-            // Multi-correct: student gets credit if they picked any correct answer
-            correct = ca.map(Number).includes(studentIdx);
-          } else {
-            correct = studentIdx === Number(ca);
-          }
+        const ca = q.correctAnswer;
+        const rawAnswer = answers[q.id];
+        if (Array.isArray(ca)) {
+          // Multi-correct: student's selection must include all correct options and no wrong ones
+          const studentSelections: number[] = Array.isArray(rawAnswer)
+            ? rawAnswer.map(Number)
+            : String(rawAnswer ?? '').split(',').map(Number).filter(n => !isNaN(n));
+          const correctSet = new Set(ca.map(Number));
+          const studentSet = new Set(studentSelections);
+          correct = studentSet.size === correctSet.size &&
+                    [...correctSet].every(c => studentSet.has(c));
+        } else {
+          const studentIdx = parseInt(String(rawAnswer ?? ''), 10);
+          if (!isNaN(studentIdx)) correct = studentIdx === Number(ca);
         }
       } else if (type === 'text_input' || type === 'text-input') {
         // Auto-grade: case-insensitive, trimmed comparison
-        const studentText = rawAnswer.toLowerCase();
+        const studentText = String(answers[q.id] ?? '').trim().toLowerCase();
         const correctText = String(q.correctAnswer ?? '').trim().toLowerCase();
         correct = studentText === correctText;
       }

@@ -8,9 +8,12 @@ interface Question {
 }
 
 function stripCorrectAnswer(q: Question) {
-  const { correctAnswer: _c, explanation: _e, ...rest } = q;
-  void _c; void _e;
-  return rest;
+  const { correctAnswer, explanation, ...rest } = q;
+  void explanation;
+  return {
+    ...rest,
+    isMultiCorrect: Array.isArray(correctAnswer), // tell UI to show checkboxes, without revealing which are correct
+  };
 }
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {

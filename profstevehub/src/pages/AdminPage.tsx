@@ -1075,12 +1075,14 @@ interface QuizDraft {
 interface QuizListItem {
   id: string;
   title: string;
+  description?: string;
   published: boolean;
   availableFrom: string;
   availableTo: string;
   questionCount: number;
   submissionCount: number;
   courseId: string;
+  questions?: any[]; // full question objects from API (including correctAnswer)
 }
 
 async function uploadImage(file: File): Promise<string> {
@@ -1095,6 +1097,7 @@ async function uploadImage(file: File): Promise<string> {
     body: JSON.stringify({ filename: file.name, contentType: file.type, data }),
   });
   const result = await r.json();
+  if (!r.ok || !result.url) throw new Error(result.error ?? 'Upload failed');
   return result.url;
 }
 
@@ -1123,8 +1126,37 @@ function emptyDraft(): QuizDraft {
   };
 }
 
-function QuizBuilder({ course, initial: _initial, onBack }: { course: string; initial?: QuizListItem; onBack: () => void }) {
-  const [draft, setDraft]         = useState<QuizDraft>(emptyDraft());
+function QuizBuilder({ course, initial, onBack }: { course: string; initial?: QuizListItem; onBack: () => void }) {
+  const [draft, setDraft] = useState<QuizDraft>(() => {
+    if (!initial) return emptyDraft();
+    // Pre-populate from existing quiz data
+    const questions: QuizQuestionDraft[] = (initial.questions ?? []).map((q: any) => {
+      const type: QuestionType = (q.type ?? 'multiple_choice').replace(/-/g, '_') as QuestionType;
+      const ca = q.correctAnswer;
+      return {
+        id: q.id ?? `q-${Date.now()}-${Math.random()}`,
+        text: q.text ?? '',
+        imageUrl: q.imageUrl,
+        type,
+        options: q.options ?? ['', '', '', ''],
+        correctOptionIndex: Array.isArray(ca) ? (ca[0] ?? 0) : (typeof ca === 'number' ? ca : 0),
+        correctOptionIndices: Array.isArray(ca) ? ca : [],
+        correctText: typeof ca === 'string' ? ca : '',
+        points: q.points ?? 1,
+        explanation: q.explanation ?? '',
+      };
+    });
+    const qid = (initial as any).quizId ?? initial.id;
+    return {
+      id: qid,
+      title: initial.title,
+      description: initial.description ?? '',
+      availableFrom: initial.availableFrom,
+      availableTo: initial.availableTo,
+      published: initial.published,
+      questions: questions.length > 0 ? questions : [emptyQuestion()],
+    };
+  });
   const [saving, setSaving]       = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
 
@@ -1167,6 +1199,7 @@ function QuizBuilder({ course, initial: _initial, onBack }: { course: string; in
     try {
       const payload = {
         ...draft,
+        quizId: draft.id,   // explicit quizId → API updates existing quiz when present
         courseId: course,
         published: publish,
         questions: draft.questions.map((q) => ({
