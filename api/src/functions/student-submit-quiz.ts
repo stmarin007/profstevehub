@@ -6,6 +6,7 @@ interface Question {
   id: string;
   text: string;
   type: string;
+  options?: string[];
   correctAnswer: string | number | number[];
   points: number;
   explanation?: string;
@@ -19,6 +20,26 @@ function normalizeText(str: string): string {
 
 function normalizeType(t: string): string {
   return t.replace(/-/g, '_');
+}
+
+// Resolve correct answer to human-readable text using full question data (server has options)
+function resolveAnswerText(q: Question): string {
+  const type = normalizeType(q.type);
+  const opts = q.options ?? [];
+  if (type === 'true_false') {
+    const idx = Number(q.correctAnswer);
+    return idx === 0 ? 'True' : 'False';
+  }
+  if (type === 'multiple_choice') {
+    const ca = q.correctAnswer;
+    if (Array.isArray(ca)) {
+      return ca.map(idx => opts[Number(idx)] ?? `Option ${idx}`).join(', ');
+    }
+    const idx = Number(ca);
+    return opts[idx] ?? String(ca);
+  }
+  // text_input: return first pipe-separated alternative only
+  return String(q.correctAnswer).split('|')[0].trim();
 }
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
@@ -59,6 +80,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       correct: boolean; pendingManualGrade: boolean;
       studentAnswer: string | number | number[];
       correctAnswer: string | number | number[];
+      correctAnswerText: string;
       explanation?: string; pointsEarned: number; pointsMax: number;
     }> = {};
 
@@ -104,6 +126,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         pendingManualGrade,
         studentAnswer: answers[q.id] ?? '',
         correctAnswer: q.correctAnswer,
+        correctAnswerText: resolveAnswerText(q),
         explanation: q.explanation,
         pointsEarned: correct ? q.points : 0,
         pointsMax: q.points,
@@ -124,10 +147,10 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       submittedAt: new Date().toISOString(),
     }, 'Replace');
 
-    // Return summary results to the frontend (same shape as before, + pendingGrade flag)
-    const frontendResults: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string; pendingManualGrade: boolean }> = {};
+    // Return summary results to the frontend
+    const frontendResults: Record<string, { correct: boolean; correctAnswer: string | number | number[]; correctAnswerText: string; explanation?: string; type: string; pendingManualGrade: boolean }> = {};
     for (const [qId, r] of Object.entries(results)) {
-      frontendResults[qId] = { correct: r.correct, correctAnswer: r.correctAnswer, explanation: r.explanation, type: r.type, pendingManualGrade: r.pendingManualGrade };
+      frontendResults[qId] = { correct: r.correct, correctAnswer: r.correctAnswer, correctAnswerText: r.correctAnswerText, explanation: r.explanation, type: r.type, pendingManualGrade: r.pendingManualGrade };
     }
 
     return { status: 200, jsonBody: { score, maxScore, pendingGrade: hasPendingGrade, results: frontendResults } };

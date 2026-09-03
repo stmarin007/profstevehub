@@ -39,7 +39,7 @@ interface Quiz {
 interface SubmitResult {
   score: number;
   maxScore: number;
-  answers: { questionId: string; correct: boolean; selected: string | number | number[] | null; correctAnswer: string | number | number[]; explanation?: string; pendingManualGrade?: boolean }[];
+  answers: { questionId: string; correct: boolean; selected: string | number | number[] | null; correctAnswer: string | number | number[]; correctAnswerText?: string; explanation?: string; pendingManualGrade?: boolean }[];
 }
 
 // ── Status badge ──────────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
       if (r.ok) {
         const data = await r.json() as {
           score: number; maxScore: number;
-          results: Record<string, { correct: boolean; correctAnswer: string | number | number[]; explanation?: string; type: string; pendingManualGrade?: boolean }>;
+          results: Record<string, { correct: boolean; correctAnswer: string | number | number[]; correctAnswerText?: string; explanation?: string; type: string; pendingManualGrade?: boolean }>;
         };
         const transformed: SubmitResult = {
           score: data.score,
@@ -153,9 +153,8 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
             questionId,
             correct: res.correct,
             selected: answers[questionId] ?? null,
-            correctAnswer: (res.type === 'multiple_choice' || res.type === 'true_false')
-              ? (Array.isArray(res.correctAnswer) ? res.correctAnswer : Number(res.correctAnswer))
-              : res.correctAnswer,
+            correctAnswer: res.correctAnswer,
+            correctAnswerText: res.correctAnswerText ?? '',
             explanation: res.explanation,
             pendingManualGrade: res.pendingManualGrade ?? false,
           })),
@@ -285,7 +284,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                         <p className="text-xs text-amber-300 mt-0.5">⏳ Pending manual review by instructor</p>
                       ) : (
                         <p className={`text-xs mt-0.5 ${correct ? 'text-slate-100' : 'text-emerald-300'}`}>
-                          Correct: <span className="font-medium">{resolveVal(ans?.correctAnswer)}</span>
+                          Correct: <span className="font-medium">{ans?.correctAnswerText || resolveVal(ans?.correctAnswer)}</span>
                         </p>
                       )}
 
