@@ -1071,6 +1071,8 @@ interface QuizDraft {
   timeLimitMinutes?: number | null;
   published: boolean;
   questions: QuizQuestionDraft[];
+  audienceMode: 'all' | 'selected';
+  allowedStudents: string[];
 }
 
 interface QuizListItem {
@@ -1085,6 +1087,8 @@ interface QuizListItem {
   submissionCount: number;
   courseId: string;
   questions?: any[];
+  audienceMode?: 'all' | 'selected';
+  allowedStudents?: string[];
 }
 
 async function uploadImage(file: File): Promise<string> {
@@ -1131,6 +1135,8 @@ function emptyDraft(): QuizDraft {
     timeLimitMinutes: null,
     published: false,
     questions: [emptyQuestion()],
+    audienceMode: 'all',
+    allowedStudents: [],
   };
 }
 
@@ -1164,10 +1170,17 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
       timeLimitMinutes: initial.timeLimitMinutes ?? null,
       published: initial.published,
       questions: questions.length > 0 ? questions : [emptyQuestion()],
+      audienceMode: initial.audienceMode ?? 'all',
+      allowedStudents: initial.allowedStudents ?? [],
     };
   });
-  const [saving, setSaving]       = useState(false);
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [saving, setSaving]             = useState(false);
+  const [uploading, setUploading]       = useState<string | null>(null);
+  const [publishOpen, setPublishOpen]   = useState(false);
+  const [pickerOpen, setPickerOpen]     = useState(false);
+  const [enrolledStudents, setEnrolled] = useState<{email:string;firstName:string;lastName:string}[]>([]);
+  const [pickerSel, setPickerSel]       = useState<string[]>([]);
+  const [loadingEnrolled, setLoadingEnr]= useState(false);
 
   function setField<K extends keyof QuizDraft>(field: K, value: QuizDraft[K]) {
     setDraft((d) => ({ ...d, [field]: value }));
@@ -1203,14 +1216,16 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
     }
   }
 
-  async function save(publish: boolean) {
+  async function save(publish: boolean, audienceMode: 'all' | 'selected' = 'all', allowedStudents: string[] = []) {
     setSaving(true);
     try {
       const payload = {
         ...draft,
-        quizId: draft.id,   // explicit quizId → API updates existing quiz when present
+        quizId: draft.id,
         courseId: course,
         published: publish,
+        audienceMode,
+        allowedStudents,
         questions: draft.questions.map((q) => ({
           ...q,
           correctAnswer: q.type === 'text_input'
@@ -1229,6 +1244,57 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
       else alert('Failed to save quiz');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function publishForLiveNow() {
+    setPublishOpen(false);
+    setSaving(true);
+    try {
+      const courseIds = course === 'all' ? ['sec-cy1-f26', 'sec-ns1-f26'] : [course];
+      const responses = await Promise.all(courseIds.map(cid =>
+        fetch(`/api/instructor/online-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
+      ));
+      const emails: string[] = [];
+      const seen = new Set<string>();
+      for (const d of responses) {
+        for (const s of (d.students ?? [])) {
+          if (!seen.has(s.email)) { seen.add(s.email); emails.push(s.email); }
+        }
+      }
+      if (emails.length === 0) {
+        alert('No students are online right now. Have them open the app first.');
+        setSaving(false);
+        return;
+      }
+      if (!confirm(`Publish for ${emails.length} online student${emails.length !== 1 ? 's' : ''}?`)) { setSaving(false); return; }
+      await save(true, 'selected', emails);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function openStudentPicker() {
+    setPublishOpen(false);
+    setLoadingEnr(true);
+    setPickerOpen(true);
+    try {
+      const courseIds = course === 'all' ? ['sec-cy1-f26', 'sec-ns1-f26'] : [course];
+      const responses = await Promise.all(courseIds.map(cid =>
+        fetch(`/api/instructor/enrolled-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
+      ));
+      const seen = new Set<string>();
+      const all: {email:string;firstName:string;lastName:string}[] = [];
+      for (const d of responses) {
+        for (const s of (d.students ?? [])) {
+          if (!seen.has(s.email)) { seen.add(s.email); all.push(s); }
+        }
+      }
+      all.sort((a, b) => a.firstName.localeCompare(b.firstName));
+      setEnrolled(all);
+      setPickerSel(draft.allowedStudents.length > 0 ? [...draft.allowedStudents] : []);
+    } finally {
+      setLoadingEnr(false);
     }
   }
 
@@ -1298,15 +1364,15 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
               className="mt-1 w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500"
             />
           </div>
-          <label className="flex items-center gap-3 cursor-pointer mt-5">
-            <input
-              type="checkbox"
-              checked={draft.published}
-              onChange={(e) => setField('published', e.target.checked)}
-              className="w-4 h-4 rounded border-slate-600 bg-slate-700 accent-blue-500"
-            />
-            <span className="text-sm text-slate-300">Publish immediately</span>
-          </label>
+          {/* Audience indicator — changed at save time via the publish button */}
+          {draft.published && (
+            <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              {draft.audienceMode === 'selected'
+                ? `Published for ${draft.allowedStudents.length} selected student${draft.allowedStudents.length !== 1 ? 's' : ''}`
+                : 'Published for all students'}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1502,7 +1568,7 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
       </div>
 
       {/* Save buttons */}
-      <div className="flex gap-3 flex-wrap">
+      <div className="flex gap-3 flex-wrap items-center">
         <button
           onClick={() => save(false)}
           disabled={saving}
@@ -1511,18 +1577,112 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
           {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
           Save Draft
         </button>
-        <button
-          onClick={() => save(true)}
-          disabled={saving}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
-        >
-          {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-          Publish Quiz
-        </button>
+
+        {/* Publish dropdown */}
+        <div className="relative">
+          <button
+            onClick={() => setPublishOpen(o => !o)}
+            disabled={saving}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
+          >
+            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            Publish for…
+            <svg className="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+          </button>
+          {publishOpen && (
+            <div className="absolute left-0 bottom-full mb-2 w-56 bg-slate-800 border border-slate-600 rounded-xl shadow-2xl z-50 overflow-hidden">
+              <button
+                onClick={() => { setPublishOpen(false); save(true, 'all', []); }}
+                className="w-full text-left px-4 py-3 text-sm text-slate-200 hover:bg-slate-700 transition-colors border-b border-slate-700"
+              >
+                <div className="font-medium">All Students</div>
+                <div className="text-xs text-slate-400 mt-0.5">Everyone enrolled in this course</div>
+              </button>
+              <button
+                onClick={publishForLiveNow}
+                className="w-full text-left px-4 py-3 text-sm text-slate-200 hover:bg-slate-700 transition-colors border-b border-slate-700"
+              >
+                <div className="font-medium flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block" />
+                  Live Right Now
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">Only students currently online</div>
+              </button>
+              <button
+                onClick={openStudentPicker}
+                className="w-full text-left px-4 py-3 text-sm text-slate-200 hover:bg-slate-700 transition-colors"
+              >
+                <div className="font-medium">Select Students</div>
+                <div className="text-xs text-slate-400 mt-0.5">Pick from enrolled students</div>
+              </button>
+            </div>
+          )}
+        </div>
+
         <button onClick={onBack} className="px-5 py-2.5 rounded-xl text-slate-500 hover:text-slate-300 transition-colors text-sm">
           Cancel
         </button>
       </div>
+
+      {/* Student Picker Modal */}
+      {pickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-5 border-b border-slate-700">
+              <h3 className="font-bold text-slate-100">Select Students</h3>
+              <button onClick={() => setPickerOpen(false)} className="text-slate-400 hover:text-slate-100 text-xl leading-none">✕</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {loadingEnrolled ? (
+                <p className="text-slate-400 text-sm text-center py-8">Loading students…</p>
+              ) : enrolledStudents.length === 0 ? (
+                <p className="text-slate-500 text-sm italic text-center py-8">No enrolled students found.</p>
+              ) : (
+                <div className="space-y-1">
+                  <label className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 cursor-pointer mb-2">
+                    <input
+                      type="checkbox"
+                      checked={pickerSel.length === enrolledStudents.length}
+                      onChange={(e) => setPickerSel(e.target.checked ? enrolledStudents.map(s => s.email) : [])}
+                      className="w-4 h-4 accent-blue-500"
+                    />
+                    <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Select All</span>
+                  </label>
+                  {enrolledStudents.map(s => (
+                    <label key={s.email} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerSel.includes(s.email)}
+                        onChange={(e) => setPickerSel(prev =>
+                          e.target.checked ? [...prev, s.email] : prev.filter(em => em !== s.email)
+                        )}
+                        className="w-4 h-4 accent-blue-500"
+                      />
+                      <span className="text-slate-200 text-sm">{s.firstName} {s.lastName}</span>
+                      <span className="text-slate-500 text-xs ml-auto">{s.email}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="p-4 border-t border-slate-700 flex gap-3">
+              <button
+                onClick={() => setPickerOpen(false)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-600 text-slate-300 hover:text-slate-100 text-sm transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={pickerSel.length === 0 || saving}
+                onClick={() => { setPickerOpen(false); save(true, 'selected', pickerSel); }}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
+              >
+                {saving ? 'Publishing…' : `Publish for ${pickerSel.length} student${pickerSel.length !== 1 ? 's' : ''}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

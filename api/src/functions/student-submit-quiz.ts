@@ -68,6 +68,14 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     if (quizEntity.availableFrom && now < quizEntity.availableFrom) return { status: 403, jsonBody: { error: 'Quiz not yet available' } };
     if (quizEntity.availableTo   && now > quizEntity.availableTo)   return { status: 403, jsonBody: { error: 'Quiz window has closed' } };
 
+    // Audience check
+    const audienceMode = quizEntity.audienceMode ?? 'all';
+    if (audienceMode === 'selected') {
+      let allowed: string[] = [];
+      try { allowed = JSON.parse(quizEntity.allowedStudentsJson ?? '[]'); } catch {}
+      if (!allowed.includes(user.email)) return { status: 403, jsonBody: { error: 'You are not authorized to submit this quiz' } };
+    }
+
     const questions: Question[] = JSON.parse(quizEntity.questionsJson ?? '[]');
 
     // ── Grade ─────────────────────────────────────────────────────────────────

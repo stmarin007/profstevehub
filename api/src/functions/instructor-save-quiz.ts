@@ -13,6 +13,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       courseId?: string; quizId?: string; title?: string; description?: string;
       questions?: unknown[]; availableFrom?: string; availableTo?: string;
       timeLimitMinutes?: number | null; published?: boolean;
+      audienceMode?: 'all' | 'selected'; allowedStudents?: string[];
     };
 
     const { courseId, title, questions, availableFrom, availableTo } = body;
@@ -30,7 +31,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       availableTo: availableTo ?? '',
       timeLimitMinutes: body.timeLimitMinutes ?? null,
       published: body.published ?? false,
-      createdAt: body.quizId ? undefined : new Date().toISOString(), // preserve original createdAt on update
+      audienceMode: body.audienceMode ?? 'all',
+      allowedStudentsJson: JSON.stringify(body.allowedStudents ?? []),
+      createdAt: body.quizId ? undefined : new Date().toISOString(),
     }, body.quizId ? 'Merge' : 'Replace');
 
     // On create, set createdAt explicitly

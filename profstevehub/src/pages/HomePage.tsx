@@ -79,6 +79,26 @@ export default function HomePage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loadingSched, setLoadingSched]   = useState(true);
   const [loadingAnn, setLoadingAnn]       = useState(true);
+  const [onlineStudents, setOnlineStudents] = useState<{email:string;firstName:string;lastName:string}[]>([]);
+
+  async function loadOnlineStudents() {
+    if (!isInstructor) return;
+    try {
+      const ids = instructorView === 'all' ? ALL_COURSE_IDS : (instructorView ? [instructorView] : []);
+      if (ids.length === 0) return;
+      const responses = await Promise.all(ids.map(cid =>
+        fetch(`/api/instructor/online-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
+      ));
+      const seen = new Set<string>();
+      const merged: {email:string;firstName:string;lastName:string}[] = [];
+      for (const d of responses) {
+        for (const s of (d.students ?? [])) {
+          if (!seen.has(s.email)) { seen.add(s.email); merged.push(s); }
+        }
+      }
+      setOnlineStudents(merged);
+    } catch {}
+  }
 
   async function loadSchedule() {
     setLoadingSched(true);
@@ -186,6 +206,13 @@ export default function HomePage() {
     loadAnnouncements();
   }, [sectionId]);
 
+  useEffect(() => {
+    if (!isInstructor) return;
+    loadOnlineStudents();
+    const id = setInterval(loadOnlineStudents, 15000);
+    return () => clearInterval(id);
+  }, [isInstructor, instructorView]);
+
   // Helper: get the primary date from an item regardless of API shape
   const itemDate = (s: ScheduleItem) => s.date ?? s.startsAt ?? '';
   const itemDue  = (s: ScheduleItem) => s.date ?? s.dueAt ?? '';
@@ -226,6 +253,31 @@ export default function HomePage() {
           <RefreshCw className={`w-4 h-4 ${(loadingSched || loadingAnn) ? 'animate-spin' : ''}`} />
         </button>
       </div>
+
+      {/* Online Now banner — instructor only */}
+      {isInstructor && (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block" />
+              Online Now ({onlineStudents.length})
+            </h3>
+            <button onClick={loadOnlineStudents} className="text-xs text-slate-500 hover:text-slate-300 transition-colors">Refresh</button>
+          </div>
+          {onlineStudents.length === 0 ? (
+            <p className="text-slate-500 text-xs italic">No students currently active (last 90s)</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {onlineStudents.map(s => (
+                <div key={s.email} className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-900/20 border border-emerald-700/30 rounded-xl text-xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-slate-200">{s.firstName} {s.lastName}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Today */}

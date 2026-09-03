@@ -47,6 +47,14 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           pendingGrade = sub.pendingGrade ?? false;
         } catch { /* not submitted */ }
 
+        // Audience check: skip if restricted and student not in allowlist
+        const audienceMode = (q as any).audienceMode ?? 'all';
+        if (audienceMode === 'selected') {
+          let allowed: string[] = [];
+          try { allowed = JSON.parse((q as any).allowedStudentsJson ?? '[]'); } catch {}
+          if (!allowed.includes(email)) continue;
+        }
+
         let questions: Question[] = [];
         try { questions = JSON.parse((q as any).questionsJson ?? '[]'); } catch { /* ignore */ }
 
