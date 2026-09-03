@@ -284,7 +284,7 @@ function QuizModal({ quiz, onClose }: { quiz: Quiz; onClose: () => void }) {
                       {isText && isPending ? (
                         <p className="text-xs text-amber-300 mt-0.5">⏳ Pending manual review by instructor</p>
                       ) : (
-                        <p className="text-xs text-emerald-300 mt-0.5">
+                        <p className={`text-xs mt-0.5 ${correct ? 'text-slate-100' : 'text-emerald-300'}`}>
                           Correct: <span className="font-medium">{resolveVal(ans?.correctAnswer)}</span>
                         </p>
                       )}
