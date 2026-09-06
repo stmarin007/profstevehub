@@ -57,6 +57,8 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           allowFileSubmission: (a as any).allowFileSubmission ?? true,
           quizId: (a as any).quizId ?? null,
           labUrl: (a as any).labUrl ?? null,
+          instructionsFileUrl: (a as any).instructionsFileUrl ?? null,
+          instructionsFileName: (a as any).instructionsFileName ?? null,
           submission,
         });
       }

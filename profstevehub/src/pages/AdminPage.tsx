@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle, Download, Layers, Zap } from 'lucide-react';
+import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle, Download, Layers, Zap, Paperclip } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
 import ScheduleEditor from '../components/admin/ScheduleEditor';
@@ -2020,6 +2020,7 @@ interface Assignment {
   title: string; description: string; dueDate: string; maxPoints: number;
   allowTextSubmission: boolean; allowFileSubmission: boolean;
   published: boolean; quizId: string | null; labUrl: string | null; createdAt: string;
+  instructionsFileUrl: string | null; instructionsFileName: string | null;
 }
 interface QuizOption { quizId: string; title: string; description: string; published: boolean; }
 interface StudentSubmission {
@@ -2053,7 +2054,27 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
     categoryId: '', title: '', description: '', dueDate: '',
     maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true,
     published: false, quizId: '' as string, labUrl: '' as string,
+    instructionsFileUrl: '' as string, instructionsFileName: '' as string,
   });
+  const [uploadingInstructions, setUploadingInstructions] = useState(false);
+
+  async function uploadInstructionsFile(file: File) {
+    setUploadingInstructions(true);
+    try {
+      const r1 = await fetch('/api/instructor/get-upload-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ container: 'assignment-files', fileName: file.name, mimeType: file.type }),
+      });
+      const j1 = await r1.json();
+      if (!r1.ok || !j1.uploadUrl) throw new Error(j1.error ?? 'Could not get upload URL');
+      await fetch(j1.uploadUrl, { method: 'PUT', headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type }, body: file });
+      setForm(f => ({ ...f, instructionsFileUrl: j1.readUrl, instructionsFileName: file.name }));
+    } catch (e: any) {
+      alert('File upload failed: ' + (e?.message ?? ''));
+    } finally {
+      setUploadingInstructions(false);
+    }
+  }
 
   async function loadAll(courseId: string) {
     setLoading(true);
@@ -2111,7 +2132,8 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
     setEditAssignment(null);
     setForm({ categoryId: rubric[0]?.id ?? '', title: '', description: '', dueDate: '',
       maxPoints: 100, allowTextSubmission: true, allowFileSubmission: true,
-      published: false, quizId: '', labUrl: '' });
+      published: false, quizId: '', labUrl: '',
+      instructionsFileUrl: '', instructionsFileName: '' });
     setShowForm(true);
   }
 
@@ -2121,7 +2143,8 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
       dueDate: a.dueDate ? a.dueDate.substring(0,16) : '',
       maxPoints: a.maxPoints, allowTextSubmission: a.allowTextSubmission,
       allowFileSubmission: a.allowFileSubmission, published: a.published,
-      quizId: a.quizId ?? '', labUrl: a.labUrl ?? '' });
+      quizId: a.quizId ?? '', labUrl: a.labUrl ?? '',
+      instructionsFileUrl: a.instructionsFileUrl ?? '', instructionsFileName: a.instructionsFileName ?? '' });
     setShowForm(true);
   }
 
@@ -2147,6 +2170,8 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
         published: form.published,
         quizId: quizMode ? form.quizId : null,
         labUrl: labMode ? form.labUrl : null,
+        instructionsFileUrl: form.instructionsFileUrl || null,
+        instructionsFileName: form.instructionsFileName || null,
       }),
     });
     if (res.ok) { setShowForm(false); loadAll(course); }
@@ -2337,6 +2362,25 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
                     rows={3} placeholder="Lab instructions, objectives, what to submit..."
                     className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600 resize-none" />
                 </div>
+                {/* Instructions file upload */}
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-xs text-slate-400 font-medium">Instructions File <span className="text-slate-600 font-normal">(optional — PDF, diagram, screenshot, etc.)</span></label>
+                  {form.instructionsFileUrl ? (
+                    <div className="flex items-center gap-3 bg-slate-900 border border-emerald-700/40 rounded-lg px-3 py-2">
+                      <Paperclip className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <a href={form.instructionsFileUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-400 text-sm hover:underline truncate flex-1">{form.instructionsFileName}</a>
+                      <button onClick={() => setForm(f => ({...f, instructionsFileUrl: '', instructionsFileName: ''}))} className="text-slate-500 hover:text-red-400 transition-colors text-xs">Remove</button>
+                    </div>
+                  ) : (
+                    <label className={`flex items-center gap-3 cursor-pointer border-2 border-dashed rounded-lg px-4 py-3 transition-colors ${uploadingInstructions ? 'border-slate-600 opacity-60' : 'border-slate-600 hover:border-slate-500'}`}>
+                      <Paperclip className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span className="text-sm text-slate-400">{uploadingInstructions ? 'Uploading…' : 'Click to attach a file'}</span>
+                      <input type="file" className="hidden" disabled={uploadingInstructions}
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.svg,.txt,.zip,.pptx,.xlsx"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) uploadInstructionsFile(f); e.target.value = ''; }} />
+                    </label>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-4 md:col-span-2">
                   {(['allowTextSubmission','allowFileSubmission'] as const).map(key => (
                     <label key={key} className="flex items-center gap-2 cursor-pointer">
@@ -2360,6 +2404,25 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
                   <textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}
                     rows={3} placeholder="Assignment details and instructions..."
                     className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-3 py-2 text-sm placeholder-slate-600 resize-none" />
+                </div>
+                {/* Instructions file upload */}
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-xs text-slate-400 font-medium">Instructions File <span className="text-slate-600 font-normal">(optional — PDF, image, diagram, etc.)</span></label>
+                  {form.instructionsFileUrl ? (
+                    <div className="flex items-center gap-3 bg-slate-900 border border-emerald-700/40 rounded-lg px-3 py-2">
+                      <Paperclip className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <a href={form.instructionsFileUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-400 text-sm hover:underline truncate flex-1">{form.instructionsFileName}</a>
+                      <button onClick={() => setForm(f => ({...f, instructionsFileUrl: '', instructionsFileName: ''}))} className="text-slate-500 hover:text-red-400 transition-colors text-xs">Remove</button>
+                    </div>
+                  ) : (
+                    <label className={`flex items-center gap-3 cursor-pointer border-2 border-dashed rounded-lg px-4 py-3 transition-colors ${uploadingInstructions ? 'border-slate-600 opacity-60' : 'border-slate-600 hover:border-slate-500'}`}>
+                      <Paperclip className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span className="text-sm text-slate-400">{uploadingInstructions ? 'Uploading…' : 'Click to attach a file'}</span>
+                      <input type="file" className="hidden" disabled={uploadingInstructions}
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.svg,.txt,.zip,.pptx,.xlsx"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) uploadInstructionsFile(f); e.target.value = ''; }} />
+                    </label>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-4 md:col-span-2">
                   {(['allowTextSubmission','allowFileSubmission'] as const).map(key => (

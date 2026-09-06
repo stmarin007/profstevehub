@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import {
   ClipboardList, ChevronDown, ChevronUp, RefreshCw, Upload, FileText,
-  Check, Clock, AlertCircle, Send, Users, FileQuestion,
+  Check, Clock, AlertCircle, Send, Users, FileQuestion, Download,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store';
@@ -18,6 +18,7 @@ interface ApiAssignment {
   title: string; description: string; dueDate: string; maxPoints: number;
   allowTextSubmission: boolean; allowFileSubmission: boolean;
   quizId: string | null; labUrl: string | null;
+  instructionsFileUrl: string | null; instructionsFileName: string | null;
   submission: Submission | null;
 }
 interface StudentSubmission {
@@ -412,6 +413,20 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
             <div className="bg-slate-900/40 border border-slate-700/40 rounded-xl p-4">
               <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap">{a.description}</p>
             </div>
+          )}
+
+          {/* Instructions file attachment */}
+          {a.instructionsFileUrl && (
+            <a
+              href={a.instructionsFileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2.5 px-4 py-2.5 bg-slate-900/60 border border-slate-700/60 hover:border-blue-500/50 rounded-xl transition-colors group w-fit"
+            >
+              <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+              <span className="text-blue-400 text-sm group-hover:underline">{a.instructionsFileName ?? 'Instructions'}</span>
+              <Download className="w-3.5 h-3.5 text-slate-500 group-hover:text-blue-400 transition-colors ml-1" />
+            </a>
           )}
 
           {/* ── Quiz-linked assignment ── */}
