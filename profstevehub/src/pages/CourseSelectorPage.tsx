@@ -7,6 +7,7 @@ import type { CourseSection } from '../mock-data';
 
 function CourseCard({ section, onSelect }: { section: CourseSection; onSelect: () => void }) {
   const isCYBR = section.courseCode === 'CYBR 4310';
+  const isTest = section.sectionId === 'sec-test-f26';
 
   return (
     <button
@@ -14,8 +15,8 @@ function CourseCard({ section, onSelect }: { section: CourseSection; onSelect: (
       className={cn(
         'group relative w-full text-left rounded-2xl border p-6 transition-all duration-200',
         'hover:scale-[1.02] hover:shadow-2xl active:scale-[0.99]',
-        isCYBR
-          ? 'bg-blue-500/5 border-blue-500/20 hover:border-blue-500/50 hover:shadow-blue-500/10'
+        isCYBR ? 'bg-blue-500/5 border-blue-500/20 hover:border-blue-500/50 hover:shadow-blue-500/10'
+          : isTest ? 'bg-amber-500/5 border-amber-500/20 hover:border-amber-500/50 hover:shadow-amber-500/10'
           : 'bg-cyan-500/5 border-cyan-500/20 hover:border-cyan-500/50 hover:shadow-cyan-500/10',
       )}
     >
@@ -25,7 +26,9 @@ function CourseCard({ section, onSelect }: { section: CourseSection; onSelect: (
           <div className="flex items-center gap-2 mb-1">
             <span className={cn(
               'text-xs font-black px-2.5 py-1 rounded-lg border',
-              isCYBR ? 'bg-blue-500/15 text-blue-300 border-blue-500/30' : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+              isCYBR ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                : isTest ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
             )}>
               {section.courseCode}
             </span>
@@ -35,9 +38,11 @@ function CourseCard({ section, onSelect }: { section: CourseSection; onSelect: (
         </div>
         <div className={cn(
           'shrink-0 p-2.5 rounded-xl transition-colors',
-          isCYBR ? 'bg-blue-500/10 group-hover:bg-blue-500/20' : 'bg-cyan-500/10 group-hover:bg-cyan-500/20',
+          isCYBR ? 'bg-blue-500/10 group-hover:bg-blue-500/20'
+            : isTest ? 'bg-amber-500/10 group-hover:bg-amber-500/20'
+            : 'bg-cyan-500/10 group-hover:bg-cyan-500/20',
         )}>
-          <ArrowRight className={cn('w-5 h-5', isCYBR ? 'text-blue-400' : 'text-cyan-400')} />
+          <ArrowRight className={cn('w-5 h-5', isCYBR ? 'text-blue-400' : isTest ? 'text-amber-400' : 'text-cyan-400')} />
         </div>
       </div>
 
@@ -68,12 +73,12 @@ function CourseCard({ section, onSelect }: { section: CourseSection; onSelect: (
       {/* Bottom bar */}
       <div className={cn(
         'mt-4 pt-4 border-t flex items-center justify-between',
-        isCYBR ? 'border-blue-500/15' : 'border-cyan-500/15',
+        isCYBR ? 'border-blue-500/15' : isTest ? 'border-amber-500/15' : 'border-cyan-500/15',
       )}>
         <span className="text-xs text-slate-500">{section.weeks} weeks · {section.term}</span>
         <span className={cn(
           'text-xs font-semibold flex items-center gap-1 transition-opacity group-hover:opacity-100 opacity-0',
-          isCYBR ? 'text-blue-400' : 'text-cyan-400',
+          isCYBR ? 'text-blue-400' : isTest ? 'text-amber-400' : 'text-cyan-400',
         )}>
           Enter course <ArrowRight className="w-3 h-3" />
         </span>

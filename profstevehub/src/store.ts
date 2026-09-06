@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { CourseSection } from './mock-data';
-import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_USER, MOCK_INSTRUCTOR } from './mock-data';
+import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_USER, MOCK_INSTRUCTOR, ALL_SECTIONS } from './mock-data';
 
 export type InstructorView = 'all' | string;
 
@@ -38,9 +38,6 @@ interface AuthState {
   // Dev-only quick access (hidden in production by import.meta.env.DEV)
   login: (asInstructor?: boolean) => void;
 }
-
-// All known sections — used to map courseIds from the API to CourseSection objects
-const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS];
 
 function sectionsForStudent(courseIds: string[]): CourseSection[] {
   return ALL_SECTIONS.filter((s) => courseIds.includes(s.sectionId));
