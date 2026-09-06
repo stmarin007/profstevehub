@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { CourseSection } from './mock-data';
-import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_USER, MOCK_INSTRUCTOR, ALL_SECTIONS } from './mock-data';
+import { MOCK_USER, MOCK_INSTRUCTOR, ALL_SECTIONS } from './mock-data';
 
 export type InstructorView = 'all' | string;
 
