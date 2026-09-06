@@ -6,10 +6,12 @@ import type { EnrollmentCode } from '../lib/types';
 const COURSES: Record<string, string> = {
   'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
   'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+  'sec-test-f26': 'TEST 101 — Sandbox / Testing',
 };
 const COURSE_PREFIXES: Record<string, string> = {
   'sec-cy1-f26': 'CYBR',
   'sec-ns1-f26': 'ITSY',
+  'sec-test-f26': 'TEST',
 };
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {

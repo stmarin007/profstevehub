@@ -1,9 +1,9 @@
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
-import { MOCK_SECTION, MOCK_SECTION_NS } from '../mock-data';
+import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST } from '../mock-data';
 import { LayoutGrid } from 'lucide-react';
 
-const SECTIONS = [MOCK_SECTION, MOCK_SECTION_NS];
+const SECTIONS = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST];
 
 /**
  * Shown at the top of every page for instructors.
@@ -34,6 +34,7 @@ export default function InstructorCourseTabs() {
       {/* Per-course buttons */}
       {SECTIONS.map((s) => {
         const isCYBR = s.courseCode === 'CYBR 4310';
+        const isTest = s.sectionId === 'sec-test-f26';
         const isActive = instructorView === s.sectionId;
         return (
           <button
@@ -41,8 +42,9 @@ export default function InstructorCourseTabs() {
             onClick={() => setInstructorView(s.sectionId)}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all',
-              isActive && isCYBR && 'bg-blue-600 border-blue-500 text-white shadow-sm shadow-blue-500/20',
-              isActive && !isCYBR && 'bg-cyan-700 border-cyan-600 text-white shadow-sm shadow-cyan-500/20',
+              isActive && isCYBR  && 'bg-blue-600 border-blue-500 text-white shadow-sm shadow-blue-500/20',
+              isActive && !isCYBR && !isTest && 'bg-cyan-700 border-cyan-600 text-white shadow-sm shadow-cyan-500/20',
+              isActive && isTest  && 'bg-amber-600 border-amber-500 text-white shadow-sm shadow-amber-500/20',
               !isActive && 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600',
             )}
           >

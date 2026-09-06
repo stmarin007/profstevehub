@@ -26,6 +26,7 @@ const TABS: { id: Tab; label: string }[] = [
 const COURSES = [
   { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
   { id: 'sec-ns1-f26', label: 'ITSY 2301 — Firewalls and Network Security' },
+  { id: 'sec-test-f26', label: 'TEST 101 — Sandbox / Testing' },
 ];
 
 interface Code {

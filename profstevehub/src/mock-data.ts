@@ -104,7 +104,15 @@ export const MOCK_SECTION_NS: CourseSection = {
   startDate: '2026-08-25', endDate: '2026-10-15', weeks: 8, location: 'Collin College — Room TBD / Microsoft Teams',
 };
 
-export const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS];
+export const MOCK_SECTION_TEST: CourseSection = {
+  sectionId: 'sec-test-f26', courseCode: 'TEST 101', crn: '00000', title: 'Sandbox / Testing',
+  term: 'Fall 2026', instructor: 'Prof. Steve',
+  description: 'Internal sandbox course for testing features with test student accounts. Not a real class.',
+  format: 'face-to-face', meetingDays: 'N/A', meetingTime: 'N/A',
+  startDate: '2026-01-01', endDate: '2099-12-31', weeks: 0, location: 'N/A',
+};
+
+export const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST];
 
 const now = new Date();
 const d = (offsetDays: number, h = 9, m = 0) => {
