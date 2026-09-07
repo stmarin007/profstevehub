@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GraduationCap, RefreshCw, TrendingUp, BarChart3, Users, BookOpen, ExternalLink, CheckCircle2, Clock3 } from 'lucide-react';
 import { useAuthStore } from '../store';
+import { ALL_SECTIONS } from '../mock-data';
 
 // ── Fallback rubric colors for RubricCard ─────────────────────────────────────
 const RUBRIC_COLORS = ['bg-sky-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
@@ -27,12 +28,16 @@ const DEFAULT_RUBRICS: Record<string, { name: string; categories: { id: string; 
       { id: 'cat-ns-5', name: 'Final Exam — Final Project', weight: 36 },
     ],
   },
+  'sec-test-f26': {
+    name: 'TEST 101 — Sandbox / Testing',
+    categories: [
+      { id: 'cat-t-1', name: 'Assignments', weight: 50 },
+      { id: 'cat-t-2', name: 'Quizzes',     weight: 50 },
+    ],
+  },
 };
 
-const COURSES = [
-  { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
-  { id: 'sec-ns1-f26', label: 'ITSY 2301 — Firewalls and Network Security' },
-];
+const COURSES = ALL_SECTIONS.map(s => ({ id: s.sectionId, label: s.courseCode }));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function letterGrade(pct: number) {

@@ -1,11 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Megaphone, RefreshCw, Clock } from 'lucide-react';
 import { formatDate } from '../../lib';
-
-const SECTION_OPTIONS = [
-  { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
-  { sectionId: 'sec-ns1-f26', label: 'ITSY 2301' },
-];
+import { COURSE_OPTIONS } from '../../mock-data';
 
 const IMPORTANCE_OPTS = [
   { value: 'info',     label: '💬 Info',     color: 'text-blue-300' },
@@ -37,7 +33,7 @@ export default function AnnouncementEditor() {
   const [deleteId, setDeleteId]     = useState<string | null>(null);
   const [deleting, setDeleting]     = useState<string | null>(null);
 
-  const defaultCourse = filterSection !== 'all' ? filterSection : SECTION_OPTIONS[0].sectionId;
+  const defaultCourse = filterSection !== 'all' ? filterSection : COURSE_OPTIONS[0].sectionId;
 
   const [form, setForm] = useState({
     courseId:   defaultCourse,
@@ -119,24 +115,18 @@ export default function AnnouncementEditor() {
               }`}>
               All Courses
             </button>
-            <button
-              onClick={() => setFilterSection('sec-cy1-f26')}
-              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
-                filterSection === 'sec-cy1-f26'
-                  ? 'bg-purple-600 text-white font-medium'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-              }`}>
-              CYBR 4310
-            </button>
-            <button
-              onClick={() => setFilterSection('sec-ns1-f26')}
-              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
-                filterSection === 'sec-ns1-f26'
-                  ? 'bg-purple-600 text-white font-medium'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-              }`}>
-              ITSY 2301
-            </button>
+            {COURSE_OPTIONS.map(s => (
+              <button
+                key={s.sectionId}
+                onClick={() => setFilterSection(s.sectionId)}
+                className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                  filterSection === s.sectionId
+                    ? 'bg-purple-600 text-white font-medium'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+                }`}>
+                {s.label}
+              </button>
+            ))}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -163,7 +153,7 @@ export default function AnnouncementEditor() {
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Course</label>
               <select value={form.courseId} onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-purple-500">
-                {SECTION_OPTIONS.map((s) => <option key={s.sectionId} value={s.sectionId}>{s.label}</option>)}
+                {COURSE_OPTIONS.map((s) => <option key={s.sectionId} value={s.sectionId}>{s.label}</option>)}
               </select>
             </div>
             <div>
@@ -223,7 +213,7 @@ export default function AnnouncementEditor() {
           <p className="text-center text-slate-500 text-sm py-8">No announcements yet.</p>
         ) : displayed.map((ann) => {
           const imp = IMPORTANCE_OPTS.find((o) => o.value === ann.importance);
-          const section = SECTION_OPTIONS.find((s) => s.sectionId === ann.sectionId);
+          const section = COURSE_OPTIONS.find((s) => s.sectionId === ann.sectionId);
           const isPending = new Date(ann.publishAt) > new Date();
           return (
             <div key={ann.id} className={`flex items-start gap-3 p-3.5 rounded-xl border ${

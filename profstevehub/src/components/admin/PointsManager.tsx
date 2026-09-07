@@ -1,12 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, User, RefreshCw } from 'lucide-react';
-import { POINT_CATEGORIES, type PointEvent } from '../../mock-data';
+import { POINT_CATEGORIES, COURSE_OPTIONS, type PointEvent } from '../../mock-data';
 import { formatDate } from '../../lib';
-
-const SECTION_OPTIONS = [
-  { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
-  { sectionId: 'sec-ns1-f26', label: 'ITSY 2301' },
-];
 
 interface ApiEvent {
   id: string;
@@ -60,7 +55,7 @@ export default function PointsManager() {
   const [submitting, setSubmitting]   = useState(false);
   const [filterSection, setFilterSection] = useState('all');
 
-  const [selectedSection, setSelectedSection] = useState(SECTION_OPTIONS[0].sectionId);
+  const [selectedSection, setSelectedSection] = useState(COURSE_OPTIONS[0].sectionId);
   const [selectedStudent, setSelectedStudent] = useState('');
   const [awardAll, setAwardAll]       = useState(false);
   const [form, setForm] = useState({
@@ -153,24 +148,18 @@ export default function PointsManager() {
               }`}>
               All Courses
             </button>
-            <button
-              onClick={() => setFilterSection('sec-cy1-f26')}
-              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
-                filterSection === 'sec-cy1-f26'
-                  ? 'bg-purple-600 text-white font-medium'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-              }`}>
-              CYBR 4310
-            </button>
-            <button
-              onClick={() => setFilterSection('sec-ns1-f26')}
-              className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
-                filterSection === 'sec-ns1-f26'
-                  ? 'bg-purple-600 text-white font-medium'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-              }`}>
-              ITSY 2301
-            </button>
+            {COURSE_OPTIONS.map(s => (
+              <button
+                key={s.sectionId}
+                onClick={() => setFilterSection(s.sectionId)}
+                className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+                  filterSection === s.sectionId
+                    ? 'bg-purple-600 text-white font-medium'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+                }`}>
+                {s.label}
+              </button>
+            ))}
           </div>
 
           <button onClick={loadEvents} className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors">
@@ -204,7 +193,7 @@ export default function PointsManager() {
                 onChange={(e) => { setSelectedSection(e.target.value); setSelectedStudent(''); setAwardAll(false); }}
                 className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-amber-500"
               >
-                {SECTION_OPTIONS.map((s) => (
+                {COURSE_OPTIONS.map((s) => (
                   <option key={s.sectionId} value={s.sectionId}>{s.label}</option>
                 ))}
               </select>
@@ -313,7 +302,7 @@ export default function PointsManager() {
           <p className="text-center text-slate-500 text-sm py-8">No point events yet.</p>
         ) : displayEvents.map((event) => {
           const cat = POINT_CATEGORIES[event.category as keyof typeof POINT_CATEGORIES];
-          const section = SECTION_OPTIONS.find((s) => s.sectionId === event.sectionId);
+          const section = COURSE_OPTIONS.find((s) => s.sectionId === event.sectionId);
           const isDeleting = deleting === event.id;
           return (
             <div

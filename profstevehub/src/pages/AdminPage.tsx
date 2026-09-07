@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle, Download, Layers, Zap, Paperclip } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
+import { ALL_COURSE_IDS } from '../mock-data';
 import ScheduleEditor from '../components/admin/ScheduleEditor';
 import PointsManager from '../components/admin/PointsManager';
 import AnnouncementEditor from '../components/admin/AnnouncementEditor';
@@ -1252,7 +1253,7 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
     setPublishOpen(false);
     setSaving(true);
     try {
-      const courseIds = course === 'all' ? ['sec-cy1-f26', 'sec-ns1-f26'] : [course];
+      const courseIds = course === 'all' ? ALL_COURSE_IDS : [course];
       const responses = await Promise.all(courseIds.map(cid =>
         fetch(`/api/instructor/online-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
       ));
@@ -1280,7 +1281,7 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
     setLoadingEnr(true);
     setPickerOpen(true);
     try {
-      const courseIds = course === 'all' ? ['sec-cy1-f26', 'sec-ns1-f26'] : [course];
+      const courseIds = course === 'all' ? ALL_COURSE_IDS : [course];
       const responses = await Promise.all(courseIds.map(cid =>
         fetch(`/api/instructor/enrolled-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
       ));
@@ -1841,13 +1842,10 @@ function QuizzesTab() {
     setLoading(true);
     try {
       if (courseId === 'all') {
-        const [r1, r2] = await Promise.all([
-          fetch('/api/instructor/quizzes?courseId=sec-cy1-f26'),
-          fetch('/api/instructor/quizzes?courseId=sec-ns1-f26'),
-        ]);
-        const d1 = r1.ok ? await r1.json() : { quizzes: [] };
-        const d2 = r2.ok ? await r2.json() : { quizzes: [] };
-        setQuizzes([...(d1.quizzes ?? []), ...(d2.quizzes ?? [])]);
+        const results = await Promise.all(
+          ALL_COURSE_IDS.map(cid => fetch(`/api/instructor/quizzes?courseId=${cid}`).then(r => r.ok ? r.json() : { quizzes: [] }))
+        );
+        setQuizzes(results.flatMap(d => d.quizzes ?? []));
       } else {
         const r = await fetch(`/api/instructor/quizzes?courseId=${courseId}`);
         if (r.ok) {
@@ -2005,7 +2003,7 @@ function OverviewTab() {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard label="Enrolled" value={stats.enrolled} sub="students total" color="text-blue-400" />
         <StatCard label="Active Codes" value={stats.activeCodes} sub="not yet redeemed" color="text-amber-400" />
-        <StatCard label="Courses" value={2} sub="CYBR 4310 · ITSY 2301" color="text-cyan-400" />
+        <StatCard label="Courses" value={ALL_COURSE_IDS.length} sub={COURSES.map(c => c.label.split('—')[0].trim()).join(' · ')} color="text-cyan-400" />
       </div>
       <div className="rounded-xl bg-slate-800 border border-slate-700 p-6 text-center text-slate-500 text-sm">
         Use the tabs above to manage enrollment codes, view students, post announcements, and award extra points.
@@ -2080,30 +2078,17 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
     setLoading(true);
     try {
       if (courseId === 'all') {
-        const [r1, a1, q1, r2, a2, q2] = await Promise.all([
-          fetch('/api/instructor/rubric?courseId=sec-cy1-f26'),
-          fetch('/api/instructor/assignments?courseId=sec-cy1-f26'),
-          fetch('/api/instructor/quizzes?courseId=sec-cy1-f26'),
-          fetch('/api/instructor/rubric?courseId=sec-ns1-f26'),
-          fetch('/api/instructor/assignments?courseId=sec-ns1-f26'),
-          fetch('/api/instructor/quizzes?courseId=sec-ns1-f26'),
-        ]);
-        const rd1 = r1.ok ? await r1.json() : {};
-        const rd2 = r2.ok ? await r2.json() : {};
-        const ad1 = a1.ok ? await a1.json() : {};
-        const ad2 = a2.ok ? await a2.json() : {};
-        const qd1 = q1.ok ? await q1.json() : {};
-        const qd2 = q2.ok ? await q2.json() : {};
-        
-        // Merge rubrics by unique id
-        const rubrics = [...(rd1.categories ?? []), ...(rd2.categories ?? [])];
-        const uniqueRubrics = Array.from(new Map(rubrics.map(r => [r.id, r])).values());
+        const allResults: any[][] = await Promise.all(ALL_COURSE_IDS.map(cid => Promise.all([
+          fetch(`/api/instructor/rubric?courseId=${cid}`).then(r => r.ok ? r.json() : { categories: [] }),
+          fetch(`/api/instructor/assignments?courseId=${cid}`).then(r => r.ok ? r.json() : { assignments: [] }),
+          fetch(`/api/instructor/quizzes?courseId=${cid}`).then(r => r.ok ? r.json() : { quizzes: [] }),
+        ])));
+        const rubrics = allResults.flatMap(res => res[0].categories ?? []);
+        const uniqueRubrics = Array.from(new Map(rubrics.map((r: any) => [r.id, r])).values());
         setRubric(uniqueRubrics);
-        
-        setAssignments([...(ad1.assignments ?? []), ...(ad2.assignments ?? [])]);
-        
-        const quizzes = [...(qd1.quizzes ?? []), ...(qd2.quizzes ?? [])];
-        const uniqueQuizzes = Array.from(new Map(quizzes.map(q => [q.quizId, q])).values());
+        setAssignments(allResults.flatMap(res => res[1].assignments ?? []));
+        const quizzes = allResults.flatMap(res => res[2].quizzes ?? []);
+        const uniqueQuizzes = Array.from(new Map(quizzes.map((q: any) => [q.quizId, q])).values());
         setQuizOptions(uniqueQuizzes);
       } else {
         const [rRes, aRes, qRes] = await Promise.all([
@@ -2775,16 +2760,13 @@ function ResourcesAdminTab({ course }: { course: string }) {
     setLoading(true);
     try {
       if (course === 'all') {
-        const [r1, r2] = await Promise.all([
-          fetch('/api/instructor/resources?courseId=sec-cy1-f26'),
-          fetch('/api/instructor/resources?courseId=sec-ns1-f26'),
-        ]);
-        const d1 = r1.ok ? await r1.json() : { resources: [], categories: [] };
-        const d2 = r2.ok ? await r2.json() : { resources: [], categories: [] };
-        const combined = [...(d1.resources ?? []), ...(d2.resources ?? [])];
+        const allData = await Promise.all(
+          ALL_COURSE_IDS.map(cid => fetch(`/api/instructor/resources?courseId=${cid}`).then(r => r.ok ? r.json() : { resources: [], categories: [] }))
+        );
+        const combined = allData.flatMap(d => d.resources ?? []);
         const unique = Array.from(new Map(combined.map(r => [r.resourceId, r])).values());
         setResources(unique);
-        const mergedCats = [...new Set([...(d1.categories ?? []), ...(d2.categories ?? [])])].sort() as string[];
+        const mergedCats = [...new Set(allData.flatMap(d => d.categories ?? []))].sort() as string[];
         setPersistedCategories(mergedCats);
       } else {
         const r = await fetch(`/api/instructor/resources?courseId=${course}`);
@@ -3168,13 +3150,10 @@ function LearnCardsAdminTab({ course }: { course: string }) {
     setLoading(true);
     try {
       if (course === 'all') {
-        const [r1, r2] = await Promise.all([
-          fetch('/api/student/cards?courseId=sec-cy1-f26'),
-          fetch('/api/student/cards?courseId=sec-ns1-f26'),
-        ]);
-        const d1 = r1.ok ? await r1.json() : { cards: [] };
-        const d2 = r2.ok ? await r2.json() : { cards: [] };
-        const combined = [...(d1.cards ?? []), ...(d2.cards ?? [])];
+        const allData = await Promise.all(
+          ALL_COURSE_IDS.map(cid => fetch(`/api/student/cards?courseId=${cid}`).then(r => r.ok ? r.json() : { cards: [] }))
+        );
+        const combined = allData.flatMap(d => d.cards ?? []);
         const unique = Array.from(new Map(combined.map(c => [c.cardId, c])).values());
         setCards(unique);
       } else {
@@ -3290,16 +3269,11 @@ function CommunicationsTab({ course }: { course: string }) {
     setLoadingOnline(true);
     try {
       if (course === 'all') {
-        const [r1, r2] = await Promise.all([
-          fetch('/api/instructor/online-students?courseId=sec-cy1-f26'),
-          fetch('/api/instructor/online-students?courseId=sec-ns1-f26'),
-        ]);
-        const d1 = r1.ok ? await r1.json() : { students: [] };
-        const d2 = r2.ok ? await r2.json() : { students: [] };
-        
-        // Merge and deduplicate just in case someone is in both (though unlikely)
-        const combined = [...(d1.students ?? []), ...(d2.students ?? [])];
-        const unique = Array.from(new Map(combined.map(s => [s.username || s.id, s])).values());
+        const allData = await Promise.all(
+          ALL_COURSE_IDS.map(cid => fetch(`/api/instructor/online-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] }))
+        );
+        const combined = allData.flatMap(d => d.students ?? []);
+        const unique = Array.from(new Map(combined.map(s => [s.email, s])).values());
         setOnline(unique);
       } else {
         const r = await fetch(`/api/instructor/online-students?courseId=${course}`);
@@ -3314,16 +3288,12 @@ function CommunicationsTab({ course }: { course: string }) {
     setSending(true);
     try {
       if (course === 'all') {
-        await Promise.all([
-          fetch('/api/instructor/send-message', {
+        await Promise.all(
+          ALL_COURSE_IDS.map(cid => fetch('/api/instructor/send-message', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ courseId: 'sec-cy1-f26', message: message.trim(), type }),
-          }),
-          fetch('/api/instructor/send-message', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ courseId: 'sec-ns1-f26', message: message.trim(), type }),
-          })
-        ]);
+            body: JSON.stringify({ courseId: cid, message: message.trim(), type }),
+          }))
+        );
       } else {
         await fetch('/api/instructor/send-message', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },

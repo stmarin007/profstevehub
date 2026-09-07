@@ -1,11 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Check, AlertTriangle, RefreshCw } from 'lucide-react';
 import { formatDateTime, cn } from '../../lib';
-
-const SECTION_OPTIONS = [
-  { sectionId: 'sec-cy1-f26', label: 'CYBR 4310' },
-  { sectionId: 'sec-ns1-f26', label: 'ITSY 2301' },
-];
+import { COURSE_OPTIONS } from '../../mock-data';
 
 const TYPES = ['class', 'lab', 'assignment', 'assessment', 'office-hours', 'milestone', 'announcement'] as const;
 type ItemType = typeof TYPES[number];
@@ -125,7 +121,7 @@ function ScheduleForm({ initial, onSave, onCancel, saveLabel = 'Add Item', savin
 }
 
 export default function ScheduleEditor() {
-  const [course, setCourse] = useState(SECTION_OPTIONS[0].sectionId);
+  const [course, setCourse] = useState(COURSE_OPTIONS[0].sectionId);
 
   const [items, setItems]         = useState<ApiScheduleItem[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -213,30 +209,24 @@ export default function ScheduleEditor() {
   return (
     <div className="space-y-4">
       <div className="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-1 gap-1 w-fit mb-2">
-        <button
-          onClick={() => setCourse('sec-cy1-f26')}
-          className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
-            course === 'sec-cy1-f26'
-              ? 'bg-purple-600 text-white font-medium'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-          }`}>
-          CYBR 4310
-        </button>
-        <button
-          onClick={() => setCourse('sec-ns1-f26')}
-          className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
-            course === 'sec-ns1-f26'
-              ? 'bg-purple-600 text-white font-medium'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-          }`}>
-          ITSY 2301
-        </button>
+        {COURSE_OPTIONS.map(s => (
+          <button
+            key={s.sectionId}
+            onClick={() => setCourse(s.sectionId)}
+            className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
+              course === s.sectionId
+                ? 'bg-purple-600 text-white font-medium'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+            }`}>
+            {s.label}
+          </button>
+        ))}
       </div>
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-slate-100">Schedule Editor</h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            {items.length} items · {SECTION_OPTIONS.find((s) => s.sectionId === sectionId)?.label ?? sectionId} · Changes publish instantly
+            {items.length} items · {COURSE_OPTIONS.find((s) => s.sectionId === sectionId)?.label ?? sectionId} · Changes publish instantly
           </p>
         </div>
         <div className="flex items-center gap-2">

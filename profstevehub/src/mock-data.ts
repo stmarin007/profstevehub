@@ -114,6 +114,12 @@ export const MOCK_SECTION_TEST: CourseSection = {
 
 export const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST];
 
+/** Flat list of { sectionId, label } — single source of truth for every course selector/filter */
+export const COURSE_OPTIONS = ALL_SECTIONS.map(s => ({ sectionId: s.sectionId, label: s.courseCode }));
+
+/** Flat list of all course IDs — use for 'all' expansions instead of hardcoding IDs */
+export const ALL_COURSE_IDS = ALL_SECTIONS.map(s => s.sectionId);
+
 const now = new Date();
 const d = (offsetDays: number, h = 9, m = 0) => {
   const dt = new Date(now); dt.setDate(dt.getDate() + offsetDays); dt.setHours(h, m, 0, 0); return dt.toISOString();
