@@ -2213,20 +2213,32 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
   async function handleStatusChange(email: string, newVal: string) {
     if (!gradingAssignment || newVal === 'graded' || newVal === 'submitted' || newVal === 'late') return;
     const isCanvas = newVal === 'canvas';
+
+    // Optimistic update — change UI immediately
+    const snapshot = submissions;
+    setSubmissions(prev => prev.map(s => s.email === email ? {
+      ...s,
+      submittedViaCanvas: isCanvas,
+      submitted: isCanvas || s.submitted,
+      status: isCanvas ? 'canvas' : (s.submitted ? 'submitted' : 'not_submitted'),
+    } : s));
+
     setMarkingCanvasFor(email);
     try {
       const r = await fetch('/api/instructor/mark-canvas-submission', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ assignmentId: gradingAssignment.id, email, submittedViaCanvas: isCanvas }),
       });
-      if (r.ok) {
-        setSubmissions(prev => prev.map(s => s.email === email ? {
-          ...s,
-          submittedViaCanvas: isCanvas,
-          submitted: isCanvas || s.submitted,
-          status: isCanvas ? 'canvas' : s.submitted ? 'submitted' : 'not_submitted',
-        } : s));
+      if (!r.ok) {
+        // Revert on API error and show reason
+        setSubmissions(snapshot);
+        const errBody = await r.json().catch(() => ({}));
+        alert(`Failed to update status (${r.status}): ${errBody.error ?? 'Unknown error'}`);
       }
+    } catch (e: any) {
+      // Revert on network error
+      setSubmissions(snapshot);
+      alert('Network error updating status: ' + (e?.message ?? String(e)));
     } finally { setMarkingCanvasFor(null); }
   }
 
