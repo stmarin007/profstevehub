@@ -2027,6 +2027,7 @@ interface StudentSubmission {
   textContent: string | null; fileUrl: string | null; fileName: string | null;
   submittedAt: string | null; points: number | null; maxPoints: number;
   feedback: string; status: string;
+  submittedViaCanvas?: boolean;
 }
 interface AssignRubricCat { id: string; name: string; weight: number; }
 
@@ -2046,6 +2047,7 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
   const [localGrades, setLocalGrades]     = useState<Record<string, { points: string; feedback: string }>>({});
   const [savingGrade, setSavingGrade]     = useState<string | null>(null);
   const [savedMsg, setSavedMsg]           = useState('');
+  const [markingCanvasFor, setMarkingCanvasFor] = useState<string | null>(null);
 
   // Form state
   const [form, setForm] = useState({
@@ -2208,6 +2210,26 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
     } finally { setSavingGrade(null); }
   }
 
+  async function handleStatusChange(email: string, newVal: string) {
+    if (!gradingAssignment || newVal === 'graded' || newVal === 'submitted' || newVal === 'late') return;
+    const isCanvas = newVal === 'canvas';
+    setMarkingCanvasFor(email);
+    try {
+      const r = await fetch('/api/instructor/mark-canvas-submission', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assignmentId: gradingAssignment.id, email, submittedViaCanvas: isCanvas }),
+      });
+      if (r.ok) {
+        setSubmissions(prev => prev.map(s => s.email === email ? {
+          ...s,
+          submittedViaCanvas: isCanvas,
+          submitted: isCanvas || s.submitted,
+          status: isCanvas ? 'canvas' : s.submitted ? 'submitted' : 'not_submitted',
+        } : s));
+      }
+    } finally { setMarkingCanvasFor(null); }
+  }
+
   async function wipeGrades() {
     if (!confirm(`Delete ALL manual grade entries for ${COURSES.find(c=>c.id===course)?.label}? This cannot be undone.`)) return;
     const res = await fetch('/api/instructor/wipe-grades', {
@@ -2230,15 +2252,10 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
 
   function subStatusBadge(s: StudentSubmission) {
     if (s.status === 'graded') return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40';
+    if (s.submittedViaCanvas) return 'bg-indigo-500/20 text-indigo-400 border-indigo-500/40';
     if (s.isLate) return 'bg-amber-500/20 text-amber-400 border-amber-500/40';
     if (s.submitted) return 'bg-blue-500/20 text-blue-400 border-blue-500/40';
     return 'bg-slate-600/20 text-slate-500 border-slate-600/40';
-  }
-  function subStatusLabel(s: StudentSubmission) {
-    if (s.status === 'graded') return 'Graded';
-    if (s.isLate) return 'Late';
-    if (s.submitted) return 'Submitted';
-    return 'Not Submitted';
   }
 
   return (
@@ -2482,13 +2499,37 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
                           <p className="text-slate-500 text-xs font-mono">{s.email}</p>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full border ${subStatusBadge(s)}`}>{subStatusLabel(s)}</span>
-                          {s.isLate && <span className="ml-1 text-xs text-amber-400"><Clock className="w-3 h-3 inline" /></span>}
+                          {(() => {
+                            const val = s.submittedViaCanvas ? 'canvas'
+                              : s.status === 'graded' ? 'graded'
+                              : s.submitted ? 'submitted'
+                              : 'not_submitted';
+                            const badgeCls = subStatusBadge(s);
+                            return (
+                              <select
+                                value={val}
+                                onChange={e => handleStatusChange(s.email, e.target.value)}
+                                disabled={markingCanvasFor === s.email}
+                                className={`text-xs px-2 py-0.5 rounded-full border cursor-pointer focus:outline-none appearance-none bg-transparent ${badgeCls}`}
+                              >
+                                <option value="not_submitted">Not Submitted</option>
+                                <option value="canvas">Submitted via Canvas</option>
+                                {s.submitted && !s.submittedViaCanvas && <option value="submitted">Submitted ✓</option>}
+                                {s.status === 'graded' && <option value="graded">Graded ✓</option>}
+                              </select>
+                            );
+                          })()}
+                          {s.isLate && !s.submittedViaCanvas && <span className="ml-1 text-xs text-amber-400"><Clock className="w-3 h-3 inline" /></span>}
                         </td>
                         <td className="px-4 py-3 max-w-52">
+                          {s.submittedViaCanvas && (
+                            <span className="text-indigo-400 text-xs flex items-center gap-1 mb-1">
+                              <Check className="w-3 h-3" /> via Canvas
+                            </span>
+                          )}
                           {s.textContent && <p className="text-slate-400 text-xs line-clamp-2 italic">"{s.textContent.substring(0,120)}{s.textContent.length > 120 ? '…' : ''}"</p>}
                           {s.fileUrl && <a href={s.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs hover:underline flex items-center gap-1"><FileText className="w-3 h-3" />{s.fileName ?? 'File'}</a>}
-                          {!s.textContent && !s.fileUrl && <span className="text-slate-600 text-xs italic">No submission</span>}
+                          {!s.submittedViaCanvas && !s.textContent && !s.fileUrl && <span className="text-slate-600 text-xs italic">No submission</span>}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
@@ -2524,9 +2565,20 @@ function AssignmentsTab({ onGoToTab }: { onGoToTab?: (tab: Tab) => void }) {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-slate-100 font-medium text-sm">{s.firstName} {s.lastName}</p>
-                        <span className={`text-xs px-2 py-0.5 rounded-full border mt-1 inline-block ${subStatusBadge(s)}`}>{subStatusLabel(s)}</span>
+                        <select
+                          value={s.submittedViaCanvas ? 'canvas' : s.status === 'graded' ? 'graded' : s.submitted ? 'submitted' : 'not_submitted'}
+                          onChange={e => handleStatusChange(s.email, e.target.value)}
+                          disabled={markingCanvasFor === s.email}
+                          className={`mt-1 text-xs px-2 py-0.5 rounded-full border cursor-pointer focus:outline-none appearance-none bg-transparent ${subStatusBadge(s)}`}
+                        >
+                          <option value="not_submitted">Not Submitted</option>
+                          <option value="canvas">Submitted via Canvas</option>
+                          {s.submitted && !s.submittedViaCanvas && <option value="submitted">Submitted ✓</option>}
+                          {s.status === 'graded' && <option value="graded">Graded ✓</option>}
+                        </select>
                       </div>
                     </div>
+                    {s.submittedViaCanvas && <span className="text-indigo-400 text-xs flex items-center gap-1"><Check className="w-3 h-3" /> via Canvas</span>}
                     {s.textContent && <p className="text-slate-400 text-xs italic bg-slate-900/40 p-2 rounded">"{s.textContent.substring(0,150)}…"</p>}
                     {s.fileUrl && <a href={s.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs flex items-center gap-1"><FileText className="w-3 h-3" />{s.fileName}</a>}
                     <div className="flex gap-3 items-end">

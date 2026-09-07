@@ -51,6 +51,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
         maxPoints: (sub as any)?.maxPoints ?? 0,
         feedback: (sub as any)?.feedback ?? '',
         status: (sub as any)?.status ?? 'not_submitted',
+        submittedViaCanvas: (sub as any)?.submittedViaCanvas ?? false,
       };
     }));
 

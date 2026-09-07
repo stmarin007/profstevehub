@@ -11,7 +11,7 @@ interface Submission {
   submitted: boolean; isLate: boolean;
   textContent: string | null; fileUrl: string | null; fileName: string | null;
   submittedAt: string | null; points: number | null; maxPoints: number;
-  feedback: string; status: string;
+  feedback: string; status: string; submittedViaCanvas?: boolean;
 }
 interface ApiAssignment {
   id: string; courseId: string; categoryId: string; categoryName: string;
@@ -340,6 +340,7 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
   const alreadySubmitted = sub?.submitted;
   const isQuiz = !!a.quizId;
   const isLab  = !!a.labUrl;
+  const isPastDue = !!(a.dueDate && new Date(a.dueDate) < new Date());
 
   async function doSubmit() {
     if (!textVal.trim() && !file) { setSubmitError('Please enter text or select a file.'); return; }
@@ -494,9 +495,11 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
               <div className="flex items-center gap-2">
                 <Send className="w-4 h-4 text-blue-400" />
                 <span className="text-blue-400 text-sm font-medium">
-                  Submitted{sub?.isLate ? ' (Late)' : ''} — awaiting review
+                  {sub?.submittedViaCanvas
+                    ? 'Submitted via Canvas — awaiting review'
+                    : `Submitted${sub?.isLate ? ' (Late)' : ''} — awaiting review`}
                 </span>
-                {sub?.submittedAt && <span className="text-slate-500 text-xs">{formatDate(sub.submittedAt)}</span>}
+                {sub?.submittedAt && !sub?.submittedViaCanvas && <span className="text-slate-500 text-xs">{formatDate(sub.submittedAt)}</span>}
               </div>
               {sub?.textContent && <p className="text-slate-400 text-xs italic bg-slate-900/40 rounded p-2 line-clamp-3">"{sub.textContent}"</p>}
               {sub?.fileUrl && (
@@ -510,16 +513,23 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
           {!isQuiz && !alreadyGraded && !alreadySubmitted && (
             <div className="space-y-3">
               <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Your Submission</p>
+              {isPastDue && (
+                <div className="flex items-start gap-2 bg-red-900/20 border border-red-800/40 rounded-xl px-3 py-2.5">
+                  <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
+                  <p className="text-red-400 text-xs font-medium">Submission closed — this assignment is past its due date.</p>
+                </div>
+              )}
               {a.allowTextSubmission && (
                 <textarea value={textVal} onChange={e => setTextVal(e.target.value)}
                   rows={4} placeholder="Write your answer or response here..."
-                  className="w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-xl px-3 py-2.5 text-sm placeholder-slate-600 resize-y" />
+                  disabled={isPastDue}
+                  className={`w-full bg-slate-900 border border-slate-600 text-slate-200 rounded-xl px-3 py-2.5 text-sm placeholder-slate-600 resize-y ${isPastDue ? 'opacity-40 cursor-not-allowed' : ''}`} />
               )}
               {a.allowFileSubmission && (
                 <div>
-                  <input type="file" ref={fileRef} className="hidden" onChange={e => setFile(e.target.files?.[0] ?? null)} />
-                  <button onClick={() => fileRef.current?.click()}
-                    className="flex items-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg text-sm transition-colors">
+                  <input type="file" ref={fileRef} className="hidden" disabled={isPastDue} onChange={e => setFile(e.target.files?.[0] ?? null)} />
+                  <button onClick={() => !isPastDue && fileRef.current?.click()} disabled={isPastDue}
+                    className={`flex items-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg text-sm transition-colors ${isPastDue ? 'opacity-40 cursor-not-allowed' : ''}`}>
                     <Upload className="w-4 h-4" />{file ? file.name : 'Upload File'}
                   </button>
                   {file && <p className="text-xs text-slate-500 mt-1">{(file.size / 1024).toFixed(0)} KB</p>}
@@ -530,8 +540,8 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
                   <AlertCircle className="w-3.5 h-3.5" /> {submitError}
                 </div>
               )}
-              <button onClick={doSubmit} disabled={submitting}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60">
+              <button onClick={doSubmit} disabled={submitting || isPastDue}
+                className={`flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}>
                 {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 {submitting ? 'Submitting…' : 'Submit Assignment'}
               </button>
