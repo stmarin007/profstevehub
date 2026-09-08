@@ -67,6 +67,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       return {
         email, firstName, lastName,
         submitted: !!s,
+        submittedViaCanvas: (s as any)?.submittedViaCanvas ?? false,
         score:       s ? ((s as any).score    ?? 0) : null,
         maxScore:    s ? ((s as any).maxScore  ?? 0) : null,
         submittedAt: s ? ((s as any).submittedAt ?? '') : null,
@@ -77,7 +78,8 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     }));
 
     results.sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
-    return { status: 200, jsonBody: { submissions: results } };
+    const quizMaxScore = Object.values(questionMap).reduce((sum: number, q: any) => sum + (Number(q.points) || 1), 0);
+    return { status: 200, jsonBody: { submissions: results, quizMaxScore } };
   } catch (e: any) {
     return { status: 500, jsonBody: { error: e?.message } };
   }

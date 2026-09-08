@@ -26,6 +26,7 @@ import './functions/instructor-delete-assignment';
 import './functions/instructor-assignment-submissions';
 import './functions/instructor-grade-submission';
 import './functions/instructor-mark-canvas-submission';
+import './functions/instructor-mark-quiz-canvas';
 import './functions/instructor-wipe-grades';
 import './functions/student-courses';
 import './functions/student-points';

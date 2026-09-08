@@ -1695,13 +1695,17 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
   const [loading, setLoad]  = useState(false);
   const [subs, setSubs]     = useState<any[] | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null); // email being reviewed
+  const [quizMaxScore, setQuizMaxScore] = useState<number>(0);
+  const [activeCanvas, setActiveCanvas] = useState<Set<string>>(new Set());
+  const [canvasScores, setCanvasScores] = useState<Record<string, string>>({});
+  const [savingCanvas, setSavingCanvas] = useState<string | null>(null);
 
   async function load() {
     if (subs !== null) return;
     setLoad(true);
     try {
       const r = await fetch(`/api/instructor/quiz-submissions?quizId=${quizId}&courseId=${courseId}`);
-      if (r.ok) { const d = await r.json(); setSubs(d.submissions ?? []); }
+      if (r.ok) { const d = await r.json(); setSubs(d.submissions ?? []); setQuizMaxScore(d.quizMaxScore ?? 0); }
     } catch { /* ignore */ }
     finally { setLoad(false); }
   }
@@ -1729,6 +1733,41 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
         return { ...s, score: data.score, pendingGrade: data.pendingGrade, results: updatedResults };
       }) : prev);
     }
+  }
+
+  function handleCanvasToggle(email: string, isCanvas: boolean) {
+    setActiveCanvas(prev => {
+      const next = new Set(prev);
+      if (isCanvas) next.add(email);
+      else next.delete(email);
+      return next;
+    });
+  }
+
+  async function saveCanvasScore(email: string) {
+    const score = Number(canvasScores[email] ?? 0);
+    const snapshot = subs;
+    // Optimistic update — show canvas badge immediately
+    setSubs(prev => prev ? prev.map(s => s.email === email ? {
+      ...s, submitted: true, submittedViaCanvas: true,
+      score, maxScore: quizMaxScore, submittedAt: new Date().toISOString(), pendingGrade: false,
+    } : s) : prev);
+    setActiveCanvas(prev => { const n = new Set(prev); n.delete(email); return n; });
+    setSavingCanvas(email);
+    try {
+      const r = await fetch('/api/instructor/mark-quiz-canvas', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quizId, email, score, maxScore: quizMaxScore }),
+      });
+      if (!r.ok) {
+        setSubs(snapshot);
+        const err = await r.json().catch(() => ({}));
+        alert(`Failed to save (${r.status}): ${err.error ?? 'Unknown error'}`);
+      }
+    } catch (e: any) {
+      setSubs(snapshot);
+      alert('Network error: ' + (e?.message ?? String(e)));
+    } finally { setSavingCanvas(null); }
   }
 
   const submitted = subs ? subs.filter(s => s.submitted) : [];
@@ -1763,7 +1802,12 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
                   {/* Summary row */}
                   <div className="flex items-center gap-2 px-3 py-2 text-xs">
                     <span className="text-slate-300 font-medium flex-1">{s.firstName} {s.lastName}</span>
-                    {s.submitted ? (
+                    {s.submittedViaCanvas ? (
+                      <>
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/40">Via Canvas</span>
+                        {s.score != null && <span className="text-blue-400 font-semibold">{s.score}/{s.maxScore ?? quizMaxScore}</span>}
+                      </>
+                    ) : s.submitted ? (
                       <>
                         <span className="text-blue-400 font-semibold">{s.score}/{s.maxScore}</span>
                         <span className={`font-semibold ${s.score / s.maxScore >= 0.7 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -1788,7 +1832,37 @@ function QuizResultsPanel({ quizId, courseId }: { quizId: string; courseId: stri
                         )}
                       </>
                     ) : (
-                      <span className="text-slate-600">Not submitted</span>
+                      <>
+                        <select
+                          value={activeCanvas.has(s.email) ? 'canvas' : 'not_submitted'}
+                          onChange={e => handleCanvasToggle(s.email, e.target.value === 'canvas')}
+                          className="text-xs px-2 py-0.5 rounded-full border cursor-pointer focus:outline-none appearance-none bg-transparent text-slate-500 border-slate-600/40"
+                        >
+                          <option value="not_submitted">Not submitted</option>
+                          <option value="canvas">Submitted via Canvas</option>
+                        </select>
+                        {activeCanvas.has(s.email) && (
+                          <>
+                            <input
+                              type="number" min={0} max={quizMaxScore}
+                              value={canvasScores[s.email] ?? ''}
+                              onChange={e => setCanvasScores(prev => ({ ...prev, [s.email]: e.target.value }))}
+                              className="w-14 bg-slate-900 border border-slate-600 text-slate-200 rounded-lg px-1.5 py-0.5 text-xs text-center"
+                              placeholder="pts"
+                            />
+                            <span className="text-slate-500">/{quizMaxScore}</span>
+                            <button
+                              onClick={() => saveCanvasScore(s.email)}
+                              disabled={savingCanvas === s.email}
+                              className="p-1 bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-400 border border-emerald-600/30 rounded-lg transition-colors disabled:opacity-50"
+                            >
+                              {savingCanvas === s.email
+                                ? <RefreshCw className="w-3 h-3 animate-spin" />
+                                : <Check className="w-3 h-3" />}
+                            </button>
+                          </>
+                        )}
+                      </>
                     )}
                   </div>
 
