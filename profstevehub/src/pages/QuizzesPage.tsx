@@ -1009,14 +1009,16 @@ function StudentQuizzesView() {
   const [active, setActive]   = useState<Quiz | null>(null);
 
   const COURSE_NAMES: Record<string, string> = {
-    'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
-    'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+    'sec-cy1-f26':   'CYBR 4310 — Penetration Testing',
+    'sec-ns1-f26':   'ITSY 2301 — Firewalls and Network Security',
+    'sec-test-f26':  'TEST 101 — Test Class',
   };
 
   async function load() {
     setLoading(true);
     try {
-      const r = await fetch('/api/student/quizzes');
+      const courseId = activeSection?.sectionId ?? '';
+      const r = await fetch(`/api/student/quizzes${courseId ? `?courseId=${courseId}` : ''}`);
       if (r.ok) {
         const data = await r.json() as {
           quizzes: {

@@ -24,11 +24,15 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     const email = user.email;
     const now = new Date().toISOString();
+    const requestedCourseId = req.query.get('courseId') ?? '';
 
-    // Get enrolled courseIds
+    // Get enrolled courseIds — restrict to requestedCourseId if provided
     const courseIds: string[] = [];
     for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${email}'` } })) {
-      courseIds.push(sc.rowKey as string);
+      const cid = sc.rowKey as string;
+      if (!requestedCourseId || cid === requestedCourseId) {
+        courseIds.push(cid);
+      }
     }
 
     const quizzes = [];

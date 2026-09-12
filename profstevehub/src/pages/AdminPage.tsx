@@ -1251,19 +1251,14 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
 
   async function publishForLiveNow() {
     setPublishOpen(false);
+    if (!course || course === 'all') {
+      alert('Please select a specific course before publishing.');
+      return;
+    }
     setSaving(true);
     try {
-      const courseIds = course === 'all' ? ALL_COURSE_IDS : [course];
-      const responses = await Promise.all(courseIds.map(cid =>
-        fetch(`/api/instructor/online-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
-      ));
-      const emails: string[] = [];
-      const seen = new Set<string>();
-      for (const d of responses) {
-        for (const s of (d.students ?? [])) {
-          if (!seen.has(s.email)) { seen.add(s.email); emails.push(s.email); }
-        }
-      }
+      const response = await fetch(`/api/instructor/online-students?courseId=${course}`).then(r => r.ok ? r.json() : { students: [] });
+      const emails: string[] = (response.students ?? []).map((s: any) => s.email);
       if (emails.length === 0) {
         alert('No students are online right now. Have them open the app first.');
         setSaving(false);
@@ -1278,20 +1273,15 @@ function QuizBuilder({ course, initial, onBack }: { course: string; initial?: Qu
 
   async function openStudentPicker() {
     setPublishOpen(false);
+    if (!course || course === 'all') {
+      alert('Please select a specific course before publishing.');
+      return;
+    }
     setLoadingEnr(true);
     setPickerOpen(true);
     try {
-      const courseIds = course === 'all' ? ALL_COURSE_IDS : [course];
-      const responses = await Promise.all(courseIds.map(cid =>
-        fetch(`/api/instructor/enrolled-students?courseId=${cid}`).then(r => r.ok ? r.json() : { students: [] })
-      ));
-      const seen = new Set<string>();
-      const all: {email:string;firstName:string;lastName:string}[] = [];
-      for (const d of responses) {
-        for (const s of (d.students ?? [])) {
-          if (!seen.has(s.email)) { seen.add(s.email); all.push(s); }
-        }
-      }
+      const response = await fetch(`/api/instructor/enrolled-students?courseId=${course}`).then(r => r.ok ? r.json() : { students: [] });
+      const all: {email:string;firstName:string;lastName:string}[] = response.students ?? [];
       all.sort((a, b) => a.firstName.localeCompare(b.firstName));
       setEnrolled(all);
       setPickerSel(draft.allowedStudents.length > 0 ? [...draft.allowedStudents] : []);
@@ -1952,7 +1942,7 @@ function QuizzesTab() {
   if (building) {
     return (
       <QuizBuilder
-        course={course}
+        course={editTarget?.courseId ?? course}
         initial={editTarget}
         onBack={() => { setBuilding(false); setEditTarget(undefined); load(course); }}
       />
