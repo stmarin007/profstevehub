@@ -36,6 +36,7 @@ interface ScheduleItem {
   estimatedMinutes?: number;
   submitted?: boolean;   // for quiz items — hide Launch if already submitted
   submittedAt?: string;  // ISO date when submitted
+  availableFrom?: string; // for quiz items — when the quiz opens (used for Today check)
 }
 
 interface Announcement {
@@ -143,7 +144,7 @@ export default function HomePage() {
       } else {
         const [schedR, quizR] = await Promise.all([
           fetch(`/api/student/schedule${sectionId ? `?courseId=${sectionId}` : ''}`),
-          fetch('/api/student/quizzes'),
+          fetch(`/api/student/quizzes${sectionId ? `?courseId=${sectionId}` : ''}`),
         ]);
 
         let schedItems: ScheduleItem[] = [];
@@ -161,6 +162,7 @@ export default function HomePage() {
             .map((q: any) => ({
               id: q.quizId, type: 'quiz', title: q.title,
               date: q.availableTo, sectionId: q.courseId,
+              availableFrom: q.availableFrom,
               submitted: q.submitted ?? false,
               submittedAt: q.submittedAt ?? null,
             }))
@@ -217,7 +219,11 @@ export default function HomePage() {
   const itemDate = (s: ScheduleItem) => s.date ?? s.startsAt ?? '';
   const itemDue  = (s: ScheduleItem) => s.date ?? s.dueAt ?? '';
 
-  const todayItems = scheduleItems.filter((s) => isToday(itemDate(s)));
+  const todayItems = scheduleItems.filter((s) =>
+    isToday(itemDate(s)) ||
+    // Also show quizzes that OPEN today even if they close later
+    (s.type === 'quiz' && !!s.availableFrom && isToday(s.availableFrom))
+  );
   const dueSoon    = scheduleItems.filter((s) => {
     const d = itemDue(s);
     return !!d && daysUntil(d) >= 0 && daysUntil(d) <= 7;
