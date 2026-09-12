@@ -1901,6 +1901,7 @@ function QuizzesTab() {
   const [loading, setLoading]     = useState(true);
   const [building, setBuilding]   = useState(false);
   const [editTarget, setEditTarget] = useState<QuizListItem | undefined>(undefined);
+  const [cleaningQuizzes, setCleaningQuizzes] = useState(false);
 
   async function load(courseId: string) {
     setLoading(true);
@@ -1980,6 +1981,35 @@ function QuizzesTab() {
         <div className="flex items-center gap-2">
           <button onClick={() => load(course)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          {/* One-time cleanup: wipe CYBR4310 + TEST quiz data */}
+          <button
+            onClick={async () => {
+              if (!confirm('This will permanently delete all quizzes and quiz submissions for CYBR 4310 and TEST 101 (keeping ITSY 2301 intact). Continue?')) return;
+              setCleaningQuizzes(true);
+              try {
+                const r = await fetch('/api/instructor/cleanup-quiz-data', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ confirm: 'yes' }),
+                });
+                const d = await r.json();
+                if (r.ok) {
+                  alert(`Cleanup complete.\nQuizzes deleted: ${d.quizzesDeleted?.length ?? 0}\nSubmissions deleted: ${d.submissionsDeleted?.length ?? 0}`);
+                  load(course);
+                } else {
+                  alert('Cleanup failed: ' + (d.error ?? 'Unknown error'));
+                }
+              } catch (e: any) {
+                alert('Network error: ' + e.message);
+              } finally {
+                setCleaningQuizzes(false);
+              }
+            }}
+            disabled={cleaningQuizzes}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-900/30 hover:bg-red-900/50 disabled:opacity-50 disabled:cursor-not-allowed text-red-400 border border-red-700/40 text-xs font-medium transition-colors"
+          >
+            <Trash2 className={`w-3.5 h-3.5 ${cleaningQuizzes ? 'animate-spin' : ''}`} />
+            {cleaningQuizzes ? 'Cleaning…' : 'Wipe CYBR4310 & TEST quizzes'}
           </button>
           <button
             onClick={() => { setEditTarget(undefined); setBuilding(true); }}
