@@ -31,12 +31,10 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
   const [expanded, setExpanded] = useState(false);
 
   const isInstructor = user?.role === 'instructor';
-  // Show Lab Pods nav item only if the active section has pods configured
-  const showLabPods = isInstructor || (activeSection?.sectionId != null && hasPodsBySectionId[activeSection.sectionId] === true);
 
   const navItems = [
     ...NAV_ITEMS,
-    ...(showLabPods ? [{ to: '/pods', icon: Server, label: 'Lab Pods' }] : []),
+    { to: '/pods', icon: Server, label: 'Lab Pods' },
     ...(isInstructor ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
   ];
 
