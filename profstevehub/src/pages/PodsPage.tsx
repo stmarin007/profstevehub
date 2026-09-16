@@ -18,7 +18,8 @@ interface SharedSystem {
   key: string; displayName: string; type: string;
   address: string; zone: string; credentials: Credentials;
 }
-interface FtdvInterface { id: string; role: string; address: string; prefix: number; }
+interface FtdvInterface { id: string; role: string; address: string | null; prefix: number | null; }
+
 interface GroupMember { name: string; roleKey: string; roleName: string; vmName: string; isSelf: boolean; }
 interface Assignment {
   podKey: string; podName: string; podStatus: string;
@@ -194,6 +195,38 @@ function TopologyViewer({ url, podName, onClose }: { url: string; podName: strin
   );
 }
 
+// ─── Gateway helpers (exported for unit testing) ──────────────────────────────
+/** The four FTDv data interfaces students need, in display order. */
+export const GATEWAY_IFACE_ORDER = ['Ethernet0/0', 'Ethernet0/1', 'Ethernet0/2', 'Ethernet0/3'] as const;
+
+/** Authoritative interface → zone mapping. Never reverse SERVERS and DMZ. */
+export const GATEWAY_ROLE_MAP: Readonly<Record<string, string>> = {
+  'Ethernet0/0': 'OUTSIDE',
+  'Ethernet0/1': 'INSIDE',
+  'Ethernet0/2': 'SERVERS',
+  'Ethernet0/3': 'DMZ',
+};
+
+/**
+ * Filter an arbitrary ftdvInterfaces array down to the four configured data
+ * interfaces (Ethernet0/0–0/3) that have a valid IP address and prefix.
+ * Returns them in canonical order.
+ */
+export function filterGatewayInterfaces(ifaces: FtdvInterface[]): FtdvInterface[] {
+  return GATEWAY_IFACE_ORDER
+    .map(id => ifaces.find(i => i.id === id))
+    .filter((i): i is FtdvInterface => !!i && !!i.address && i.prefix != null) as FtdvInterface[];
+}
+
+/**
+ * Format an interface address as "x.x.x.x/nn".
+ * Returns an em-dash if either value is absent.
+ */
+export function formatIfaceAddress(iface: FtdvInterface): string {
+  if (!iface.address || iface.prefix == null) return '—';
+  return `${iface.address}/${iface.prefix}`;
+}
+
 // ─── PDF Generation ───────────────────────────────────────────────────────────
 function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: string, studentName: string) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
@@ -268,16 +301,32 @@ function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: stri
   });
   y = (doc as any).lastAutoTable.finalY + 6;
 
-  checkPage(); h1('Firewall Gateways (Student Interfaces)');
+  // ── Firewall Gateways — corrected section ──────────────────────────────────
+  // Filter to the 4 configured data interfaces only; guard against null addresses.
+  const gatewayIfaces = filterGatewayInterfaces(a.ftdvInterfaces);
+  // Heading (8 mm) + table header row (6 mm) + 4 data rows (≈ 7 mm each) = ~42 mm.
+  // If not enough room on current page, start a new page so heading and table stay together.
+  if (y + 42 > 260) { doc.addPage(); y = margin; }
+  h1('Firewall Gateways (Student Interfaces)');
   autoTable(doc, {
     startY: y,
     margin: { left: margin, right: margin },
     head: [['Interface', 'Role', 'IP Address']],
-    body: a.ftdvInterfaces.map(iface => [iface.id, iface.role, `${iface.address}/${iface.prefix}`]),
+    body: gatewayIfaces.map(iface => [
+      iface.id,
+      GATEWAY_ROLE_MAP[iface.id] ?? iface.role,
+      formatIfaceAddress(iface),
+    ]),
     styles: { fontSize: 9, cellPadding: 2 },
     headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    // Prevent the table (and individual rows) from splitting across pages.
+    rowPageBreak: 'avoid',
+    // Only emit the header once — no duplicate heading on continuation pages.
+    showHead: 'firstPage',
   });
   y = (doc as any).lastAutoTable.finalY + 6;
+
 
   checkPage(); h1('Group Roster');
   autoTable(doc, {
