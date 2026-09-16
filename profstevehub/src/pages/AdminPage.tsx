@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle, Download, Layers, Zap, Paperclip, Server, Network, Monitor } from 'lucide-react';
+import { ShieldCheck, Plus, RefreshCw, Upload, Copy, Check, KeyRound, Users, Trash2, Pencil, X, FileText, Save, Clock, AlertCircle, Download, Layers, Zap, Paperclip, Server, Monitor, Shield } from 'lucide-react';
 import { cn } from '../lib';
 import { useAuthStore } from '../store';
 import { ALL_COURSE_IDS } from '../mock-data';
@@ -2080,152 +2080,228 @@ function QuizzesTab() {
 }
 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
-// ── LabPodsTab ─────────────────────────────────────────────────────────────────
+// ── LabPodsTab V2 ─────────────────────────────────────────────────────────────
 function LabPodsTab() {
-  const COURSES_LOCAL = [
-    { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
-    { id: 'sec-ns1-f26', label: 'ITSY 2301 — Firewalls and Network Security' },
-    { id: 'sec-test-f26', label: 'TEST 101 — Sandbox / Testing' },
-  ];
-
-  type SubView = 'pods' | 'assignments';
+  type SubView = 'pods' | 'assignments' | 'import' | 'audit';
   const [subView, setSubView] = useState<SubView>('pods');
-  const [course, setCourse]   = useState('sec-cy1-f26');
+  const [course, setCourse] = useState('sec-ns1-f26');
 
-  // ── Pod Library state ────────────────────────────────────────────────────
-  interface PodRow { podId: string; podName: string; rdpHost: string; topologyImageUrl: string | null; notes: string; devices: any[]; assignmentCount: number; }
-  const [pods, setPods]         = useState<PodRow[]>([]);
-  const [loadingPods, setLoadingPods] = useState(false);
-  const [editPod, setEditPod]   = useState<PodRow | null>(null);
-  const [showPodForm, setShowPodForm] = useState(false);
+  // ── Shared data ────────────────────────────────────────────────────────────
+  interface PodV2 {
+    podKey: string; name: string; professorOnly: string; status: string;
+    topologyStatus: string; topologyImageUrl: string; domain: string;
+    studentAssignable: string; assignmentCount: number;
+    devices: any[]; roleSlotKeys: string[]; maintenanceMessage: string;
+  }
+  interface StudentRow {
+    email: string; firstName: string; lastName: string; username: string;
+    assignment: {
+      podKey: string; podName: string; roleKey: string; roleName: string;
+      deviceKey: string; vmName: string; status: string; assignedAt: string;
+    } | null;
+  }
+  interface TemplateInfo {
+    templateKey: string; name: string; courseId: string; importedAt: string;
+    roles: { key: string; name: string; responsibilities: string[] }[];
+    credentialProfiles: Record<string, { username: string; password: string }>;
+  }
+  interface AuditEvent {
+    rowKey: string; action: string; studentEmail: string; byEmail: string;
+    detail: string; fromPodKey: string; toPodKey: string;
+    fromRoleKey: string; toRoleKey: string; fromDeviceKey: string; toDeviceKey: string;
+    Timestamp: string;
+  }
 
-  // Pod form fields
-  const [podName, setPodName]   = useState('');
-  const [rdpHost, setRdpHost]   = useState('');
-  const [podNotes, setPodNotes] = useState('');
-  const [devices, setDevices]   = useState<any[]>([]);
-  const [topoUrl, setTopoUrl]   = useState('');
-  const [uploadingTopo, setUploadingTopo] = useState(false);
-  const [savingPod, setSavingPod] = useState(false);
+  const [pods, setPods] = useState<PodV2[]>([]);
+  const [students, setStudents] = useState<StudentRow[]>([]);
+  const [template, setTemplate] = useState<TemplateInfo | null>(null);
+  const [audit, setAudit] = useState<AuditEvent[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState('');
+
+  async function loadAll() {
+    setLoading(true);
+    try {
+      const [podsRes, studRes, tplRes] = await Promise.all([
+        fetch(`/api/instructor/labs/pods-v2?courseId=${course}`, { credentials: 'include' }),
+        fetch(`/api/instructor/labs/assignments-v2?courseId=${course}`, { credentials: 'include' }),
+        fetch(`/api/instructor/labs/templates?courseId=${course}`, { credentials: 'include' }),
+      ]);
+      if (podsRes.ok) { const d = await podsRes.json(); setPods(d.pods ?? []); }
+      if (studRes.ok) { const d = await studRes.json(); setStudents(d.students ?? []); }
+      if (tplRes.ok) {
+        const d = await tplRes.json();
+        const tpl = d.templates?.[0] ?? null;
+        setTemplate(tpl);
+      }
+    } finally { setLoading(false); }
+  }
+
+  async function loadAudit() {
+    const r = await fetch(`/api/instructor/labs/audit?courseId=${course}`, { credentials: 'include' });
+    if (r.ok) { const d = await r.json(); setAudit(d.events ?? []); }
+  }
+
+  useEffect(() => { loadAll(); }, [course]);
+  useEffect(() => { if (subView === 'audit') loadAudit(); }, [subView, course]);
+
+  // ── Assignment actions ────────────────────────────────────────────────────
+  const [editEmail, setEditEmail] = useState<string | null>(null);
+  const [assignForm, setAssignForm] = useState({ podKey: '', roleKey: '', deviceKey: '' });
+  const [assignError, setAssignError] = useState('');
+
+  function startAssign(s: StudentRow) {
+    setEditEmail(s.email);
+    setAssignError('');
+    setAssignForm({
+      podKey: s.assignment?.podKey ?? '',
+      roleKey: s.assignment?.roleKey ?? '',
+      deviceKey: s.assignment?.deviceKey ?? '',
+    });
+  }
+
+  async function saveAssign(email: string) {
+    if (!assignForm.podKey || !assignForm.roleKey || !assignForm.deviceKey) {
+      setAssignError('Select pod, role, and VM'); return;
+    }
+    setSaving(email); setAssignError('');
+    try {
+      const r = await fetch('/api/instructor/labs/assign', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ courseId: course, studentEmail: email, ...assignForm }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setAssignError(d.error ?? 'Assignment failed'); return; }
+      setEditEmail(null); await loadAll();
+    } finally { setSaving(''); }
+  }
+
+  async function unassign(email: string) {
+    if (!confirm(`Remove pod assignment for ${email}?`)) return;
+    setSaving(email);
+    try {
+      await fetch('/api/instructor/labs/unassign', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ courseId: course, studentEmail: email }),
+      });
+      await loadAll();
+    } finally { setSaving(''); }
+  }
+
+  // ── Pod status ────────────────────────────────────────────────────────────
+  async function setPodStatus(templateKey: string, podKey: string, status: string) {
+    await fetch('/api/instructor/labs/set-pod-status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ templateKey, podKey, status }),
+    });
+    await loadAll();
+  }
+
+  // ── Topology upload ───────────────────────────────────────────────────────
+  async function uploadTopology(templateKey: string, podKey: string, file: File) {
+    const r1 = await fetch('/api/instructor/get-upload-url', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ fileName: file.name, mimeType: file.type, container: 'pod-topology' }),
+    });
+    if (!r1.ok) { alert('Could not get upload URL'); return; }
+    const { uploadUrl, downloadUrl } = await r1.json();
+    const uploadRes = await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type } });
+    if (!uploadRes.ok) { alert('Upload failed'); return; }
+    await fetch('/api/instructor/labs/upload-topology', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ templateKey, podKey, imageUrl: downloadUrl }),
+    });
+    await loadAll();
+  }
+
+  // ── Import state ──────────────────────────────────────────────────────────
+  const [importJson, setImportJson] = useState<any>(null);
+  const [importFileName, setImportFileName] = useState('');
+  const [importTopologyFiles, setImportTopologyFiles] = useState<File[]>([]);
+  const [importPreview, setImportPreview] = useState<any>(null);
+  const [importCourse, setImportCourse] = useState('sec-ns1-f26');
+  const [importError, setImportError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importSuccess, setImportSuccess] = useState('');
+  const jsonInputRef = useRef<HTMLInputElement>(null);
   const topoInputRef = useRef<HTMLInputElement>(null);
 
-  // ── Assignments state ────────────────────────────────────────────────────
-  interface AssignmentRow { email: string; firstName: string; lastName: string; podId: string | null; podName: string | null; rdpHost: string | null; vmName: string | null; natPort: number | null; notes: string | null; assignedAt: string | null; }
-  const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
-  const [loadingAsgn, setLoadingAsgn] = useState(false);
-  const [editAsgn, setEditAsgn]       = useState<string | null>(null); // email being edited
-  const [asgnForm, setAsgnForm]       = useState<{ podId: string; vmName: string; natPort: string; notes: string }>({ podId: '', vmName: '', natPort: '', notes: '' });
-  const [savingAsgn, setSavingAsgn]   = useState(false);
-
-  async function loadPods() {
-    setLoadingPods(true);
+  async function loadJsonFile(file: File) {
+    setImportError(''); setImportPreview(null); setImportSuccess('');
     try {
-      const r = await fetch(`/api/instructor/lab-pods?courseId=${course}`);
-      if (r.ok) { const d = await r.json(); setPods(d.pods ?? []); }
-    } finally { setLoadingPods(false); }
-  }
-
-  async function loadAssignments() {
-    setLoadingAsgn(true);
-    try {
-      const r = await fetch(`/api/instructor/pod-assignments?courseId=${course}`);
-      if (r.ok) { const d = await r.json(); setAssignments(d.assignments ?? []); }
-    } finally { setLoadingAsgn(false); }
-  }
-
-  useEffect(() => { loadPods(); loadAssignments(); }, [course]);
-
-  function openNewPod() {
-    setEditPod(null);
-    setPodName(''); setRdpHost(''); setPodNotes(''); setDevices([]); setTopoUrl('');
-    setShowPodForm(true);
-  }
-
-  function openEditPod(p: PodRow) {
-    setEditPod(p);
-    setPodName(p.podName); setRdpHost(p.rdpHost); setPodNotes(p.notes);
-    setDevices(p.devices ?? []); setTopoUrl(p.topologyImageUrl ?? '');
-    setShowPodForm(true);
-  }
-
-  function cancelPodForm() { setShowPodForm(false); setEditPod(null); }
-
-  async function uploadTopologyImage(file: File) {
-    setUploadingTopo(true);
-    try {
-      const urlRes = await fetch('/api/instructor/get-upload-url', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileName: file.name, mimeType: file.type, container: 'pod-topology' }),
+      const text = await file.text();
+      const json = JSON.parse(text);
+      setImportJson(json);
+      setImportFileName(file.name);
+      // Validate via API
+      const r = await fetch('/api/instructor/labs/import-validate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify(json),
       });
-      if (!urlRes.ok) { alert('Could not get upload URL'); return; }
-      const { uploadUrl, downloadUrl } = await urlRes.json();
-      const uploadRes = await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type } });
-      if (!uploadRes.ok) { alert('Upload failed'); return; }
-      setTopoUrl(downloadUrl);
-    } finally { setUploadingTopo(false); }
+      const d = await r.json();
+      if (!r.ok || !d.valid) { setImportError(d.error ?? 'Validation failed'); setImportJson(null); return; }
+      setImportPreview(d.preview);
+    } catch (e: any) {
+      setImportError('Could not parse JSON: ' + (e?.message ?? ''));
+      setImportJson(null);
+    }
   }
 
-  async function savePod() {
-    if (!podName.trim()) { alert('Pod name is required'); return; }
-    if (!rdpHost.trim()) { alert('RDP Host (public IP) is required'); return; }
-    setSavingPod(true);
+  async function commitImport() {
+    if (!importJson || !importPreview) return;
+    setImporting(true); setImportError(''); setImportSuccess('');
     try {
-      const r = await fetch('/api/instructor/save-lab-pod', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: course, podId: editPod?.podId, podName: podName.trim(), rdpHost: rdpHost.trim(), devices, topologyImageUrl: topoUrl || null, notes: podNotes.trim() }),
+      // Upload topology images first, build URL map
+      const topologyUrls: Record<string, string> = {};
+      for (const file of importTopologyFiles) {
+        const r1 = await fetch('/api/instructor/get-upload-url', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+          body: JSON.stringify({ fileName: file.name, mimeType: file.type, container: 'pod-topology' }),
+        });
+        if (r1.ok) {
+          const { uploadUrl, downloadUrl } = await r1.json();
+          await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type } });
+          // Map by filename so API can match to pod topology.mediaFile
+          topologyUrls[file.name] = downloadUrl;
+          // Also try matching without directory prefix
+          const parts = file.name.split('/');
+          topologyUrls[parts[parts.length - 1]] = downloadUrl;
+        }
+      }
+
+      const r = await fetch('/api/instructor/labs/import-commit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ templateJson: importJson, courseId: importCourse, topologyUrls }),
       });
-      if (r.ok) { setShowPodForm(false); setEditPod(null); await loadPods(); }
-      else { const d = await r.json(); alert(d.error ?? 'Save failed'); }
-    } finally { setSavingPod(false); }
+      const d = await r.json();
+      if (!r.ok) { setImportError(d.error ?? 'Import failed'); return; }
+      setImportSuccess(`✅ ${d.podsImported} pods imported for template "${d.templateKey}"`);
+      setImportJson(null); setImportFileName(''); setImportPreview(null); setImportTopologyFiles([]);
+      // Reload data
+      setCourse(importCourse);
+      await loadAll();
+    } finally { setImporting(false); }
   }
 
-  async function deletePod(p: PodRow) {
-    if (!confirm(`Delete "${p.podName}"?\n\nThis will also remove ${p.assignmentCount} student assignment${p.assignmentCount !== 1 ? 's' : ''}.`)) return;
-    await fetch('/api/instructor/delete-lab-pod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseId: course, podId: p.podId }) });
-    await loadPods(); await loadAssignments();
-  }
-
-  // Device editor helpers
-  function addDevice() { setDevices(ds => [...ds, { deviceId: crypto.randomUUID(), name: '', type: 'router', interfaces: [], notes: '' }]); }
-  function removeDevice(id: string) { setDevices(ds => ds.filter(d => d.deviceId !== id)); }
-  function updateDevice(id: string, field: string, val: string) { setDevices(ds => ds.map(d => d.deviceId === id ? { ...d, [field]: val } : d)); }
-  function addInterface(deviceId: string) { setDevices(ds => ds.map(d => d.deviceId === deviceId ? { ...d, interfaces: [...d.interfaces, { name: '', ip: '', description: '' }] } : d)); }
-  function removeInterface(deviceId: string, idx: number) { setDevices(ds => ds.map(d => d.deviceId === deviceId ? { ...d, interfaces: d.interfaces.filter((_: any, i: number) => i !== idx) } : d)); }
-  function updateInterface(deviceId: string, idx: number, field: string, val: string) { setDevices(ds => ds.map(d => d.deviceId === deviceId ? { ...d, interfaces: d.interfaces.map((iface: any, i: number) => i === idx ? { ...iface, [field]: val } : iface) } : d)); }
-
-  // Assignments
-  function startAssign(a: AssignmentRow) {
-    setEditAsgn(a.email);
-    setAsgnForm({ podId: a.podId ?? '', vmName: a.vmName ?? '', natPort: a.natPort != null ? String(a.natPort) : '', notes: a.notes ?? '' });
-  }
-  function cancelAssign() { setEditAsgn(null); }
-
-  async function saveAssignment(email: string) {
-    if (!asgnForm.podId) { alert('Select a pod'); return; }
-    setSavingAsgn(true);
-    try {
-      const r = await fetch('/api/instructor/save-pod-assignment', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: course, email, podId: asgnForm.podId, vmName: asgnForm.vmName, natPort: asgnForm.natPort ? Number(asgnForm.natPort) : null, notes: asgnForm.notes }),
-      });
-      if (r.ok) { setEditAsgn(null); await loadAssignments(); }
-      else { const d = await r.json(); alert(d.error ?? 'Save failed'); }
-    } finally { setSavingAsgn(false); }
-  }
-
-  async function removeAssignment(email: string) {
-    if (!confirm(`Remove pod assignment for ${email}?`)) return;
-    await fetch('/api/instructor/delete-pod-assignment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseId: course, email }) });
-    await loadAssignments();
-  }
-
-  const DEVICE_TYPES = ['router', 'switch', 'firewall', 'server', 'vm', 'access-point', 'other'];
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  const studentPods = pods.filter(p => p.professorOnly !== 'true');
+  const profPods = pods.filter(p => p.professorOnly === 'true');
+  const roleBadge = (roleKey: string) => {
+    const ROLE_COLORS: Record<string, string> = {
+      'firewall-manager': 'bg-red-500/20 text-red-300 border-red-500/40',
+      'windows-server-manager': 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+      'dmz-server-manager': 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+      'user-connectivity-tester-1': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+      'user-connectivity-tester-2': 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+    };
+    return ROLE_COLORS[roleKey] ?? 'bg-slate-500/20 text-slate-300 border-slate-500/40';
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Course selector */}
-      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
-        {COURSES_LOCAL.map(c => (
+      <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto">
+        {COURSES.map(c => (
           <button key={c.id} onClick={() => setCourse(c.id)}
             className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'}`}>
             {c.label.split('—')[0].trim()}
@@ -2233,235 +2309,402 @@ function LabPodsTab() {
         ))}
       </div>
 
-      {/* Sub-view pills */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex gap-1 p-1 bg-slate-800 border border-slate-700 rounded-xl">
-          {(['pods', 'assignments'] as SubView[]).map(sv => (
+      {/* Sub-view tabs */}
+      <div className="flex gap-1 p-1 bg-slate-800 border border-slate-700 rounded-xl w-fit">
+        {(['pods', 'assignments', 'import', 'audit'] as SubView[]).map(sv => {
+          const labels: Record<SubView, string> = { pods: 'Pods', assignments: 'Assignments', import: 'Import', audit: 'Audit' };
+          const Icons: Record<SubView, typeof Server> = { pods: Server, assignments: Users, import: Upload, audit: FileText };
+          const Icon = Icons[sv];
+          return (
             <button key={sv} onClick={() => setSubView(sv)}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${subView === sv ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'}`}>
-              {sv === 'pods' ? <span className="flex items-center gap-2"><Server className="w-4 h-4" />Pod Library</span> : <span className="flex items-center gap-2"><Users className="w-4 h-4" />Assignments</span>}
+              className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${subView === sv ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'}`}>
+              <Icon className="w-4 h-4" />{labels[sv]}
             </button>
-          ))}
-        </div>
-        {subView === 'pods' && !showPodForm && (
-          <button onClick={openNewPod} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-colors">
-            <Plus className="w-4 h-4" /> New Pod
-          </button>
-        )}
+          );
+        })}
       </div>
 
-      {/* ── Pod Library ───────────────────────────────────────────────── */}
-      {subView === 'pods' && !showPodForm && (
-        loadingPods ? (
-          <div className="flex items-center justify-center py-12 text-slate-500"><RefreshCw className="w-5 h-5 animate-spin mr-2" />Loading…</div>
-        ) : pods.length === 0 ? (
-          <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
-            <Server className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-slate-400 text-sm">No pods yet for this course. Click "New Pod" to create one.</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {pods.map(p => (
-              <div key={p.podId} className="bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4">
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div>
-                    <p className="text-slate-100 font-semibold">{p.podName}</p>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-slate-500">
-                      <span className="flex items-center gap-1"><Monitor className="w-3.5 h-3.5" />{p.rdpHost}</span>
-                      <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5" />{p.assignmentCount} student{p.assignmentCount !== 1 ? 's' : ''} assigned</span>
-                      <span className="flex items-center gap-1"><Network className="w-3.5 h-3.5" />{p.devices.length} device{p.devices.length !== 1 ? 's' : ''}</span>
-                      {p.topologyImageUrl && <span className="text-indigo-400">📷 Topology</span>}
-                    </div>
-                    {p.notes && <p className="text-xs text-slate-500 mt-1 italic">{p.notes}</p>}
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => openEditPod(p)} className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors"><Pencil className="w-3.5 h-3.5" />Edit</button>
-                    <button onClick={() => deletePod(p)} className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-700/40 transition-colors"><Trash2 className="w-3.5 h-3.5" />Delete</button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
+      {loading && (
+        <div className="flex items-center justify-center py-12 text-slate-500">
+          <RefreshCw className="w-5 h-5 animate-spin mr-2" />Loading…
+        </div>
       )}
 
-      {/* ── Pod Form (create / edit) ───────────────────────────────────── */}
-      {subView === 'pods' && showPodForm && (
-        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-slate-100">{editPod ? 'Edit Pod' : 'New Pod'}</h3>
-            <button onClick={cancelPodForm} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"><X className="w-4 h-4" /></button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-400">Pod Name *</label>
-              <input value={podName} onChange={e => setPodName(e.target.value)} placeholder="e.g. Pod 1 — Alpha Team"
-                className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+      {/* ── Pods View ─────────────────────────────────────────────────────── */}
+      {!loading && subView === 'pods' && (
+        <div className="space-y-4">
+          {!template && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-sm text-amber-300">
+              No lab template is associated with this course yet. Use the <button onClick={() => setSubView('import')} className="underline font-medium">Import</button> tab to load one.
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-400">RDP Host (Public IP) *</label>
-              <input value={rdpHost} onChange={e => setRdpHost(e.target.value)} placeholder="e.g. 203.0.113.45"
-                className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 font-mono text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          )}
+          {template && (
+            <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700/50">
+              <div>
+                <p className="text-sm font-semibold text-slate-200">{template.name}</p>
+                <p className="text-xs text-slate-500 mt-0.5">Template key: {template.templateKey} · Imported {new Date(template.importedAt).toLocaleDateString()}</p>
+              </div>
+              <span className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-1 rounded-full">Active</span>
             </div>
-          </div>
+          )}
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-400">Notes (optional)</label>
-            <textarea value={podNotes} onChange={e => setPodNotes(e.target.value)} rows={2} placeholder="Any extra info about this pod…"
-              className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none" />
-          </div>
-
-          {/* Topology Image */}
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-400">Topology Diagram (optional)</label>
-            <div className="flex items-center gap-3 flex-wrap">
-              <button type="button" disabled={uploadingTopo}
-                onClick={() => topoInputRef.current?.click()}
-                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors disabled:opacity-50">
-                <Upload className="w-4 h-4" />{uploadingTopo ? 'Uploading…' : topoUrl ? 'Replace Image' : 'Upload Image'}
-              </button>
-              {topoUrl && <span className="text-xs text-emerald-400 flex items-center gap-1"><Check className="w-3.5 h-3.5" />Image set</span>}
-              {topoUrl && <button onClick={() => setTopoUrl('')} className="text-xs text-red-400 hover:text-red-300">Remove</button>}
-              <input ref={topoInputRef} type="file" accept="image/*" className="hidden"
-                onChange={e => { const f = e.target.files?.[0]; if (f) uploadTopologyImage(f); e.target.value = ''; }} />
+          {pods.length === 0 && template && (
+            <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
+              <Server className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+              <p className="text-slate-400 text-sm">No pods found for this course.</p>
             </div>
-            {topoUrl && <img src={topoUrl} alt="Topology preview" className="mt-2 max-h-40 rounded-xl border border-slate-600 object-contain" />}
-          </div>
+          )}
 
-          {/* Devices */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-400">Devices &amp; IP Addressing</label>
-              <button type="button" onClick={addDevice} className="flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"><Plus className="w-3.5 h-3.5" />Add Device</button>
+          {studentPods.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Student Pods ({studentPods.length})</h4>
+              {studentPods.map(p => {
+                const assignedCount = students.filter(s => s.assignment?.podKey === p.podKey).length;
+                const totalSlots = p.roleSlotKeys?.length ?? 0;
+                return (
+                  <div key={p.podKey} className="bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-slate-100 font-semibold">{p.name}</p>
+                          <span className={`text-xs px-2 py-0.5 rounded-full border ${p.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : p.status === 'maintenance' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-500/20 text-slate-400 border-slate-500/40'}`}>{p.status}</span>
+                          {p.topologyStatus === 'ready' ? <span className="text-xs text-indigo-400">📷 Topology</span> : <span className="text-xs text-slate-500">No topology</span>}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">{p.domain} · {assignedCount}/{totalSlots} students assigned</div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {/* Status toggle */}
+                        {p.status === 'active'
+                          ? <button onClick={() => setPodStatus(template?.templateKey ?? '', p.podKey, 'inactive')} className="px-3 py-1.5 text-xs rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors">Deactivate</button>
+                          : <button onClick={() => setPodStatus(template?.templateKey ?? '', p.podKey, 'active')} className="px-3 py-1.5 text-xs rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition-colors">Activate</button>
+                        }
+                        {/* Topology upload */}
+                        <label className="px-3 py-1.5 text-xs rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors cursor-pointer flex items-center gap-1">
+                          <Upload className="w-3 h-3" />{p.topologyStatus === 'ready' ? 'Replace' : 'Upload'} Topology
+                          <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={async e => {
+                            const file = e.target.files?.[0];
+                            if (file && template) { await uploadTopology(template.templateKey, p.podKey, file); e.target.value = ''; }
+                          }} />
+                        </label>
+                      </div>
+                    </div>
+                    {/* Topology preview */}
+                    {p.topologyImageUrl && (
+                      <img src={p.topologyImageUrl} alt="Topology" className="mt-3 max-h-32 rounded-xl border border-slate-600 object-contain" />
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            {devices.map((dev) => (
-              <div key={dev.deviceId} className="bg-slate-700/50 border border-slate-600/50 rounded-xl p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  <input value={dev.name} onChange={e => updateDevice(dev.deviceId, 'name', e.target.value)} placeholder="Device name (e.g. Router R1)"
-                    className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                  <select value={dev.type} onChange={e => updateDevice(dev.deviceId, 'type', e.target.value)}
-                    className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-indigo-500">
-                    {DEVICE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                  <button type="button" onClick={() => removeDevice(dev.deviceId)} className="p-2 text-red-400 hover:text-red-300 transition-colors"><Trash2 className="w-4 h-4" /></button>
+          )}
+
+          {profPods.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Professor-Only Pods</h4>
+              {profPods.map(p => (
+                <div key={p.podKey} className="bg-slate-800/50 border border-slate-700/40 border-dashed rounded-2xl px-5 py-4">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-amber-400" />
+                    <p className="text-slate-300 font-medium">{p.name}</p>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">Prof-only</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full border ${p.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-500/20 text-slate-400 border-slate-500/40'}`}>{p.status}</span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">{p.domain} · Students cannot see this pod</p>
                 </div>
-                <input value={dev.notes ?? ''} onChange={e => updateDevice(dev.deviceId, 'notes', e.target.value)} placeholder="Device notes (optional)"
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                {/* Interfaces */}
-                <div className="space-y-2">
-                  {dev.interfaces.map((iface: any, ii: number) => (
-                    <div key={ii} className="flex items-center gap-2">
-                      <input value={iface.name} onChange={e => updateInterface(dev.deviceId, ii, 'name', e.target.value)} placeholder="Interface (e.g. Gi0/0)"
-                        className="w-28 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-slate-100 text-xs font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                      <input value={iface.ip} onChange={e => updateInterface(dev.deviceId, ii, 'ip', e.target.value)} placeholder="IP/CIDR (e.g. 192.168.1.1/24)"
-                        className="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-slate-100 text-xs font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                      <input value={iface.description ?? ''} onChange={e => updateInterface(dev.deviceId, ii, 'description', e.target.value)} placeholder="Description"
-                        className="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-slate-100 text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                      <button type="button" onClick={() => removeInterface(dev.deviceId, ii)} className="text-red-400 hover:text-red-300 transition-colors"><X className="w-3.5 h-3.5" /></button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Assignments View ───────────────────────────────────────────────── */}
+      {!loading && subView === 'assignments' && (
+        <div className="space-y-4">
+          {!template && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-sm text-amber-300">
+              No template for this course. <button onClick={() => setSubView('import')} className="underline">Import one first.</button>
+            </div>
+          )}
+          {students.length === 0 && !loading && (
+            <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
+              <Users className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+              <p className="text-slate-400 text-sm">No students enrolled in this course.</p>
+            </div>
+          )}
+          {students.map(s => {
+            const a = s.assignment;
+            const isEditing = editEmail === s.email;
+            const isSaving = saving === s.email;
+            const assignablePods = studentPods;
+            const editPod = pods.find(p => p.podKey === assignForm.podKey);
+            const editPodDevices: any[] = editPod ? (() => {
+              try { return JSON.parse((editPod as any).devicesJson ?? JSON.stringify(editPod.devices ?? '[]')); } catch { return editPod.devices ?? []; }
+            })() : [];
+            const assignableDevices = editPodDevices.filter((d: any) => d.assignable !== false && d.type !== 'firewall');
+            // Roles already taken in this pod (excluding current student)
+            const takenRoles = students
+              .filter(st => st.email !== s.email && st.assignment?.podKey === assignForm.podKey && st.assignment?.roleKey)
+              .map(st => st.assignment!.roleKey);
+            const takenDevices = students
+              .filter(st => st.email !== s.email && st.assignment?.podKey === assignForm.podKey && st.assignment?.deviceKey)
+              .map(st => st.assignment!.deviceKey);
+            const availableRoles = (template?.roles ?? []).filter(r =>
+              editPod?.roleSlotKeys?.includes(r.key) && !takenRoles.includes(r.key)
+            );
+
+            return (
+              <div key={s.email} className={`rounded-2xl border px-5 py-4 ${isEditing ? 'bg-slate-800 border-indigo-500/50' : 'bg-slate-800/50 border-slate-700/50'}`}>
+                {/* Student header */}
+                <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
+                  <div>
+                    <p className="font-medium text-slate-200">{s.lastName}, {s.firstName}</p>
+                    <p className="text-xs text-slate-500">{s.email}</p>
+                  </div>
+                  {!isEditing && (
+                    <div className="flex gap-2">
+                      <button onClick={() => startAssign(s)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors">
+                        <Pencil className="w-3 h-3" />{a ? 'Edit' : 'Assign'}
+                      </button>
+                      {a && (
+                        <button onClick={() => unassign(s.email)} disabled={isSaving} className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-700/40 transition-colors">
+                          <X className="w-3 h-3" />Remove
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Current assignment summary */}
+                {!isEditing && a && (
+                  <div className="flex flex-wrap gap-2">
+                    <span className="flex items-center gap-1.5 text-xs bg-slate-700/50 border border-slate-600/50 rounded-lg px-2 py-1">
+                      <Server className="w-3 h-3 text-slate-400" />{a.podName}
+                    </span>
+                    <span className={`flex items-center gap-1.5 text-xs border rounded-lg px-2 py-1 ${roleBadge(a.roleKey)}`}>
+                      <Shield className="w-3 h-3" />{a.roleName}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-xs bg-slate-700/50 border border-slate-600/50 rounded-lg px-2 py-1">
+                      <Monitor className="w-3 h-3 text-slate-400" />{a.vmName}
+                    </span>
+                    <span className={`text-xs px-2 py-1 rounded-lg border ${a.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-slate-500/10 text-slate-400 border-slate-600'}`}>{a.status}</span>
+                  </div>
+                )}
+                {!isEditing && !a && (
+                  <p className="text-xs text-slate-500 italic">Not assigned to a pod</p>
+                )}
+
+                {/* Edit form */}
+                {isEditing && (
+                  <div className="space-y-4 mt-2">
+                    {assignError && <p className="text-xs text-red-400 bg-red-900/20 border border-red-500/30 rounded-lg px-3 py-2">{assignError}</p>}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {/* Pod selector */}
+                      <div className="space-y-1">
+                        <label className="text-xs text-slate-400 font-medium">Pod</label>
+                        <select value={assignForm.podKey} onChange={e => setAssignForm(f => ({ ...f, podKey: e.target.value, roleKey: '', deviceKey: '' }))}
+                          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:border-indigo-500">
+                          <option value="">— select pod —</option>
+                          {assignablePods.map(p => <option key={p.podKey} value={p.podKey}>{p.name}</option>)}
+                        </select>
+                      </div>
+                      {/* Role selector */}
+                      <div className="space-y-1">
+                        <label className="text-xs text-slate-400 font-medium">Role</label>
+                        <select value={assignForm.roleKey} onChange={e => setAssignForm(f => ({ ...f, roleKey: e.target.value }))}
+                          disabled={!assignForm.podKey}
+                          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:border-indigo-500 disabled:opacity-50">
+                          <option value="">— select role —</option>
+                          {availableRoles.map(r => <option key={r.key} value={r.key}>{r.name}</option>)}
+                        </select>
+                      </div>
+                      {/* VM selector */}
+                      <div className="space-y-1">
+                        <label className="text-xs text-slate-400 font-medium">VM</label>
+                        <select value={assignForm.deviceKey} onChange={e => setAssignForm(f => ({ ...f, deviceKey: e.target.value }))}
+                          disabled={!assignForm.podKey}
+                          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:border-indigo-500 disabled:opacity-50">
+                          <option value="">— select VM —</option>
+                          {assignableDevices.map((d: any) => (
+                            <option key={d.key} value={d.key} disabled={takenDevices.includes(d.key)}>
+                              {d.vmName ?? d.name}{takenDevices.includes(d.key) ? ' (taken)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <button onClick={() => { setEditEmail(null); setAssignError(''); }} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs transition-colors">Cancel</button>
+                      <button onClick={() => saveAssign(s.email)} disabled={isSaving}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium transition-colors">
+                        <Check className="w-3.5 h-3.5" />{isSaving ? 'Saving…' : 'Save Assignment'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Import View ────────────────────────────────────────────────────── */}
+      {!loading && subView === 'import' && (
+        <div className="space-y-5">
+          <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 space-y-5">
+            <h3 className="text-sm font-semibold text-slate-200">Import Lab Template</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Upload your lab template JSON file (e.g. <code className="text-slate-300">itsy2310-lab-template.json</code>) and the matching topology PNG files. The system validates before writing anything.
+            </p>
+
+            {importSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">{importSuccess}</div>
+            )}
+            {importError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">{importError}</div>
+            )}
+
+            {/* Step 1: Upload JSON */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-400">Step 1 — Lab Template JSON *</label>
+              <div className="flex items-center gap-3">
+                <button onClick={() => jsonInputRef.current?.click()}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors">
+                  <FileText className="w-4 h-4" />{importFileName || 'Select JSON file'}
+                </button>
+                {importFileName && <span className="text-xs text-emerald-400 flex items-center gap-1"><Check className="w-3 h-3" />{importFileName}</span>}
+                <input ref={jsonInputRef} type="file" accept=".json,application/json" className="hidden"
+                  onChange={e => { const f = e.target.files?.[0]; if (f) loadJsonFile(f); e.target.value = ''; }} />
+              </div>
+            </div>
+
+            {/* Step 2: Upload topology images */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-400">Step 2 — Topology Images (PNG, one per student pod)</label>
+              <div className="flex items-center gap-3">
+                <button onClick={() => topoInputRef.current?.click()}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors">
+                  <Upload className="w-4 h-4" />Select PNGs ({importTopologyFiles.length} selected)
+                </button>
+                <input ref={topoInputRef} type="file" accept="image/png" multiple className="hidden"
+                  onChange={e => { setImportTopologyFiles(Array.from(e.target.files ?? [])); }} />
+              </div>
+              {importTopologyFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {importTopologyFiles.map(f => (
+                    <span key={f.name} className="text-xs bg-slate-700 text-slate-300 border border-slate-600 rounded-lg px-2 py-1">{f.name}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Validation preview */}
+            {importPreview && (
+              <div className="bg-slate-900/50 border border-slate-700 rounded-xl p-4 space-y-2">
+                <p className="text-xs font-semibold text-slate-300">Validation Preview ✅</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Template', value: importPreview.templateName ?? importPreview.templateKey },
+                    { label: 'Total Pods', value: importPreview.podCount },
+                    { label: 'Student Pods', value: importPreview.studentPodCount },
+                    { label: 'Roles', value: importPreview.roleCount },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="bg-slate-800 rounded-lg px-3 py-2">
+                      <p className="text-xs text-slate-500">{label}</p>
+                      <p className="text-sm font-semibold text-slate-200">{String(value)}</p>
                     </div>
                   ))}
-                  <button type="button" onClick={() => addInterface(dev.deviceId)} className="text-xs text-slate-400 hover:text-slate-300 flex items-center gap-1 transition-colors"><Plus className="w-3 h-3" />Add Interface</button>
                 </div>
+                {importPreview.warnings?.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {importPreview.warnings.map((w: string, i: number) => (
+                      <p key={i} className="text-xs text-amber-400 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{w}</p>
+                    ))}
+                  </div>
+                )}
               </div>
-            ))}
+            )}
+
+            {/* Step 3: Course association */}
+            {importPreview && (
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-slate-400">Step 3 — Associate with Course</label>
+                <select value={importCourse} onChange={e => setImportCourse(e.target.value)}
+                  className="w-full sm:w-auto bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 text-slate-100 text-sm focus:outline-none focus:border-indigo-500">
+                  {COURSES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              </div>
+            )}
+
+            {/* Step 4: Commit */}
+            {importPreview && (
+              <div className="flex gap-3">
+                <button onClick={() => { setImportJson(null); setImportFileName(''); setImportPreview(null); setImportTopologyFiles([]); setImportError(''); }}
+                  className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors">Reset</button>
+                <button onClick={commitImport} disabled={importing}
+                  className="flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition-colors">
+                  {importing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  {importing ? 'Importing…' : 'Confirm Import'}
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={cancelPodForm} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors">Cancel</button>
-            <button type="button" onClick={savePod} disabled={savingPod}
-              className="flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition-colors">
-              <Save className="w-4 h-4" />{savingPod ? 'Saving…' : editPod ? 'Save Changes' : 'Create Pod'}
-            </button>
+          {/* Help card */}
+          <div className="bg-slate-800/30 border border-slate-700/30 rounded-xl p-4 text-xs text-slate-500 leading-relaxed space-y-1">
+            <p className="font-medium text-slate-400">How importing works</p>
+            <p>• Upload the template JSON — it validates immediately (no writes).</p>
+            <p>• Upload topology PNGs separately — filenames are matched to pod entries in the JSON.</p>
+            <p>• Select which course to link the template to, then confirm.</p>
+            <p>• Re-importing the same template key performs an update (safe to repeat).</p>
+            <p>• No student assignments are created — you assign students manually in the Assignments tab.</p>
           </div>
         </div>
       )}
 
-      {/* ── Assignments ───────────────────────────────────────────────── */}
-      {subView === 'assignments' && (
-        loadingAsgn ? (
-          <div className="flex items-center justify-center py-12 text-slate-500"><RefreshCw className="w-5 h-5 animate-spin mr-2" />Loading…</div>
-        ) : assignments.length === 0 ? (
-          <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
-            <Users className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-slate-400 text-sm">No students enrolled in this course yet.</p>
+      {/* ── Audit View ─────────────────────────────────────────────────────── */}
+      {!loading && subView === 'audit' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-slate-500">Showing last 50 events for this course</p>
+            <button onClick={loadAudit} className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors">
+              <RefreshCw className="w-3.5 h-3.5" />Refresh
+            </button>
           </div>
-        ) : (
-          <div className="rounded-2xl bg-slate-800 border border-slate-700 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-700 text-xs text-slate-500">
-                  <th className="text-left px-5 py-3 font-medium">Student</th>
-                  <th className="text-left px-5 py-3 font-medium">Pod</th>
-                  <th className="text-left px-5 py-3 font-medium hidden lg:table-cell">VM Name</th>
-                  <th className="text-left px-5 py-3 font-medium hidden md:table-cell">NAT Port</th>
-                  <th className="text-left px-5 py-3 font-medium hidden xl:table-cell">Notes</th>
-                  <th className="px-5 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {assignments.map(a => (
-                  <tr key={a.email} className="border-b border-slate-700/50 last:border-0">
-                    {editAsgn === a.email ? (
-                      /* Edit row */
-                      <td colSpan={6} className="px-5 py-3">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span className="font-medium text-slate-200 min-w-[120px]">{a.firstName} {a.lastName}</span>
-                          <select value={asgnForm.podId} onChange={e => setAsgnForm(f => ({ ...f, podId: e.target.value }))}
-                            className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-xs focus:outline-none focus:border-indigo-500">
-                            <option value="">— select pod —</option>
-                            {pods.map(p => <option key={p.podId} value={p.podId}>{p.podName}</option>)}
-                          </select>
-                          <input value={asgnForm.vmName} onChange={e => setAsgnForm(f => ({ ...f, vmName: e.target.value }))} placeholder="VM Name"
-                            className="w-28 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-xs font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                          <input value={asgnForm.natPort} onChange={e => setAsgnForm(f => ({ ...f, natPort: e.target.value }))} placeholder="NAT Port" type="number"
-                            className="w-24 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-xs font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                          <input value={asgnForm.notes} onChange={e => setAsgnForm(f => ({ ...f, notes: e.target.value }))} placeholder="Notes (optional)"
-                            className="flex-1 min-w-[120px] bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-100 text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                          <div className="flex gap-2">
-                            <button onClick={() => saveAssignment(a.email)} disabled={savingAsgn}
-                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium transition-colors flex items-center gap-1">
-                              <Check className="w-3.5 h-3.5" />{savingAsgn ? 'Saving…' : 'Save'}
-                            </button>
-                            <button onClick={cancelAssign} className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs transition-colors">
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </td>
-                    ) : (
-                      <>
-                        <td className="px-5 py-3 font-medium text-slate-200">{a.lastName}, {a.firstName}<div className="text-xs text-slate-500">{a.email}</div></td>
-                        <td className="px-5 py-3">
-                          {a.podName ? <span className="text-sm text-slate-300">{a.podName}</span> : <span className="text-xs text-slate-500 italic">Unassigned</span>}
-                        </td>
-                        <td className="px-5 py-3 font-mono text-xs text-slate-400 hidden lg:table-cell">{a.vmName ?? '—'}</td>
-                        <td className="px-5 py-3 font-mono text-xs text-slate-400 hidden md:table-cell">{a.natPort ?? '—'}</td>
-                        <td className="px-5 py-3 text-xs text-slate-500 hidden xl:table-cell">{a.notes ?? '—'}</td>
-                        <td className="px-5 py-3">
-                          <div className="flex gap-2 justify-end">
-                            <button onClick={() => startAssign(a)} className="px-3 py-1.5 text-xs rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1">
-                              <Pencil className="w-3 h-3" />{a.podName ? 'Edit' : 'Assign'}
-                            </button>
-                            {a.podId && (
-                              <button onClick={() => removeAssignment(a.email)} className="px-3 py-1.5 text-xs rounded-lg bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-700/40 transition-colors">
-                                <X className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {audit.length === 0 && (
+            <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
+              <FileText className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+              <p className="text-slate-400 text-sm">No audit events yet for this course.</p>
+            </div>
+          )}
+          <div className="space-y-2">
+            {audit.map((ev, i) => {
+              const ACTION_COLORS: Record<string, string> = {
+                assign: 'text-emerald-400', unassign: 'text-red-400',
+                'change-role': 'text-blue-400', 'change-vm': 'text-cyan-400',
+                move: 'text-purple-400', 'set-pod-status': 'text-amber-400',
+              };
+              const color = ACTION_COLORS[ev.action] ?? 'text-slate-400';
+              const dateStr = ev.Timestamp ? new Date(ev.Timestamp).toLocaleString() : '—';
+              return (
+                <div key={i} className="flex gap-3 px-4 py-3 bg-slate-800/50 border border-slate-700/50 rounded-xl text-xs">
+                  <span className={`font-semibold min-w-[100px] ${color}`}>{ev.action}</span>
+                  <span className="text-slate-300 flex-1">{ev.studentEmail}</span>
+                  {ev.toPodKey && <span className="text-slate-500">→ {ev.toPodKey}</span>}
+                  {ev.toRoleKey && <span className="text-slate-500">role: {ev.toRoleKey}</span>}
+                  {ev.toDeviceKey && <span className="text-slate-500">vm: {ev.toDeviceKey}</span>}
+                  <span className="text-slate-500 shrink-0">{dateStr}</span>
+                </div>
+              );
+            })}
           </div>
-        )
+        </div>
       )}
     </div>
   );
 }
+
+
+
 
 function OverviewTab() {
   const [stats, setStats] = useState({ enrolled: 0, activeCodes: 0 });
