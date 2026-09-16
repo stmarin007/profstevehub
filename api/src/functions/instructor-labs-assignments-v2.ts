@@ -89,7 +89,7 @@ app.http('instructor-labs-assignments-v2', {
         try {
           const u = await usersTable().getEntity<{
             firstName: string; lastName: string; username: string;
-          }>(email, 'profile');
+          }>('users', email);
           firstName = u.firstName ?? '';
           lastName = u.lastName ?? '';
           username = u.username ?? '';
