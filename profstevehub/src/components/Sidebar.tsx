@@ -3,10 +3,10 @@ import {
   House, Calendar, BookOpen, FlaskConical,
   ClipboardList, FolderOpen, HelpCircle, ShieldCheck,
   LogOut, Menu, X, Shield, Star, Search, CalendarDays,
-  ChevronRight, GraduationCap, FileQuestion,
+  ChevronRight, GraduationCap, FileQuestion, Server,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useAuthStore } from '../store';
+import { useAuthStore, usePodsStore } from '../store';
 import { cn } from '../lib';
 
 const NAV_ITEMS = [
@@ -25,14 +25,18 @@ const NAV_ITEMS = [
 
 export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void }) {
   const { user, activeSection, availableSections, returnToCoursePicker, logout } = useAuthStore();
+  const { hasPodsBySectionId } = usePodsStore();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   const isInstructor = user?.role === 'instructor';
+  // Show Lab Pods nav item only if the active section has pods configured
+  const showLabPods = isInstructor || (activeSection?.sectionId != null && hasPodsBySectionId[activeSection.sectionId] === true);
 
   const navItems = [
     ...NAV_ITEMS,
+    ...(showLabPods ? [{ to: '/pods', icon: Server, label: 'Lab Pods' }] : []),
     ...(isInstructor ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
   ];
 

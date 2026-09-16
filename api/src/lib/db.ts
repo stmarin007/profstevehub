@@ -18,6 +18,7 @@ export async function ensureTables(): Promise<void> {
     'Rubrics', 'StudentGrades', 'Quizzes', 'QuizSubmissions',
     'Assignments', 'AssignmentSubmissions',
     'Resources', 'LearnCards', 'LiveMessages', 'MessageDismissals', 'UserHeartbeats',
+    'LabPods', 'PodAssignments',
   ];
   for (const table of tables) {
     try { await service.createTable(table); }
@@ -55,3 +56,5 @@ export const learnCardsTable           = () => getTableClient('LearnCards');
 export const liveMessagesTable         = () => getTableClient('LiveMessages');
 export const messageDismissalsTable    = () => getTableClient('MessageDismissals');
 export const userHeartbeatsTable       = () => getTableClient('UserHeartbeats');
+export const labPodsTable              = () => getTableClient('LabPods');
+export const podAssignmentsTable       = () => getTableClient('PodAssignments');

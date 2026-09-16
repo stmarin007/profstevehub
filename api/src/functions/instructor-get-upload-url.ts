@@ -12,18 +12,20 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const body = await req.json() as any;
     const { courseId, fileName, mimeType, container: containerParam } = body;
 
-    // Support two containers: 'resources' (default) and 'quiz-images'
-    const isQuizImages = containerParam === 'quiz-images';
+    // Support multiple upload targets: 'resources' (default), 'quiz-images', 'pod-topology'
+    const isQuizImages  = containerParam === 'quiz-images';
+    const isPodTopology = containerParam === 'pod-topology';
 
     if (!fileName) return { status: 400, jsonBody: { error: 'fileName required' } };
-    if (!isQuizImages && !courseId) return { status: 400, jsonBody: { error: 'courseId required' } };
+    if (!isQuizImages && !isPodTopology && !courseId) return { status: 400, jsonBody: { error: 'courseId required' } };
 
     const safeName = fileName.replace(/[^a-zA-Z0-9._\-]/g, '_');
-    // Always use the existing 'resources' container — quiz images get a quiz-images/ prefix
     const CONTAINER = 'resources';
     const blobName = isQuizImages
       ? `quiz-images/${crypto.randomUUID()}-${safeName}`
-      : `${courseId}/${crypto.randomUUID()}-${safeName}`;
+      : isPodTopology
+        ? `pod-topology/${crypto.randomUUID()}-${safeName}`
+        : `${courseId}/${crypto.randomUUID()}-${safeName}`;
 
     const blobServiceClient = BlobServiceClient.fromConnectionString(CONN_STR);
     const containerClient   = blobServiceClient.getContainerClient(CONTAINER);

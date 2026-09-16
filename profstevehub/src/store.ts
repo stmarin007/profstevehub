@@ -214,3 +214,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 }));
+
+// ── Pods store — tracks hasPods flag per sectionId ─────────────────────────
+interface PodsState {
+  hasPodsBySectionId: Record<string, boolean>;
+  setHasPods: (sectionId: string, hasPods: boolean) => void;
+}
+
+export const usePodsStore = create<PodsState>((set) => ({
+  hasPodsBySectionId: {},
+  setHasPods: (sectionId, hasPods) =>
+    set((s) => ({ hasPodsBySectionId: { ...s.hasPodsBySectionId, [sectionId]: hasPods } })),
+}));
