@@ -177,12 +177,14 @@ function TopologyViewer({ url, podName, onClose }: { url: string; podName: strin
         onWheel={onWheel} onTouchStart={onTouchStart} onTouchMove={onTouchMove}
       >
         <div className="w-full h-full flex items-center justify-center">
-          <img
-            src={url}
-            alt={`${podName} network topology diagram`}
-            style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: 'center', transition: dragging ? 'none' : 'transform 0.1s ease', maxWidth: 'none' }}
-            draggable={false}
-          />
+          <div className="bg-white rounded-lg p-2">
+            <img
+              src={url}
+              alt={`${podName} network topology diagram`}
+              style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: 'center', transition: dragging ? 'none' : 'transform 0.1s ease', maxWidth: 'none' }}
+              draggable={false}
+            />
+          </div>
         </div>
       </div>
       <div className="text-center text-xs text-slate-500 py-2 shrink-0">
@@ -483,8 +485,8 @@ function TopologyTab({ a }: { a: Assignment }) {
       {fullscreen && <TopologyViewer url={a.topologyImageUrl} podName={a.podName} onClose={() => setFullscreen(false)} />}
       <div className="space-y-4">
         <div className="text-sm text-slate-400">Click the image to open the full-screen interactive viewer.</div>
-        <button onClick={() => setFullscreen(true)} className="w-full group relative overflow-hidden rounded-2xl border border-slate-700/50 hover:border-blue-500/50 transition-colors">
-          <img src={a.topologyImageUrl} alt={`${a.podName} network topology`} className="w-full h-auto object-contain max-h-[60vh]" />
+        <button onClick={() => setFullscreen(true)} className="w-full group relative overflow-hidden rounded-2xl border border-slate-700/50 hover:border-blue-500/50 transition-colors bg-white">
+          <img src={a.topologyImageUrl} alt={`${a.podName} network topology`} className="w-full h-auto object-contain max-h-[60vh] p-3" />
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 flex items-center justify-center transition-all">
             <div className="opacity-0 group-hover:opacity-100 flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 text-sm font-medium transition-opacity">
               <ZoomIn className="w-4 h-4" />Open Fullscreen

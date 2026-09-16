@@ -60,10 +60,16 @@ app.http('instructor-labs-import-commit', {
       for (const pod of pods) {
         if (!pod.key) continue;
 
+        // Try full path first, then basename (browser uploads strip directory prefix)
+        const mediaFile = pod.topology?.mediaFile ?? '';
+        const mediaBasename = mediaFile.split('/').pop() ?? mediaFile;
         const resolvedTopologyUrl =
-          topologyUrls && pod.topology?.mediaFile && topologyUrls[pod.topology.mediaFile]
-            ? topologyUrls[pod.topology.mediaFile]
-            : '';
+          topologyUrls && (
+            topologyUrls[mediaFile] ||
+            topologyUrls[mediaBasename] ||
+            topologyUrls[mediaBasename.toLowerCase()] ||
+            ''
+          );
 
         const roleSlotKeys: string[] = (pod.roleSlots ?? []).map((rs: any) => rs.roleKey);
 
@@ -74,8 +80,8 @@ app.http('instructor-labs-import-commit', {
           professorOnly: String(pod.professorOnly ?? false),
           studentAssignable: String(pod.studentAssignable ?? !(pod.professorOnly ?? false)),
           status: pod.status ?? 'active',
-          topologyStatus: pod.topology?.status ?? 'pending',
-          topologyImageUrl: resolvedTopologyUrl,
+          topologyStatus: resolvedTopologyUrl ? 'ready' : (pod.topology?.status ?? 'pending'),
+          topologyImageUrl: resolvedTopologyUrl || '',
           domain: pod.domain ?? '',
           networksJson: JSON.stringify(pod.networks ?? []),
           devicesJson: JSON.stringify(pod.devices ?? []),
