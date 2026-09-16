@@ -6,7 +6,7 @@ import {
   ChevronRight, GraduationCap, FileQuestion, Server,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useAuthStore, usePodsStore } from '../store';
+import { useAuthStore } from '../store';
 import { cn } from '../lib';
 
 const NAV_ITEMS = [
@@ -25,7 +25,6 @@ const NAV_ITEMS = [
 
 export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void }) {
   const { user, activeSection, availableSections, returnToCoursePicker, logout } = useAuthStore();
-  const { hasPodsBySectionId } = usePodsStore();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
