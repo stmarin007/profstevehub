@@ -1,293 +1,756 @@
-import { useEffect, useState } from 'react';
-import { useAuthStore, usePodsStore } from '../store';
-import { Server, Copy, Check, Monitor, Network, ZoomIn, X, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { useAuthStore } from '../store';
+import {
+  Server, Monitor, Shield, Network, Users, FileText, Copy, Check,
+  Eye, EyeOff, Download, ExternalLink, ZoomIn, ZoomOut, X,
+  ChevronRight, Wifi, Globe, AlertCircle, Loader2, RefreshCw,
+} from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
-interface DeviceInterface {
-  name: string;
-  ip: string;
-  description?: string;
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface Credentials { username: string; password: string; }
+interface Network {
+  zone: string; subnet: string; gateway?: string; shared?: boolean;
+  dhcp?: { start: string; end: string; router: string; dns: string[]; domain: string; };
+}
+interface SharedSystem {
+  key: string; displayName: string; type: string;
+  address: string; zone: string; credentials: Credentials;
+}
+interface FtdvInterface { id: string; role: string; address: string; prefix: number; }
+interface GroupMember { name: string; roleKey: string; roleName: string; vmName: string; isSelf: boolean; }
+interface Assignment {
+  podKey: string; podName: string; podStatus: string;
+  domain: string; topologyImageUrl: string | null; topologyStatus: string;
+  roleKey: string; roleName: string; roleResponsibilities: string[];
+  deviceKey: string; vmName: string; vmDisplayName: string;
+  vmType: string; vmStatus: string;
+  rdpHost: string; rdpPort: number;
+  credentials: Credentials;
+  group: GroupMember[];
+  networks: Network[];
+  sharedSystems: SharedSystem[];
+  ftdvInterfaces: FtdvInterface[];
 }
 
-interface Device {
-  deviceId: string;
-  name: string;
-  type: string;
-  interfaces: DeviceInterface[];
-  notes?: string;
-}
+type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout';
+const TABS: { id: Tab; label: string; icon: typeof Server }[] = [
+  { id: 'overview',  label: 'Overview',        icon: Server   },
+  { id: 'my-vm',     label: 'My VM',            icon: Monitor  },
+  { id: 'my-role',   label: 'My Role',          icon: Shield   },
+  { id: 'topology',  label: 'Topology',         icon: Network  },
+  { id: 'shared',    label: 'Shared Systems',   icon: Globe    },
+  { id: 'network',   label: 'Network Details',  icon: Wifi     },
+  { id: 'group',     label: 'Group',            icon: Users    },
+  { id: 'handout',   label: 'Handout',          icon: FileText },
+];
 
-interface PodData {
-  podId: string;
-  podName: string;
-  rdpHost: string;
-  topologyImageUrl: string | null;
-  notes: string;
-  devices: Device[];
-}
-
-interface AssignmentData {
-  vmName: string;
-  natPort: number | null;
-  notes: string;
-  assignedAt: string;
-}
-
-const DEVICE_TYPE_COLORS: Record<string, string> = {
-  router:       'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  switch:       'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
-  firewall:     'bg-red-500/20 text-red-300 border-red-500/30',
-  server:       'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  vm:           'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-  'access-point': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-  other:        'bg-slate-500/20 text-slate-300 border-slate-500/30',
+const ROLE_COLORS: Record<string, string> = {
+  'firewall-manager':           'bg-red-500/20 text-red-300 border-red-500/40',
+  'windows-server-manager':     'bg-blue-500/20 text-blue-300 border-blue-500/40',
+  'dmz-server-manager':         'bg-purple-500/20 text-purple-300 border-purple-500/40',
+  'user-connectivity-tester-1': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  'user-connectivity-tester-2': 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
 };
 
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { /* clipboard not available */ }
-  }
+// ─── Small helpers ─────────────────────────────────────────────────────────────
+function CopyBtn({ value, size = 'sm' }: { value: string; size?: 'sm' | 'md' }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); } catch { return; }
+    setDone(true); setTimeout(() => setDone(false), 1800);
+  };
+  const cls = size === 'md'
+    ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs font-medium transition-colors'
+    : 'p-1.5 rounded-md hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors';
   return (
-    <button
-      onClick={copy}
-      title={`Copy ${label}`}
-      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-slate-100 text-xs transition-colors"
-    >
-      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-      {copied ? 'Copied!' : 'Copy'}
+    <button onClick={copy} className={cls} title={`Copy ${value}`}>
+      {done ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+      {size === 'md' && <span>{done ? 'Copied!' : 'Copy'}</span>}
     </button>
   );
 }
 
-export default function PodsPage() {
-  const { activeSection } = useAuthStore();
-  const { setHasPods } = usePodsStore();
+function CredentialRow({ label, value, masked = false }: { label: string; value: string; masked?: boolean }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-2 py-2 border-b border-slate-700/50 last:border-0">
+      <span className="text-xs text-slate-400 min-w-[80px]">{label}</span>
+      <div className="flex items-center gap-2 flex-1 min-w-0">
+        <code className="text-sm text-slate-200 font-mono truncate">
+          {masked && !revealed ? '••••••••••••' : value}
+        </code>
+      </div>
+      <div className="flex items-center gap-1 shrink-0">
+        {masked && (
+          <button onClick={() => setRevealed(r => !r)}
+            className="p-1.5 rounded-md hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors"
+            title={revealed ? 'Hide' : 'Show'}>
+            {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          </button>
+        )}
+        <CopyBtn value={value} />
+      </div>
+    </div>
+  );
+}
 
-  const [loading, setLoading]       = useState(true);
-  const [hasPods, setHasPods_]      = useState<boolean | null>(null);
-  const [assigned, setAssigned]     = useState(false);
-  const [pod, setPod]               = useState<PodData | null>(null);
-  const [assignment, setAssignment] = useState<AssignmentData | null>(null);
-  const [topoOpen, setTopoOpen]     = useState(false);
+function SectionCard({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 ${className}`}>
+      <h3 className="text-sm font-semibold text-slate-300 mb-4">{title}</h3>
+      {children}
+    </div>
+  );
+}
 
-  async function load() {
-    const courseId = activeSection?.sectionId;
-    if (!courseId) { setLoading(false); return; }
-    setLoading(true);
+// ─── Topology Fullscreen Viewer ───────────────────────────────────────────────
+function TopologyViewer({ url, podName, onClose }: { url: string; podName: string; onClose: () => void }) {
+  const [scale, setScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const lastPinch = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', handler);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
+  }, [onClose]);
+
+  const zoom = (delta: number) => setScale(s => Math.max(0.25, Math.min(8, s + delta)));
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDragging(true);
+    lastPointer.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragging || !lastPointer.current) return;
+    const dx = e.clientX - lastPointer.current.x;
+    const dy = e.clientY - lastPointer.current.y;
+    setOffset(o => ({ x: o.x + dx, y: o.y + dy }));
+    lastPointer.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerUp = () => { setDragging(false); lastPointer.current = null; };
+
+  const onWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 0.15 : -0.15);
+  };
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      lastPinch.current = Math.hypot(dx, dy);
+    }
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && lastPinch.current !== null) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      zoom((dist - lastPinch.current) * 0.01);
+      lastPinch.current = dist;
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col" role="dialog" aria-label={`${podName} topology fullscreen`}>
+      <div className="flex items-center justify-between px-4 py-3 bg-slate-900/80 border-b border-slate-700/50 shrink-0">
+        <span className="text-sm font-medium text-slate-200">{podName} — Network Topology</span>
+        <div className="flex items-center gap-2">
+          <button onClick={() => zoom(-0.25)} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Zoom out"><ZoomOut className="w-4 h-4" /></button>
+          <span className="text-xs text-slate-400 w-12 text-center">{Math.round(scale * 100)}%</span>
+          <button onClick={() => zoom(0.25)} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Zoom in"><ZoomIn className="w-4 h-4" /></button>
+          <button onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="px-2 py-1.5 rounded-lg text-xs hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors">Reset</button>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-red-400 transition-colors ml-2" aria-label="Close"><X className="w-4 h-4" /></button>
+        </div>
+      </div>
+      <div
+        className="flex-1 overflow-hidden cursor-grab active:cursor-grabbing select-none"
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+        onWheel={onWheel} onTouchStart={onTouchStart} onTouchMove={onTouchMove}
+      >
+        <div className="w-full h-full flex items-center justify-center">
+          <img
+            src={url}
+            alt={`${podName} network topology diagram`}
+            style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: 'center', transition: dragging ? 'none' : 'transform 0.1s ease', maxWidth: 'none' }}
+            draggable={false}
+          />
+        </div>
+      </div>
+      <div className="text-center text-xs text-slate-500 py-2 shrink-0">
+        Scroll to zoom · Drag to pan · Pinch on touch · Esc to close
+      </div>
+    </div>
+  );
+}
+
+// ─── PDF Generation ───────────────────────────────────────────────────────────
+function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: string, studentName: string) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+  const margin = 20;
+  const W = doc.internal.pageSize.getWidth() - margin * 2;
+  let y = margin;
+
+  const h1 = (text: string) => { doc.setFontSize(16); doc.setFont('helvetica', 'bold'); doc.text(text, margin, y); y += 8; };
+  const h2 = (text: string) => { doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.text(text, margin, y); y += 6; };
+  const body = (text: string, indent = 0) => { doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(text, margin + indent, y); y += 5; };
+  const gap = (n = 4) => { y += n; };
+  const checkPage = () => { if (y > 260) { doc.addPage(); y = margin; } };
+
+  // Header
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 28, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(18); doc.setFont('helvetica', 'bold');
+  doc.text('ProfSteve Hub — Lab Access Handout', margin, 12);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+  doc.text(`${courseCode} · ${courseTitle}`, margin, 21);
+  doc.setTextColor(0, 0, 0);
+  y = 38;
+
+  h1('Student Information');
+  body(`Name: ${studentName}`);
+  body(`Course: ${courseCode} — ${courseTitle}`);
+  body(`Pod: ${a.podName}   Domain: ${a.domain}`);
+  body(`Role: ${a.roleName}`);
+  body(`Assigned VM: ${a.vmDisplayName}`);
+  gap();
+
+  checkPage(); h1('RDP Access');
+  body(`Public Address: ${a.rdpHost}:${a.rdpPort}`);
+  body(`Full RDP: ${a.rdpHost}:${a.rdpPort}`);
+  gap(2);
+  h2('Jump VM Credentials');
+  body(`Username: ${a.credentials.username}`);
+  body(`Password: ${a.credentials.password}`);
+  gap();
+
+  checkPage(); h1('Role Responsibilities');
+  body(a.roleName); gap(1);
+  a.roleResponsibilities.forEach((r, i) => { body(`${i + 1}. ${r}`, 3); });
+  gap();
+
+  checkPage(); h1('Shared Systems');
+  a.sharedSystems.forEach(sys => {
+    h2(sys.displayName);
+    body(`Zone: ${sys.zone}   IP: ${sys.address}`);
+    body(`Username: ${sys.credentials.username}   Password: ${sys.credentials.password}`);
+    gap(2);
+  });
+
+  checkPage(); h1('Network Details');
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['Zone', 'Subnet', 'Gateway', 'DHCP Range', 'DNS / Domain']],
+    body: a.networks
+      .filter(n => !n.shared)
+      .map(n => [
+        n.zone,
+        n.subnet,
+        n.gateway ?? '—',
+        n.dhcp ? `${n.dhcp.start} – ${n.dhcp.end}` : '—',
+        n.dhcp ? `${n.dhcp.dns[0] ?? '—'} / ${n.dhcp.domain}` : '—',
+      ]),
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+  });
+  y = (doc as any).lastAutoTable.finalY + 6;
+
+  checkPage(); h1('Firewall Gateways (Student Interfaces)');
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['Interface', 'Role', 'IP Address']],
+    body: a.ftdvInterfaces.map(iface => [iface.id, iface.role, `${iface.address}/${iface.prefix}`]),
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+  });
+  y = (doc as any).lastAutoTable.finalY + 6;
+
+  checkPage(); h1('Group Roster');
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['Name', 'Role', 'Assigned VM']],
+    body: a.group.map(m => [m.name + (m.isSelf ? ' (you)' : ''), m.roleName, m.vmName]),
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+  });
+  y = (doc as any).lastAutoTable.finalY + 8;
+
+  checkPage();
+  doc.setFontSize(8); doc.setFont('helvetica', 'italic');
+  doc.setTextColor(100, 100, 100);
+  const boundary = `Lab Boundary: You are authorized to use only the devices assigned to ${a.podName}. Do not access other pods, physical infrastructure, or systems outside your assignment. Unauthorized access is a violation of course policy and applicable law.`;
+  const lines = doc.splitTextToSize(boundary, W) as string[];
+  doc.text(lines, margin, y);
+  y += lines.length * 4 + 4;
+
+  const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  doc.text(`Generated: ${dateStr}   ·   ProfSteve Hub`, margin, y);
+
+  doc.save(`${a.podName}-${a.vmName}-Handout.pdf`);
+}
+
+// ─── Tab Components ───────────────────────────────────────────────────────────
+function OverviewTab({ a, courseCode, courseId }: { a: Assignment; courseCode: string; courseId: string }) {
+  const rdpAddr = `${a.rdpHost}:${a.rdpPort}`;
+  const roleCls = ROLE_COLORS[a.roleKey] ?? 'bg-slate-500/20 text-slate-300 border-slate-500/40';
+
+  return (
+    <div className="space-y-5">
+      {/* Hero card */}
+      <div className="bg-gradient-to-br from-blue-600/20 to-indigo-600/10 border border-blue-500/30 rounded-2xl p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-2xl font-bold text-white">{a.podName}</span>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${a.podStatus === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'}`}>
+                {a.podStatus}
+              </span>
+            </div>
+            <p className="text-sm text-slate-400">{courseCode} · {a.domain}</p>
+          </div>
+          <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${roleCls}`}>
+            {a.roleName}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="bg-slate-900/50 rounded-xl p-3">
+            <p className="text-xs text-slate-500 mb-0.5">Assigned VM</p>
+            <p className="text-sm font-semibold text-slate-200">{a.vmName}</p>
+            <p className="text-xs text-slate-400">{a.vmDisplayName}</p>
+          </div>
+          <div className="bg-slate-900/50 rounded-xl p-3 col-span-1 sm:col-span-2">
+            <p className="text-xs text-slate-500 mb-0.5">RDP Address</p>
+            <div className="flex items-center gap-2">
+              <code className="text-sm font-mono font-semibold text-cyan-300">{rdpAddr}</code>
+              <CopyBtn value={rdpAddr} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick actions */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <a href={`/api/student/lab-rdp?courseId=${courseId}`}
+          download={`${a.podName}-${a.vmName}.rdp`}
+          className="flex items-center gap-2 justify-center px-4 py-3 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/30 transition-colors text-sm font-medium">
+          <Download className="w-4 h-4" />Download .rdp File
+        </a>
+        <button onClick={() => navigator.clipboard.writeText(rdpAddr)}
+          className="flex items-center gap-2 justify-center px-4 py-3 rounded-xl bg-slate-700/50 border border-slate-600/50 text-slate-300 hover:bg-slate-700 transition-colors text-sm font-medium">
+          <Copy className="w-4 h-4" />Copy Address
+        </button>
+        <div className="flex items-center gap-2 justify-center px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-400 text-sm">
+          <ExternalLink className="w-4 h-4" />Open RDP via download
+        </div>
+      </div>
+
+      {/* Group preview */}
+      {a.group.length > 0 && (
+        <SectionCard title={`Your Group — ${a.podName}`}>
+          <div className="flex flex-wrap gap-2">
+            {a.group.map((m, i) => (
+              <div key={i} className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs ${m.isSelf ? 'bg-blue-500/20 border-blue-500/30 text-blue-200' : 'bg-slate-700/50 border-slate-600/50 text-slate-300'}`}>
+                <span className="font-medium">{m.name}</span>
+                <ChevronRight className="w-3 h-3 opacity-40" />
+                <span className="text-slate-400">{m.vmName}</span>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+    </div>
+  );
+}
+
+function MyVmTab({ a }: { a: Assignment }) {
+  const rdpAddr = `${a.rdpHost}:${a.rdpPort}`;
+  const rdpContent = `full address:s:${a.rdpHost}:${a.rdpPort}\nprompt for credentials:i:1\n`;
+
+  const handleRdpDownload = () => {
+    const blob = new Blob([rdpContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = `${a.podName}-${a.vmName}.rdp`;
+    link.click(); URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionCard title="VM Details">
+        <div className="space-y-1">
+          <div className="flex justify-between py-2 border-b border-slate-700/50">
+            <span className="text-xs text-slate-400">Name</span>
+            <code className="text-sm text-slate-200">{a.vmName}</code>
+          </div>
+          <div className="flex justify-between py-2 border-b border-slate-700/50">
+            <span className="text-xs text-slate-400">Display Name</span>
+            <span className="text-sm text-slate-200">{a.vmDisplayName}</span>
+          </div>
+          <div className="flex justify-between py-2">
+            <span className="text-xs text-slate-400">Status</span>
+            <span className={`text-xs px-2 py-0.5 rounded-full ${a.vmStatus === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>{a.vmStatus}</span>
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="RDP Connection">
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 p-3 bg-slate-900/50 rounded-xl">
+            <code className="text-base font-mono font-semibold text-cyan-300 flex-1">{rdpAddr}</code>
+            <CopyBtn value={rdpAddr} size="md" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onClick={handleRdpDownload}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/30 transition-colors text-sm font-medium">
+              <Download className="w-4 h-4" />Download .rdp File
+            </button>
+            <div className="flex items-start gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+              <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+              <p className="text-xs text-amber-300">On Windows: download the .rdp file, then open it. Browsers cannot launch Remote Desktop directly.</p>
+            </div>
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Jump VM Credentials">
+        <CredentialRow label="Username" value={a.credentials.username} />
+        <CredentialRow label="Password" value={a.credentials.password} masked />
+        <p className="text-xs text-slate-500 mt-3">These credentials are for your assigned jump VM only. Do not share them outside your group.</p>
+      </SectionCard>
+    </div>
+  );
+}
+
+function MyRoleTab({ a }: { a: Assignment }) {
+  const roleCls = ROLE_COLORS[a.roleKey] ?? 'bg-slate-500/20 text-slate-300 border-slate-500/40';
+  return (
+    <div className="space-y-5">
+      <div className={`flex items-center gap-3 p-5 rounded-2xl border ${roleCls}`}>
+        <Shield className="w-8 h-8 opacity-80" />
+        <div>
+          <p className="text-xs opacity-70">Your Role in {a.podName}</p>
+          <p className="text-xl font-bold">{a.roleName}</p>
+        </div>
+      </div>
+
+      <SectionCard title="Responsibilities">
+        <ol className="space-y-3">
+          {a.roleResponsibilities.map((r, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold flex items-center justify-center">{i + 1}</span>
+              <p className="text-sm text-slate-300 leading-relaxed">{r}</p>
+            </li>
+          ))}
+        </ol>
+      </SectionCard>
+
+      <div className="p-4 bg-slate-800/30 border border-slate-700/30 rounded-xl">
+        <p className="text-xs text-slate-400">
+          Your role is <strong className="text-slate-300">independent</strong> from your VM assignment. Your role stays the same even if the instructor reassigns your VM. Coordinate with your group before making changes that affect shared devices.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TopologyTab({ a }: { a: Assignment }) {
+  const [fullscreen, setFullscreen] = useState(false);
+  if (!a.topologyImageUrl || a.topologyStatus !== 'ready') {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-slate-500 space-y-3">
+        <Network className="w-12 h-12 opacity-40" />
+        <p className="font-medium text-slate-400">Topology Not Yet Available</p>
+        <p className="text-sm text-center max-w-sm">Your instructor has not uploaded the topology diagram for {a.podName} yet. Check back later.</p>
+      </div>
+    );
+  }
+  return (
+    <>
+      {fullscreen && <TopologyViewer url={a.topologyImageUrl} podName={a.podName} onClose={() => setFullscreen(false)} />}
+      <div className="space-y-4">
+        <div className="text-sm text-slate-400">Click the image to open the full-screen interactive viewer.</div>
+        <button onClick={() => setFullscreen(true)} className="w-full group relative overflow-hidden rounded-2xl border border-slate-700/50 hover:border-blue-500/50 transition-colors">
+          <img src={a.topologyImageUrl} alt={`${a.podName} network topology`} className="w-full h-auto object-contain max-h-[60vh]" />
+          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 flex items-center justify-center transition-all">
+            <div className="opacity-0 group-hover:opacity-100 flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 text-sm font-medium transition-opacity">
+              <ZoomIn className="w-4 h-4" />Open Fullscreen
+            </div>
+          </div>
+        </button>
+      </div>
+    </>
+  );
+}
+
+function SharedSystemsTab({ a }: { a: Assignment }) {
+  const winServer = a.sharedSystems.find(s => s.type === 'windows-server');
+  const ubuntu = a.sharedSystems.find(s => s.type === 'ubuntu-server');
+  const studentFtdvInterfaces = a.ftdvInterfaces.filter(i => !['Management', 'Diagnostic', 'Unused'].includes(i.role));
+
+  return (
+    <div className="space-y-5">
+      {winServer && (
+        <SectionCard title="Windows Server">
+          <div className="space-y-1 mb-4">
+            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">Name</span><span className="text-sm text-slate-200">{winServer.displayName}</span></div>
+            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">IP Address</span><code className="text-sm font-mono text-cyan-300">{winServer.address}</code></div>
+            <div className="flex justify-between py-1.5"><span className="text-xs text-slate-400">Zone</span><span className="text-sm text-slate-200">{winServer.zone}</span></div>
+          </div>
+          <h4 className="text-xs font-medium text-slate-400 mb-2">Credentials</h4>
+          <CredentialRow label="Username" value={winServer.credentials.username} />
+          <CredentialRow label="Password" value={winServer.credentials.password} masked />
+        </SectionCard>
+      )}
+      {ubuntu && (
+        <SectionCard title="Ubuntu DMZ Server">
+          <div className="space-y-1 mb-4">
+            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">Name</span><span className="text-sm text-slate-200">{ubuntu.displayName}</span></div>
+            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">IP Address</span><code className="text-sm font-mono text-cyan-300">{ubuntu.address}</code></div>
+            <div className="flex justify-between py-1.5"><span className="text-xs text-slate-400">Zone</span><span className="text-sm text-slate-200">{ubuntu.zone}</span></div>
+          </div>
+          <h4 className="text-xs font-medium text-slate-400 mb-2">Credentials</h4>
+          <CredentialRow label="Username" value={ubuntu.credentials.username} />
+          <CredentialRow label="Password" value={ubuntu.credentials.password} masked />
+        </SectionCard>
+      )}
+      {studentFtdvInterfaces.length > 0 && (
+        <SectionCard title="Firewall (FTDv) — Student-Visible Interfaces">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-slate-400 border-b border-slate-700/50">
+                  <th className="text-left pb-2 font-medium">Interface</th>
+                  <th className="text-left pb-2 font-medium">Zone</th>
+                  <th className="text-left pb-2 font-medium">IP Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {studentFtdvInterfaces.map((iface, i) => (
+                  <tr key={i} className="border-b border-slate-700/30 last:border-0">
+                    <td className="py-2"><code className="text-cyan-300">{iface.id}</code></td>
+                    <td className="py-2 text-slate-300">{iface.role}</td>
+                    <td className="py-2"><code className="text-slate-200">{iface.address}/{iface.prefix}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SectionCard>
+      )}
+    </div>
+  );
+}
+
+function NetworkDetailsTab({ a }: { a: Assignment }) {
+  const studentNetworks = a.networks.filter(n => !n.shared);
+  return (
+    <div className="space-y-4">
+      {studentNetworks.map((net, i) => (
+        <SectionCard key={i} title={net.zone}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
+            <div><span className="text-xs text-slate-500">Subnet</span><p className="font-mono text-sm text-cyan-300">{net.subnet}</p></div>
+            {net.gateway && <div><span className="text-xs text-slate-500">Gateway</span><p className="font-mono text-sm text-slate-200">{net.gateway}</p></div>}
+            {net.dhcp && <>
+              <div><span className="text-xs text-slate-500">DHCP Range</span><p className="font-mono text-sm text-slate-200">{net.dhcp.start} – {net.dhcp.end}</p></div>
+              <div><span className="text-xs text-slate-500">DNS Server</span><p className="font-mono text-sm text-slate-200">{net.dhcp.dns[0] ?? '—'}</p></div>
+              <div><span className="text-xs text-slate-500">Domain</span><p className="font-mono text-sm text-slate-200">{net.dhcp.domain}</p></div>
+            </>}
+          </div>
+        </SectionCard>
+      ))}
+      <SectionCard title="Pod Domain">
+        <div className="flex items-center gap-3">
+          <Globe className="w-5 h-5 text-slate-400" />
+          <code className="text-lg font-mono text-cyan-300">{a.domain}</code>
+          <CopyBtn value={a.domain} />
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
+function GroupTab({ a }: { a: Assignment }) {
+  return (
+    <div className="space-y-4">
+      <div className="text-sm text-slate-400">Your group shares {a.podName}. Each member has a unique role and assigned VM.</div>
+      <div className="space-y-3">
+        {a.group.map((m, i) => {
+          const roleCls = ROLE_COLORS[m.roleKey] ?? 'bg-slate-500/20 text-slate-300 border-slate-500/40';
+          return (
+            <div key={i} className={`flex flex-wrap items-center gap-3 p-4 rounded-xl border ${m.isSelf ? 'bg-blue-500/10 border-blue-500/30' : 'bg-slate-800/50 border-slate-700/50'}`}>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-slate-200">{m.name}{m.isSelf && <span className="ml-2 text-xs text-blue-400">(you)</span>}</p>
+                <p className="text-xs text-slate-400 mt-0.5">{m.vmName}</p>
+              </div>
+              <span className={`px-2 py-1 rounded-full text-xs font-medium border ${roleCls}`}>{m.roleName}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function HandoutTab({ a, activeSection, user }: { a: Assignment; activeSection: any; user: any }) {
+  const [generating, setGenerating] = useState(false);
+
+  const handleGenerate = async () => {
+    setGenerating(true);
     try {
-      const r = await fetch(`/api/student/my-pod?courseId=${courseId}`);
-      if (r.ok) {
-        const d = await r.json();
-        setHasPods_(d.hasPods);
-        setAssigned(d.assigned);
-        setPod(d.pod ?? null);
-        setAssignment(d.assignment ?? null);
-        // Update global store so sidebar can react
-        setHasPods(courseId, d.hasPods);
-      }
+      const studentName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || user?.username || 'Student';
+      const courseCode = activeSection?.courseCode ?? '';
+      const courseTitle = activeSection?.title ?? '';
+      generateHandoutPdf(a, courseCode, courseTitle, studentName);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionCard title="Personalized Lab Handout">
+        <p className="text-sm text-slate-400 mb-4 leading-relaxed">
+          Download your personalized PDF handout. It reflects your <strong className="text-slate-300">current assignment</strong> — if your instructor changes your VM or role, download a new one.
+        </p>
+        <div className="text-xs text-slate-500 space-y-1 mb-5">
+          <p className="font-medium text-slate-400 mb-2">Includes:</p>
+          {['Your name, course, and pod', 'Assigned VM and RDP connection details', 'Your credentials (username & password)', 'Your role and responsibilities', 'Shared systems (Windows Server, Ubuntu DMZ)', 'Network addressing and DHCP details', 'Firewall interface gateways', 'Group roster', 'Lab boundary statement'].map(item => (
+            <p key={item} className="flex items-center gap-2"><Check className="w-3 h-3 text-emerald-400" />{item}</p>
+          ))}
+        </div>
+        <button onClick={handleGenerate} disabled={generating}
+          className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 text-white font-semibold text-sm transition-colors">
+          {generating ? <><Loader2 className="w-4 h-4 animate-spin" />Generating PDF...</> : <><Download className="w-4 h-4" />Download PDF Handout</>}
+        </button>
+      </SectionCard>
+
+      <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+        <p className="text-xs text-amber-300">
+          <strong>Lab Boundary:</strong> You are authorized to use only the devices assigned to {a.podName}. Do not access other pods, physical infrastructure, or systems outside your assignment.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ─────────────────────────────────────────────────────────────────
+export default function PodsPage() {
+  const { user, activeSection } = useAuthStore();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [assigned, setAssigned] = useState(false);
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [activeTab, setActiveTab] = useState<Tab>('overview');
+
+  const courseId = activeSection?.sectionId ?? '';
+
+  const load = useCallback(async () => {
+    if (!courseId) { setLoading(false); return; }
+    setLoading(true); setError(null);
+    try {
+      const res = await fetch(`/api/student/lab-assignment?courseId=${courseId}`, { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setAssigned(data.assigned ?? false);
+      setAssignment(data.assignment ?? null);
+    } catch (e: any) {
+      setError(e.message ?? 'Failed to load lab assignment');
     } finally {
       setLoading(false);
     }
+  }, [courseId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-slate-500">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+        <p>Loading lab assignment…</p>
+      </div>
+    );
   }
 
-  useEffect(() => { load(); }, [activeSection?.sectionId]);
-
-  const courseName = activeSection
-    ? `${activeSection.courseCode} — ${activeSection.title}`
-    : '';
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-600/20 border border-indigo-500/30">
-            <Server className="w-5 h-5 text-indigo-400" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-100">Lab Pods</h1>
-            {courseName && <p className="text-xs text-slate-500 mt-0.5">{courseName}</p>}
-          </div>
-        </div>
-        <button
-          onClick={load}
-          disabled={loading}
-          className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <AlertCircle className="w-8 h-8 text-red-400" />
+        <p className="text-slate-400">{error}</p>
+        <button onClick={load} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm transition-colors">
+          <RefreshCw className="w-4 h-4" />Retry
         </button>
       </div>
+    );
+  }
 
-      {loading ? (
-        <div className="flex items-center justify-center py-20 text-slate-500">
-          <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading…
+  if (!assigned || !assignment) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center px-4">
+        <div className="w-16 h-16 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center">
+          <Server className="w-8 h-8 text-slate-500" />
         </div>
-      ) : hasPods === false ? (
-        /* No pods configured for this course */
-        <div className="rounded-2xl bg-slate-800 border border-slate-700 p-12 text-center">
-          <Server className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-          <p className="text-slate-400 font-medium">No lab pods configured for this course yet.</p>
-          <p className="text-slate-500 text-sm mt-1">Check back once your instructor has set up the lab environment.</p>
-        </div>
-      ) : !assigned ? (
-        /* Pods exist but student not yet assigned */
-        <div className="rounded-2xl bg-slate-800 border border-slate-700 p-12 text-center">
-          <Monitor className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-          <p className="text-slate-400 font-medium">You haven't been assigned to a pod yet.</p>
-          <p className="text-slate-500 text-sm mt-1">Your instructor will assign you to a lab pod shortly.</p>
-        </div>
-      ) : pod && assignment ? (
-        /* Full pod card */
-        <div className="space-y-4">
-          {/* Pod identity */}
-          <div className="rounded-2xl bg-slate-800 border border-slate-700 px-6 py-5">
-            <div className="flex items-center gap-3 mb-1">
-              <span className="text-xs font-semibold uppercase tracking-widest text-indigo-400">Your Lab Pod</span>
-            </div>
-            <h2 className="text-2xl font-bold text-slate-100">{pod.podName}</h2>
-            {pod.notes && <p className="text-sm text-slate-400 mt-1">{pod.notes}</p>}
-          </div>
+        <h2 className="text-xl font-semibold text-slate-300">No Lab Pod Assigned</h2>
+        <p className="text-slate-500 max-w-md leading-relaxed">
+          Your instructor has not assigned you to a lab pod yet for <strong className="text-slate-400">{activeSection?.courseCode}</strong>. Check back after your next class session.
+        </p>
+      </div>
+    );
+  }
 
-          {/* Jump VM access */}
-          <div className="rounded-2xl bg-slate-800 border border-slate-700 px-6 py-5 space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 flex items-center gap-2">
-              <Monitor className="w-4 h-4" /> Your Jump VM Access
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {assignment.vmName && (
-                <div className="bg-slate-700/50 rounded-xl px-4 py-3">
-                  <p className="text-xs text-slate-500 mb-1">VM Name</p>
-                  <p className="text-slate-100 font-mono font-semibold">{assignment.vmName}</p>
-                </div>
-              )}
-              <div className="bg-slate-700/50 rounded-xl px-4 py-3">
-                <p className="text-xs text-slate-500 mb-1">RDP Host</p>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-slate-100 font-mono font-semibold">{pod.rdpHost}</p>
-                  <CopyButton value={pod.rdpHost} label="RDP host" />
-                </div>
-              </div>
-              {assignment.natPort != null && (
-                <div className="bg-slate-700/50 rounded-xl px-4 py-3">
-                  <p className="text-xs text-slate-500 mb-1">NAT Port</p>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-slate-100 font-mono font-semibold">{assignment.natPort}</p>
-                    <CopyButton value={String(assignment.natPort)} label="NAT port" />
-                  </div>
-                </div>
-              )}
-              {/* Full RDP string */}
-              {assignment.natPort != null && (
-                <div className="bg-indigo-900/30 border border-indigo-700/30 rounded-xl px-4 py-3">
-                  <p className="text-xs text-indigo-400 mb-1">Full RDP Address</p>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-indigo-200 font-mono font-semibold">{pod.rdpHost}:{assignment.natPort}</p>
-                    <CopyButton value={`${pod.rdpHost}:${assignment.natPort}`} label="RDP address" />
-                  </div>
-                </div>
-              )}
-            </div>
-            {assignment.notes && (
-              <div className="bg-amber-900/20 border border-amber-700/30 rounded-xl px-4 py-3">
-                <p className="text-xs text-amber-400 mb-1">Notes from Instructor</p>
-                <p className="text-amber-200 text-sm">{assignment.notes}</p>
-              </div>
-            )}
-          </div>
+  const a = assignment;
 
-          {/* Topology image */}
-          {pod.topologyImageUrl && (
-            <div className="rounded-2xl bg-slate-800 border border-slate-700 px-6 py-5">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 flex items-center gap-2 mb-4">
-                <Network className="w-4 h-4" /> Network Topology
-              </h3>
-              <div
-                className="relative rounded-xl overflow-hidden border border-slate-700 cursor-zoom-in"
-                onClick={() => setTopoOpen(true)}
-              >
-                <img
-                  src={pod.topologyImageUrl}
-                  alt="Network topology diagram"
-                  className="w-full object-contain max-h-80"
-                />
-                <div className="absolute inset-0 bg-black/0 hover:bg-black/20 transition-colors flex items-center justify-center">
-                  <ZoomIn className="w-8 h-8 text-white opacity-0 hover:opacity-100 transition-opacity drop-shadow-lg" />
-                </div>
-              </div>
-              <p className="text-xs text-slate-500 mt-2 text-center">Click to view full screen</p>
-            </div>
-          )}
-
-          {/* Devices & IP addressing */}
-          {pod.devices.length > 0 && (
-            <div className="rounded-2xl bg-slate-800 border border-slate-700 px-6 py-5">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 flex items-center gap-2 mb-4">
-                <Network className="w-4 h-4" /> Devices &amp; IP Addressing
-              </h3>
-              <div className="space-y-3">
-                {pod.devices.map((device) => (
-                  <div key={device.deviceId} className="rounded-xl bg-slate-700/40 border border-slate-600/50 overflow-hidden">
-                    <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-600/50">
-                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${DEVICE_TYPE_COLORS[device.type] ?? DEVICE_TYPE_COLORS.other}`}>
-                        {device.type}
-                      </span>
-                      <span className="font-semibold text-slate-100 text-sm">{device.name}</span>
-                      {device.notes && <span className="text-xs text-slate-500 ml-auto">{device.notes}</span>}
-                    </div>
-                    {device.interfaces.length > 0 && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="text-slate-500 border-b border-slate-600/50">
-                              <th className="text-left px-4 py-2 font-medium">Interface</th>
-                              <th className="text-left px-4 py-2 font-medium">IP / CIDR</th>
-                              <th className="text-left px-4 py-2 font-medium hidden sm:table-cell">Description</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {device.interfaces.map((iface, idx) => (
-                              <tr key={idx} className="border-b border-slate-600/30 last:border-0">
-                                <td className="px-4 py-2 font-mono text-slate-300">{iface.name}</td>
-                                <td className="px-4 py-2 font-mono text-emerald-300">{iface.ip}</td>
-                                <td className="px-4 py-2 text-slate-500 hidden sm:table-cell">{iface.description ?? ''}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+      {/* Page header */}
+      <div>
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-bold text-white">Lab Pods</h1>
+          <button onClick={load} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors" title="Refresh"><RefreshCw className="w-4 h-4" /></button>
         </div>
-      ) : null}
+        <p className="text-sm text-slate-400 mt-0.5">{activeSection?.courseCode} — {activeSection?.title}</p>
+      </div>
 
-      {/* Topology fullscreen overlay */}
-      {topoOpen && pod?.topologyImageUrl && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
-          onClick={() => setTopoOpen(false)}
-        >
-          <button
-            className="absolute top-4 right-4 p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white transition-colors"
-            onClick={() => setTopoOpen(false)}
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={pod.topologyImageUrl}
-            alt="Network topology diagram — full screen"
-            className="max-w-full max-h-full object-contain rounded-xl"
-            onClick={(e) => e.stopPropagation()}
-          />
+      {/* Tab navigation — horizontal scrollable */}
+      <div className="overflow-x-auto -mx-4 px-4">
+        <div className="flex gap-1 min-w-max">
+          {TABS.map(tab => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}>
+                <Icon className="w-3.5 h-3.5" />{tab.label}
+              </button>
+            );
+          })}
         </div>
-      )}
+      </div>
+
+      {/* Tab content */}
+      <div>
+        {activeTab === 'overview'  && <OverviewTab a={a} courseCode={activeSection?.courseCode ?? ''} courseId={courseId} />}
+        {activeTab === 'my-vm'     && <MyVmTab a={a} />}
+        {activeTab === 'my-role'   && <MyRoleTab a={a} />}
+        {activeTab === 'topology'  && <TopologyTab a={a} />}
+        {activeTab === 'shared'    && <SharedSystemsTab a={a} />}
+        {activeTab === 'network'   && <NetworkDetailsTab a={a} />}
+        {activeTab === 'group'     && <GroupTab a={a} />}
+        {activeTab === 'handout'   && <HandoutTab a={a} activeSection={activeSection} user={user} />}
+      </div>
     </div>
   );
 }
