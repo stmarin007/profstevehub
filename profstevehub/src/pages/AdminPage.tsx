@@ -2440,7 +2440,7 @@ function LabPodsTab() {
             const editPodDevices: any[] = editPod ? (() => {
               try { return JSON.parse((editPod as any).devicesJson ?? JSON.stringify(editPod.devices ?? '[]')); } catch { return editPod.devices ?? []; }
             })() : [];
-            const assignableDevices = editPodDevices.filter((d: any) => d.assignable !== false && d.type !== 'firewall');
+            const assignableDevices = editPodDevices.filter((d: any) => d.assignable === true);
             // Roles already taken in this pod (excluding current student)
             const takenRoles = students
               .filter(st => st.email !== s.email && st.assignment?.podKey === assignForm.podKey && st.assignment?.roleKey)
@@ -2526,7 +2526,7 @@ function LabPodsTab() {
                           <option value="">— select VM —</option>
                           {assignableDevices.map((d: any) => (
                             <option key={d.key} value={d.key} disabled={takenDevices.includes(d.key)}>
-                              {d.vmName ?? d.name}{takenDevices.includes(d.key) ? ' (taken)' : ''}
+                              {d.displayName ?? d.name}{takenDevices.includes(d.key) ? ' (taken)' : ''}
                             </option>
                           ))}
                         </select>
