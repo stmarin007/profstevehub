@@ -30,6 +30,7 @@ app.http('instructor-labs-templates', {
           schemaVersion: (t as any).schemaVersion ?? '',
           courseId: (t as any).courseId ?? '',
           importedAt: (t as any).importedAt ?? '',
+          roles: (() => { try { return JSON.parse((t as any).rolesJson ?? '[]'); } catch { return []; } })(),
         });
       }
 

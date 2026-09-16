@@ -66,6 +66,7 @@ app.http('instructor-labs-pods-v2', {
           maintenanceMessage: (p as any).maintenanceMessage ?? '',
           networks,
           devices,
+          roleSlotKeys: (() => { try { return JSON.parse((p as any).roleSlotKeysJson ?? '[]'); } catch { return []; } })(),
           assignmentCount: assignmentCounts[p.rowKey as string] ?? 0,
         });
       }
