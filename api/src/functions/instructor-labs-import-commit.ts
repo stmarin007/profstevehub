@@ -71,6 +71,22 @@ app.http('instructor-labs-import-commit', {
             ''
           );
 
+        // Preserve an existing ready topology URL when this import run doesn't supply one.
+        // This makes re-importing safe: the user doesn't need to re-upload topology images.
+        let finalTopologyUrl   = resolvedTopologyUrl || '';
+        let finalTopologyStatus = resolvedTopologyUrl ? 'ready' : (pod.topology?.status ?? 'pending');
+        if (!resolvedTopologyUrl) {
+          try {
+            const existing = await labPodsV2Table().getEntity(template.key, pod.key) as any;
+            if (existing?.topologyStatus === 'ready' && existing?.topologyImageUrl) {
+              finalTopologyUrl    = existing.topologyImageUrl;
+              finalTopologyStatus = 'ready';
+            }
+          } catch {
+            // Pod doesn't exist yet — first import, fine to proceed with defaults
+          }
+        }
+
         const roleSlotKeys: string[] = (pod.roleSlots ?? []).map((rs: any) => rs.roleKey);
 
         await labPodsV2Table().upsertEntity({
@@ -80,8 +96,8 @@ app.http('instructor-labs-import-commit', {
           professorOnly: String(pod.professorOnly ?? false),
           studentAssignable: String(pod.studentAssignable ?? !(pod.professorOnly ?? false)),
           status: pod.status ?? 'active',
-          topologyStatus: resolvedTopologyUrl ? 'ready' : (pod.topology?.status ?? 'pending'),
-          topologyImageUrl: resolvedTopologyUrl || '',
+          topologyStatus: finalTopologyStatus,
+          topologyImageUrl: finalTopologyUrl,
           domain: pod.domain ?? '',
           networksJson: JSON.stringify(pod.networks ?? []),
           devicesJson: JSON.stringify(pod.devices ?? []),
