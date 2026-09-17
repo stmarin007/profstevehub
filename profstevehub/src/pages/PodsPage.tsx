@@ -106,121 +106,385 @@ function SectionCard({ title, children, className = '' }: { title: string; child
   );
 }
 
-// ─── Topology Fullscreen Viewer ───────────────────────────────────────────────
-function TopologyViewer({ url, podName, onClose }: { url: string; podName: string; onClose: () => void }) {
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const lastPointer = useRef<{ x: number; y: number } | null>(null);
-  const lastPinch = useRef<number | null>(null);
+// ─── Topology Viewer helpers ──────────────────────────────────────────────────
+/** Pure function — computes clamped ViewState so the image can't escape the viewport. */
+function clampViewState(
+  scale: number, x: number, y: number,
+  container: HTMLDivElement | null,
+  nat: { w: number; h: number },
+): { scale: number; x: number; y: number } {
+  if (!nat.w || !container) return { scale, x, y };
+  const hw = Math.max((nat.w * scale) / 2, container.clientWidth / 2);
+  const hh = Math.max((nat.h * scale) / 2, container.clientHeight / 2);
+  return { scale, x: Math.max(-hw, Math.min(hw, x)), y: Math.max(-hh, Math.min(hh, y)) };
+}
 
+// ─── Topology Fullscreen Viewer ───────────────────────────────────────────────
+function TopologyViewer({
+  url, podName, courseCode, onClose,
+}: {
+  url: string; podName: string; courseCode: string; onClose: () => void;
+}) {
+  // ── State ──────────────────────────────────────────────────────────────────
+  const [view, setView] = useState({ scale: 0.01, x: 0, y: 0 });
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [isManualZoom, setIsManualZoom] = useState(false);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+
+  // ── Refs ───────────────────────────────────────────────────────────────────
+  const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef       = useRef<HTMLImageElement>(null);
+  const closeRef     = useRef<HTMLButtonElement>(null);
+  const natRef       = useRef({ w: 0, h: 0 });   // image natural dimensions
+  const fitRef       = useRef(1);                  // current fit scale
+  const dragRef      = useRef({ active: false, startX: 0, startY: 0, startOX: 0, startOY: 0 });
+  const pinchRef     = useRef<{ dist: number; cx: number; cy: number } | null>(null);
+  const lastTapRef   = useRef(0);
+
+  // ── Body scroll lock ───────────────────────────────────────────────────────
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', handler);
+    const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  // ── Escape key + focus on mount ────────────────────────────────────────────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    closeRef.current?.focus();
+    return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const zoom = (delta: number) => setScale(s => Math.max(0.25, Math.min(8, s + delta)));
+  // ── Fit-to-screen calculation ──────────────────────────────────────────────
+  const computeFit = useCallback((): number => {
+    const c = containerRef.current;
+    const n = natRef.current;
+    if (!c || !n.w) return 1;
+    const pad = 40;
+    const s = Math.min((c.clientWidth - pad) / n.w, (c.clientHeight - pad) / n.h);
+    fitRef.current = s;
+    return s;
+  }, []);
 
+  const goFit = useCallback(() => {
+    const s = computeFit();
+    setView({ scale: s, x: 0, y: 0 });
+    setIsManualZoom(false);
+  }, [computeFit]);
+
+  const go100 = useCallback(() => {
+    setView({ scale: 1, x: 0, y: 0 });
+    setIsManualZoom(true);
+  }, []);
+
+  // ── Image load ─────────────────────────────────────────────────────────────
+  const onImageLoad = useCallback(() => {
+    if (!imgRef.current) return;
+    natRef.current = { w: imgRef.current.naturalWidth, h: imgRef.current.naturalHeight };
+    setImgLoaded(true);
+    const s = computeFit();
+    setView({ scale: s, x: 0, y: 0 });
+  }, [computeFit]);
+
+  // ── ResizeObserver: refit on device rotation / resize ─────────────────────
+  useEffect(() => {
+    const c = containerRef.current;
+    if (!c) return;
+    const ro = new ResizeObserver(() => {
+      const s = computeFit();
+      if (!isManualZoom) setView({ scale: s, x: 0, y: 0 });
+    });
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, [isManualZoom, computeFit]);
+
+  // ── Zoom at a viewport point ───────────────────────────────────────────────
+  const zoomAt = useCallback((factor: number, clientX: number, clientY: number) => {
+    const c = containerRef.current;
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    const px = clientX - r.left - r.width / 2;
+    const py = clientY - r.top  - r.height / 2;
+    setView(prev => {
+      const newScale = Math.max(0.05, Math.min(8, prev.scale * factor));
+      const newX = px - (px - prev.x) * newScale / prev.scale;
+      const newY = py - (py - prev.y) * newScale / prev.scale;
+      return clampViewState(newScale, newX, newY, containerRef.current, natRef.current);
+    });
+    setIsManualZoom(true);
+  }, []);
+
+  const zoomCenter = useCallback((factor: number) => {
+    const c = containerRef.current;
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    zoomAt(factor, r.left + r.width / 2, r.top + r.height / 2);
+  }, [zoomAt]);
+
+  // ── Wheel zoom ─────────────────────────────────────────────────────────────
+  const onWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoomAt(factor, e.clientX, e.clientY);
+  }, [zoomAt]);
+
+  // ── Pointer drag (mouse only — touch handled separately) ───────────────────
   const onPointerDown = (e: React.PointerEvent) => {
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDragging(true);
-    lastPointer.current = { x: e.clientX, y: e.clientY };
+    if (e.pointerType === 'touch') return;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, startOX: view.x, startOY: view.y };
   };
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragging || !lastPointer.current) return;
-    const dx = e.clientX - lastPointer.current.x;
-    const dy = e.clientY - lastPointer.current.y;
-    setOffset(o => ({ x: o.x + dx, y: o.y + dy }));
-    lastPointer.current = { x: e.clientX, y: e.clientY };
+    if (e.pointerType === 'touch' || !dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    setView(prev => clampViewState(prev.scale, dragRef.current.startOX + dx, dragRef.current.startOY + dy, containerRef.current, natRef.current));
   };
-  const onPointerUp = () => { setDragging(false); lastPointer.current = null; };
+  const onPointerUp = () => { dragRef.current.active = false; };
 
-  const onWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    zoom(e.deltaY < 0 ? 0.15 : -0.15);
-  };
-
+  // ── Touch events: pan, pinch, double-tap ──────────────────────────────────
   const onTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      lastPinch.current = Math.hypot(dx, dy);
+    e.preventDefault();
+    if (e.touches.length === 1) {
+      const now = Date.now();
+      const t = e.touches[0];
+      if (now - lastTapRef.current < 280) {
+        // Double-tap: toggle fit ↔ 100%
+        lastTapRef.current = 0;
+        if (isManualZoom) goFit(); else go100();
+        return;
+      }
+      lastTapRef.current = now;
+      dragRef.current = { active: true, startX: t.clientX, startY: t.clientY, startOX: view.x, startOY: view.y };
+      pinchRef.current = null;
+    } else if (e.touches.length === 2) {
+      dragRef.current.active = false;
+      const t0 = e.touches[0], t1 = e.touches[1];
+      pinchRef.current = {
+        dist: Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY),
+        cx: (t0.clientX + t1.clientX) / 2,
+        cy: (t0.clientY + t1.clientY) / 2,
+      };
     }
   };
   const onTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && lastPinch.current !== null) {
-      e.preventDefault();
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      zoom((dist - lastPinch.current) * 0.01);
-      lastPinch.current = dist;
+    e.preventDefault();
+    if (e.touches.length === 1 && dragRef.current.active) {
+      const t = e.touches[0];
+      const dx = t.clientX - dragRef.current.startX;
+      const dy = t.clientY - dragRef.current.startY;
+      setView(prev => clampViewState(prev.scale, dragRef.current.startOX + dx, dragRef.current.startOY + dy, containerRef.current, natRef.current));
+    } else if (e.touches.length === 2 && pinchRef.current) {
+      const t0 = e.touches[0], t1 = e.touches[1];
+      const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+      const cx = (t0.clientX + t1.clientX) / 2;
+      const cy = (t0.clientY + t1.clientY) / 2;
+      if (pinchRef.current.dist > 0) {
+        zoomAt(dist / pinchRef.current.dist, cx, cy);
+      }
+      pinchRef.current = { dist, cx, cy };
     }
   };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) pinchRef.current = null;
+    if (e.touches.length === 0) dragRef.current.active = false;
+  };
+
+  // ── Save / share topology ──────────────────────────────────────────────────
+  const saveFilename = `${courseCode}-${podName}-Topology.png`;
+  const saveTopology = useCallback(async () => {
+    try {
+      const res  = await fetch(url);
+      const blob = await res.blob();
+      const file = new File([blob], saveFilename, { type: blob.type || 'image/png' });
+
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: `${podName} — Network Topology` });
+          return; // success or user dismissed
+        } catch (shareErr) {
+          if ((shareErr as Error).name === 'AbortError') return; // user cancelled — not an error
+          // Fall through to direct download
+        }
+      }
+      // Desktop fallback: trigger a download link
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl; a.download = saveFilename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 10_000);
+    } catch {
+      setShareMsg('Could not save the image. Try long-pressing it in your browser to save manually.');
+      setTimeout(() => setShareMsg(null), 6000);
+    }
+  }, [url, saveFilename, podName]);
+
+  // ── Derived flags ──────────────────────────────────────────────────────────
+  const isFitted  = !isManualZoom;
+  const isAt100   = isManualZoom && Math.abs(view.scale - 1) < 0.01;
+  const btnBase   = 'p-1.5 rounded hover:bg-slate-700 text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+  const textBtnBase = 'px-2 py-1 rounded text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col" role="dialog" aria-label={`${podName} topology fullscreen`}>
-      <div className="flex items-center justify-between px-4 py-3 bg-slate-900/80 border-b border-slate-700/50 shrink-0">
-        <span className="text-sm font-medium text-slate-200">{podName} — Network Topology</span>
-        <div className="flex items-center gap-2">
-          <button onClick={() => zoom(-0.25)} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Zoom out"><ZoomOut className="w-4 h-4" /></button>
-          <span className="text-xs text-slate-400 w-12 text-center">{Math.round(scale * 100)}%</span>
-          <button onClick={() => zoom(0.25)} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Zoom in"><ZoomIn className="w-4 h-4" /></button>
-          <button onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="px-2 py-1.5 rounded-lg text-xs hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors">Reset</button>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-red-400 transition-colors ml-2" aria-label="Close"><X className="w-4 h-4" /></button>
+    <div
+      className="fixed inset-0 z-50 bg-black/95 flex flex-col"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${podName} network topology — fullscreen viewer`}
+      style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-1 px-3 py-2 bg-slate-900/90 border-b border-slate-700/50 shrink-0 flex-wrap gap-y-1.5">
+        <span className="text-sm font-medium text-slate-200 mr-2 truncate min-w-0 max-w-[40%]">
+          {podName} — Network Topology
+        </span>
+        <div className="flex items-center gap-1 ml-auto shrink-0 flex-wrap">
+          {/* Fit */}
+          <button
+            onClick={goFit}
+            title="Fit to screen"
+            aria-label="Fit to screen"
+            aria-pressed={isFitted}
+            className={`${textBtnBase} ${isFitted ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`}
+          >Fit</button>
+          {/* 100% */}
+          <button
+            onClick={go100}
+            title="Actual size (100% — native pixels)"
+            aria-label="Actual size (100%)"
+            aria-pressed={isAt100}
+            className={`${textBtnBase} ${isAt100 ? 'bg-slate-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`}
+          >100%</button>
+          <div className="w-px h-4 bg-slate-700 mx-0.5 hidden sm:block" aria-hidden />
+          {/* Zoom out */}
+          <button onClick={() => zoomCenter(1 / 1.25)} className={btnBase} aria-label="Zoom out" title="Zoom out">
+            <ZoomOut className="w-4 h-4" />
+          </button>
+          {/* Zoom in */}
+          <button onClick={() => zoomCenter(1.25)} className={btnBase} aria-label="Zoom in" title="Zoom in">
+            <ZoomIn className="w-4 h-4" />
+          </button>
+          {/* Reset */}
+          <button onClick={goFit} className={`${textBtnBase} text-slate-400 hover:bg-slate-700`} aria-label="Reset to fit" title="Reset to fit">
+            Reset
+          </button>
+          <div className="w-px h-4 bg-slate-700 mx-0.5 hidden sm:block" aria-hidden />
+          {/* Save */}
+          <button onClick={saveTopology} className={btnBase} aria-label="Save topology image" title="Save topology image">
+            <Download className="w-4 h-4" />
+          </button>
+          {/* Close */}
+          <button
+            ref={closeRef}
+            onClick={onClose}
+            className={`${btnBase} hover:bg-red-600/70 hover:text-white ml-1`}
+            aria-label="Close viewer (Escape)"
+            title="Close (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </div>
+
+      {/* ── Image canvas ────────────────────────────────────────────────────── */}
       <div
-        className="flex-1 overflow-hidden cursor-grab active:cursor-grabbing select-none"
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-        onWheel={onWheel} onTouchStart={onTouchStart} onTouchMove={onTouchMove}
+        ref={containerRef}
+        className="flex-1 overflow-hidden relative select-none"
+        style={{ cursor: dragRef.current.active ? 'grabbing' : 'grab', touchAction: 'none' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={onPointerUp}
+        onWheel={onWheel}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
       >
-        <div className="w-full h-full flex items-center justify-center">
-          <div className="bg-white rounded-lg p-2">
-            <img
-              src={url}
-              alt={`${podName} network topology diagram`}
-              style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: 'center', transition: dragging ? 'none' : 'transform 0.1s ease', maxWidth: 'none' }}
-              draggable={false}
-            />
+        {!imgLoaded && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
           </div>
-        </div>
+        )}
+        {/* Image positioned from center so (x,y)=(0,0) is perfectly centred */}
+        <img
+          ref={imgRef}
+          src={url}
+          alt={`${podName} network topology diagram`}
+          onLoad={onImageLoad}
+          draggable={false}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top:  '50%',
+            // translate moves the center, then scale is applied from center
+            transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px)) scale(${view.scale})`,
+            transformOrigin: 'center',
+            backgroundColor: 'white',
+            padding: '8px',
+            borderRadius: '8px',
+            maxWidth: 'none',
+            opacity: imgLoaded ? 1 : 0,
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+          }}
+        />
       </div>
-      <div className="text-center text-xs text-slate-500 py-2 shrink-0">
-        Scroll to zoom · Drag to pan · Pinch on touch · Esc to close
+
+      {/* ── Share feedback ───────────────────────────────────────────────────── */}
+      {shareMsg && (
+        <div className="text-center text-xs text-yellow-300 px-4 py-2 shrink-0 bg-slate-900/60">
+          {shareMsg}
+        </div>
+      )}
+
+      {/* ── Hint bar ──────────────────────────────────────────────────────── */}
+      <div className="text-center text-xs text-slate-500 py-1.5 shrink-0 px-4">
+        Scroll/pinch to zoom · Drag to pan · Double-tap to toggle fit · Esc to close
       </div>
     </div>
   );
 }
 
 // ─── Gateway helpers (exported for unit testing) ──────────────────────────────
-/** The four FTDv data interfaces students need, in display order. */
-export const GATEWAY_IFACE_ORDER = ['Ethernet0/0', 'Ethernet0/1', 'Ethernet0/2', 'Ethernet0/3'] as const;
+/**
+ * All 8 Ethernet interfaces in the FTDv, in display order.
+ * Management0/0 and Diagnostic are filtered server-side and never reach the client.
+ */
+export const GATEWAY_IFACE_ORDER = [
+  'Ethernet0/0', 'Ethernet0/1', 'Ethernet0/2', 'Ethernet0/3',
+  'Ethernet0/4', 'Ethernet0/5', 'Ethernet0/6', 'Ethernet0/7',
+] as const;
 
 /** Authoritative interface → zone mapping. Never reverse SERVERS and DMZ. */
 export const GATEWAY_ROLE_MAP: Readonly<Record<string, string>> = {
-  'Ethernet0/0': 'OUTSIDE',
-  'Ethernet0/1': 'INSIDE',
-  'Ethernet0/2': 'SERVERS',
-  'Ethernet0/3': 'DMZ',
+  'Ethernet0/0':  'OUTSIDE',
+  'Ethernet0/1':  'INSIDE',
+  'Ethernet0/2':  'SERVERS',
+  'Ethernet0/3':  'DMZ',
+  'Ethernet0/4':  'Unused',
+  'Ethernet0/5':  'Unused',
+  'Ethernet0/6':  'Unused',
+  'Ethernet0/7':  'Unused',
+  'Management0/0': 'Management',
+  'Diagnostic':   'Diagnostic',
 };
 
 /**
  * Filter an arbitrary ftdvInterfaces array down to the four configured data
  * interfaces (Ethernet0/0–0/3) that have a valid IP address and prefix.
  * Returns them in canonical order.
+ * (The PDF renders all interfaces; this helper is preserved for unit tests.)
  */
 export function filterGatewayInterfaces(ifaces: FtdvInterface[]): FtdvInterface[] {
-  return GATEWAY_IFACE_ORDER
+  return ['Ethernet0/0', 'Ethernet0/1', 'Ethernet0/2', 'Ethernet0/3']
     .map(id => ifaces.find(i => i.id === id))
     .filter((i): i is FtdvInterface => !!i && !!i.address && i.prefix != null) as FtdvInterface[];
 }
 
 /**
  * Format an interface address as "x.x.x.x/nn".
- * Returns an em-dash if either value is absent.
+ * Returns an em-dash if either value is absent — NEVER "null", "/null", or "undefined".
  */
 export function formatIfaceAddress(iface: FtdvInterface): string {
   if (!iface.address || iface.prefix == null) return '—';
@@ -301,28 +565,32 @@ function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: stri
   });
   y = (doc as any).lastAutoTable.finalY + 6;
 
-  // ── Firewall Gateways — corrected section ──────────────────────────────────
-  // Filter to the 4 configured data interfaces only; guard against null addresses.
-  const gatewayIfaces = filterGatewayInterfaces(a.ftdvInterfaces);
-  // Heading (8 mm) + table header row (6 mm) + 4 data rows (≈ 7 mm each) = ~42 mm.
-  // If not enough room on current page, start a new page so heading and table stay together.
-  if (y + 42 > 260) { doc.addPage(); y = margin; }
+  // ── Firewall Gateways ────────────────────────────────────────────────────────
+  // a.ftdvInterfaces contains all Ethernet interfaces returned by the server API
+  // (Management0/0 and Diagnostic are already filtered server-side).
+  // Show every interface; unused ones get '—' for address — never '/null'.
+  //
+  // Space budget:
+  //   heading (8 mm) + table header row (6 mm) + 8 data rows (≈ 7 mm each) = 70 mm.
+  // If there is not enough room on the current page, move everything to the next
+  // page so the heading and complete table always appear together.
+  if (y + 70 > 260) { doc.addPage(); y = margin; }
   h1('Firewall Gateways (Student Interfaces)');
   autoTable(doc, {
     startY: y,
     margin: { left: margin, right: margin },
     head: [['Interface', 'Role', 'IP Address']],
-    body: gatewayIfaces.map(iface => [
+    body: a.ftdvInterfaces.map(iface => [
       iface.id,
-      GATEWAY_ROLE_MAP[iface.id] ?? iface.role,
+      GATEWAY_ROLE_MAP[iface.id] ?? iface.role ?? '—',
       formatIfaceAddress(iface),
     ]),
     styles: { fontSize: 9, cellPadding: 2 },
     headStyles: { fillColor: [30, 58, 138], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
-    // Prevent the table (and individual rows) from splitting across pages.
+    // Prevent individual rows from splitting across pages.
     rowPageBreak: 'avoid',
-    // Only emit the header once — no duplicate heading on continuation pages.
+    // Emit the header only once — no detached duplicate heading.
     showHead: 'firstPage',
   });
   y = (doc as any).lastAutoTable.finalY + 6;
@@ -518,8 +786,10 @@ function MyRoleTab({ a }: { a: Assignment }) {
   );
 }
 
-function TopologyTab({ a }: { a: Assignment }) {
+function TopologyTab({ a, courseCode }: { a: Assignment; courseCode: string }) {
   const [fullscreen, setFullscreen] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+
   if (!a.topologyImageUrl || a.topologyStatus !== 'ready') {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-slate-500 space-y-3">
@@ -529,12 +799,60 @@ function TopologyTab({ a }: { a: Assignment }) {
       </div>
     );
   }
+
+  const saveFilename = `${courseCode}-${a.podName}-Topology.png`;
+  const handleSave = async () => {
+    try {
+      const res  = await fetch(a.topologyImageUrl!);
+      const blob = await res.blob();
+      const file = new File([blob], saveFilename, { type: blob.type || 'image/png' });
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: `${a.podName} — Network Topology` }); return; }
+        catch (shareErr) { if ((shareErr as Error).name === 'AbortError') return; }
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const el = document.createElement('a');
+      el.href = objUrl; el.download = saveFilename;
+      document.body.appendChild(el); el.click(); document.body.removeChild(el);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 10_000);
+    } catch {
+      setSaveMsg('Could not save. Try long-pressing the image in your browser.');
+      setTimeout(() => setSaveMsg(null), 6000);
+    }
+  };
+
   return (
     <>
-      {fullscreen && <TopologyViewer url={a.topologyImageUrl} podName={a.podName} onClose={() => setFullscreen(false)} />}
+      {fullscreen && (
+        <TopologyViewer
+          url={a.topologyImageUrl}
+          podName={a.podName}
+          courseCode={courseCode}
+          onClose={() => setFullscreen(false)}
+        />
+      )}
       <div className="space-y-4">
-        <div className="text-sm text-slate-400">Click the image to open the full-screen interactive viewer.</div>
-        <button onClick={() => setFullscreen(true)} className="w-full group relative overflow-hidden rounded-2xl border border-slate-700/50 hover:border-blue-500/50 transition-colors bg-white">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-slate-400">Click the image to open the full-screen interactive viewer.</p>
+          {/* Save Topology — visible at all times (not just in fullscreen) */}
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700/60 hover:bg-slate-700 border border-slate-600/50 text-slate-300 hover:text-white text-xs font-medium transition-colors shrink-0"
+            aria-label="Save topology image"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Save Topology</span>
+            <span className="sm:hidden">Save</span>
+          </button>
+        </div>
+        {saveMsg && (
+          <p className="text-xs text-yellow-300 px-1">{saveMsg}</p>
+        )}
+        <button
+          onClick={() => setFullscreen(true)}
+          className="w-full group relative overflow-hidden rounded-2xl border border-slate-700/50 hover:border-blue-500/50 transition-colors bg-white"
+          aria-label={`Open ${a.podName} topology fullscreen`}
+        >
           <img src={a.topologyImageUrl} alt={`${a.podName} network topology`} className="w-full h-auto object-contain max-h-[60vh] p-3" />
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 flex items-center justify-center transition-all">
             <div className="opacity-0 group-hover:opacity-100 flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 text-sm font-medium transition-opacity">
@@ -796,7 +1114,7 @@ export default function PodsPage() {
         {activeTab === 'overview'  && <OverviewTab a={a} courseCode={activeSection?.courseCode ?? ''} courseId={courseId} />}
         {activeTab === 'my-vm'     && <MyVmTab a={a} />}
         {activeTab === 'my-role'   && <MyRoleTab a={a} />}
-        {activeTab === 'topology'  && <TopologyTab a={a} />}
+        {activeTab === 'topology'  && <TopologyTab a={a} courseCode={activeSection?.courseCode ?? ''} />}
         {activeTab === 'shared'    && <SharedSystemsTab a={a} />}
         {activeTab === 'network'   && <NetworkDetailsTab a={a} />}
         {activeTab === 'group'     && <GroupTab a={a} />}
