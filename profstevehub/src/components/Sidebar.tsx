@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { to: '/schedule',     icon: Calendar,        label: 'Schedule' },
   { to: '/learn',        icon: BookOpen,        label: 'Learn' },
   { to: '/labs',         icon: FlaskConical,    label: 'Labs' },
+  { to: '/pods',         icon: Server,          label: 'Lab Pods' },
   { to: '/assignments',  icon: ClipboardList,   label: 'Assignments' },
   { to: '/resources',    icon: FolderOpen,      label: 'Resources' },
   { to: '/extra-points', icon: Star,            label: 'Extra Points' },
@@ -33,7 +34,6 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
 
   const navItems = [
     ...NAV_ITEMS,
-    { to: '/pods', icon: Server, label: 'Lab Pods' },
     ...(isInstructor ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
   ];
 
