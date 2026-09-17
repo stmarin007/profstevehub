@@ -68,6 +68,7 @@ import './functions/instructor-delete-pod-assignment';
 import './functions/student-my-pod';
 // Lab Pods V2
 import './functions/student-lab-assignment';
+import './functions/student-ftdv-setup';
 import './functions/student-lab-rdp';
 import './functions/instructor-labs-import-validate';
 import './functions/instructor-labs-import-commit';

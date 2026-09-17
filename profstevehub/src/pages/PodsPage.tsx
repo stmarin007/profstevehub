@@ -3,7 +3,7 @@ import { useAuthStore } from '../store';
 import {
   Server, Monitor, Shield, Network, Users, FileText, Copy, Check,
   Eye, EyeOff, Download, ExternalLink, ZoomIn, ZoomOut, X,
-  ChevronRight, Wifi, Globe, AlertCircle, Loader2, RefreshCw,
+  ChevronRight, Wifi, Globe, AlertCircle, Loader2, RefreshCw, Cpu,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -35,16 +35,18 @@ interface Assignment {
   ftdvInterfaces: FtdvInterface[];
 }
 
-type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout';
-const TABS: { id: Tab; label: string; icon: typeof Server }[] = [
-  { id: 'overview',  label: 'Overview',        icon: Server   },
-  { id: 'my-vm',     label: 'My VM',            icon: Monitor  },
-  { id: 'my-role',   label: 'My Role',          icon: Shield   },
-  { id: 'topology',  label: 'Topology',         icon: Network  },
-  { id: 'shared',    label: 'Shared Systems',   icon: Globe    },
-  { id: 'network',   label: 'Network Details',  icon: Wifi     },
-  { id: 'group',     label: 'Group',            icon: Users    },
-  { id: 'handout',   label: 'Handout',          icon: FileText },
+type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout' | 'ftdv-setup';
+const TABS: { id: Tab; label: string; icon: typeof Server; roleGated?: string }[] = [
+  { id: 'overview',    label: 'Overview',        icon: Server   },
+  { id: 'my-vm',       label: 'My VM',            icon: Monitor  },
+  { id: 'my-role',     label: 'My Role',          icon: Shield   },
+  { id: 'topology',    label: 'Topology',         icon: Network  },
+  { id: 'shared',      label: 'Shared Systems',   icon: Globe    },
+  { id: 'network',     label: 'Network Details',  icon: Wifi     },
+  { id: 'group',       label: 'Group',            icon: Users    },
+  { id: 'handout',     label: 'Handout',          icon: FileText },
+  // Role-gated: only shown when the student's roleKey matches.
+  { id: 'ftdv-setup',  label: 'FTDv Setup',       icon: Cpu,  roleGated: 'firewall-manager' },
 ];
 
 const ROLE_COLORS: Record<string, string> = {
@@ -56,7 +58,7 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 // ─── Small helpers ─────────────────────────────────────────────────────────────
-function CopyBtn({ value, size = 'sm' }: { value: string; size?: 'sm' | 'md' }) {
+function CopyBtn({ value, size = 'sm', label }: { value: string; size?: 'sm' | 'md'; label?: string }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(value); } catch { return; }
@@ -65,10 +67,18 @@ function CopyBtn({ value, size = 'sm' }: { value: string; size?: 'sm' | 'md' }) 
   const cls = size === 'md'
     ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs font-medium transition-colors'
     : 'p-1.5 rounded-md hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors';
+  const displayLabel = label ?? (size === 'md' ? 'Copy' : undefined);
   return (
-    <button onClick={copy} className={cls} title={`Copy ${value}`}>
+    <button
+      onClick={copy}
+      className={cls}
+      title={`Copy ${label ?? value}`}
+      aria-label={`Copy ${label ?? value}`}
+    >
       {done ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-      {size === 'md' && <span>{done ? 'Copied!' : 'Copy'}</span>}
+      {size === 'md' && <span>{done ? 'Copied!' : (displayLabel ?? 'Copy')}</span>}
+      {/* Non-disruptive accessible live region — announces copy confirmation */}
+      <span className="sr-only" aria-live="polite" aria-atomic="true">{done ? 'Copied' : ''}</span>
     </button>
   );
 }
@@ -761,6 +771,251 @@ function MyVmTab({ a }: { a: Assignment }) {
   );
 }
 
+// ─── FTDv Setup Tab (Firewall Manager only) ───────────────────────────────────
+// Authoritative interface mapping — must match IFACE_ROLE_MAP in student-ftdv-setup.ts.
+const FTDV_IFACE_CONFIG = [
+  { id: 'Ethernet0/0', name: 'OUTSIDE', action: 'Configure as static OUTSIDE interface' },
+  { id: 'Ethernet0/1', name: 'INSIDE',  action: 'Configure as static INSIDE interface'  },
+  { id: 'Ethernet0/2', name: 'SERVERS', action: 'Configure as static SERVERS interface' }, // always SERVERS
+  { id: 'Ethernet0/3', name: 'DMZ',     action: 'Configure as static DMZ interface'     }, // always DMZ
+] as const;
+
+const SUBNET_MASK = '255.255.255.0';
+
+interface FtdvSetupData {
+  podName: string;
+  podKey: string;
+  managementIp: string;
+  fdmUrl: string;
+  fdmCredentials: { username: string; password: string };
+  activeInterfaces: { id: string; role: string; address: string; prefix: number; subnetMask: string }[];
+}
+
+function FtdvSetupTab({ a, courseId }: { a: Assignment; courseId: string }) {
+  const [ftdvData, setFtdvData] = useState<FtdvSetupData | null>(null);
+  const [ftdvLoading, setFtdvLoading] = useState(true);
+  const [ftdvError, setFtdvError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFtdvLoading(true);
+    fetch(`/api/student/ftdv-setup?courseId=${courseId}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : r.json().then((d: any) => Promise.reject(d.error ?? r.status)))
+      .then((d: FtdvSetupData) => { setFtdvData(d); setFtdvLoading(false); })
+      .catch((err: any) => {
+        setFtdvError(typeof err === 'string' ? err : 'Failed to load FTDv setup data.');
+        setFtdvLoading(false);
+      });
+  }, [courseId]);
+
+  // Build interface rows from the protected endpoint's activeInterfaces,
+  // ordered by FTDV_IFACE_CONFIG for stable display.
+  const ifaceRows = FTDV_IFACE_CONFIG
+    .map(cfg => {
+      const live = ftdvData?.activeInterfaces.find(i => i.id === cfg.id);
+      if (!live) return null;
+      return { ...cfg, address: live.address };
+    })
+    .filter(Boolean) as { id: string; name: string; action: string; address: string }[];
+
+  const copyAllText = ifaceRows
+    .map(i => `${i.id} | ${i.name} | ${i.address} | ${SUBNET_MASK} | Static`)
+    .join('\n');
+
+  if (ftdvLoading) {
+    return (
+      <div className="flex items-center justify-center py-16 gap-2 text-slate-500">
+        <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
+        <span>Loading FTDv setup…</span>
+      </div>
+    );
+  }
+  if (ftdvError || !ftdvData) {
+    return (
+      <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-300 text-sm" role="alert">
+        {ftdvError ?? 'Unable to load FTDv setup data.'}
+      </div>
+    );
+  }
+
+  const { managementIp, fdmUrl, fdmCredentials } = ftdvData;
+
+  return (
+    <div className="space-y-5" role="region" aria-label="FTDv Setup">
+
+      {/* Role context banner */}
+      <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30">
+        <Cpu className="w-5 h-5 text-red-400 mt-0.5 shrink-0" aria-hidden="true" />
+        <div>
+          <p className="text-sm font-semibold text-red-300">Firewall Manager — FTDv Setup</p>
+          <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+            This section is only visible to the Firewall Manager. Use the information below to open Cisco FDM and configure the assigned pod's FTDv interfaces.
+          </p>
+        </div>
+      </div>
+
+      {/* ── FDM Access Card ── */}
+      <SectionCard title="FDM Access">
+        <div role="list" aria-label="FDM access details">
+          <CredentialRow label="Pod"      value={a.podName} />
+          <CredentialRow label="Device"   value={`${a.podName} FTDv`} />
+          <CredentialRow label="Mgmt IP"  value={managementIp} />
+          <CredentialRow label="FDM URL"  value={fdmUrl} />
+          <CredentialRow label="Username" value={fdmCredentials.username} />
+          <CredentialRow label="Password" value={fdmCredentials.password} masked />
+        </div>
+
+        {/* Open FDM button */}
+        <div className="mt-4 pt-4 border-t border-slate-700/50 flex flex-col sm:flex-row gap-2 flex-wrap">
+          <a
+            href={fdmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors min-h-[40px]"
+            aria-label={`Open FDM for ${a.podName} in a new tab`}
+          >
+            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+            Open FDM
+          </a>
+        </div>
+
+        {/* Certificate warning note */}
+        <div className="mt-3 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg" role="note">
+          <p className="text-xs text-amber-200 leading-relaxed">
+            <strong>Note:</strong> The FTDv management interface is already configured. Open FDM using the management address above. Because this is a lab appliance, the browser may display a certificate warning before opening FDM.
+          </p>
+        </div>
+      </SectionCard>
+
+      {/* ── Interface Configuration Table ── */}
+      <SectionCard title="FTDv Interface Configuration">
+
+        {/* Desktop table — hidden on mobile */}
+        <div className="hidden sm:block overflow-x-auto">
+          <table className="w-full text-xs" aria-label="FTDv interface configuration">
+            <thead>
+              <tr className="text-left text-slate-400 border-b border-slate-700/50">
+                <th className="pb-2 pr-3 font-medium" scope="col">Interface ID</th>
+                <th className="pb-2 pr-3 font-medium" scope="col">Name</th>
+                <th className="pb-2 pr-3 font-medium" scope="col">IPv4 Address</th>
+                <th className="pb-2 pr-3 font-medium" scope="col">Subnet Mask</th>
+                <th className="pb-2 pr-3 font-medium" scope="col">Addressing</th>
+                <th className="pb-2 font-medium"       scope="col">Student Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ifaceRows.map(iface => (
+                <tr key={iface.id} className="border-b border-slate-700/30 last:border-0">
+                  <td className="py-2.5 pr-3">
+                    <code className="text-slate-200 text-[11px]">{iface.id}</code>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <span className="font-semibold text-slate-200">{iface.name}</span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <div className="flex items-center gap-1">
+                      <code className="text-slate-200">{iface.address}</code>
+                      <CopyBtn value={iface.address} label={`IPv4 address for ${iface.name}`} />
+                    </div>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <div className="flex items-center gap-1">
+                      <code className="text-slate-300">{SUBNET_MASK}</code>
+                      <CopyBtn value={SUBNET_MASK} label={`Subnet mask for ${iface.name}`} />
+                    </div>
+                  </td>
+                  <td className="py-2.5 pr-3 text-slate-300">Static</td>
+                  <td className="py-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-400">{iface.action}</span>
+                      <CopyBtn
+                        value={`${iface.id} | ${iface.name} | ${iface.address} | ${SUBNET_MASK} | Static`}
+                        label={`Copy row for ${iface.name}`}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile cards — shown below sm breakpoint */}
+        <div className="sm:hidden space-y-3" aria-label="FTDv interface configuration">
+          {ifaceRows.map(iface => (
+            <div key={iface.id} className="bg-slate-700/30 rounded-xl p-3 space-y-2.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <code className="text-slate-200 text-sm font-medium">{iface.id}</code>
+                <span className="text-xs font-semibold text-blue-300 bg-blue-500/15 border border-blue-500/20 px-2 py-0.5 rounded">
+                  {iface.name}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                <div>
+                  <p className="text-slate-400 mb-0.5">IPv4 Address</p>
+                  <div className="flex items-center gap-1">
+                    <code className="text-slate-200">{iface.address}</code>
+                    <CopyBtn value={iface.address} label={`IPv4 for ${iface.name}`} />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-slate-400 mb-0.5">Subnet Mask</p>
+                  <div className="flex items-center gap-1">
+                    <code className="text-slate-300">{SUBNET_MASK}</code>
+                    <CopyBtn value={SUBNET_MASK} label={`Subnet mask for ${iface.name}`} />
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-slate-400 mb-0.5">Addressing</p>
+                  <p className="text-slate-300">Static</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-slate-400 mb-0.5">Student Action</p>
+                  <p className="text-slate-300 leading-snug">{iface.action}</p>
+                </div>
+              </div>
+              <CopyBtn
+                size="md"
+                value={`${iface.id} | ${iface.name} | ${iface.address} | ${SUBNET_MASK} | Static`}
+                label={`Copy row — ${iface.name}`}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Copy All Interface Settings */}
+        <div className="mt-4 pt-3 border-t border-slate-700/50">
+          <CopyBtn size="md" value={copyAllText} label="Copy All Interface Settings" />
+        </div>
+      </SectionCard>
+
+      {/* ── Configuration Steps ── */}
+      <SectionCard title="Configuration Steps">
+        <ol className="space-y-2.5" aria-label="FTDv configuration steps">
+          {[
+            'Open FDM using the management URL above.',
+            'Sign in using the provided FTDv administrator credentials.',
+            'Configure only the four listed active interfaces.',
+            <>Verify that <strong className="text-slate-200">Ethernet0/2 is SERVERS</strong> and <strong className="text-slate-200">Ethernet0/3 is DMZ</strong>. Do not swap them.</>,
+            'Save changes carefully and coordinate deployment with your group.',
+            'Do not modify the preconfigured management interface.',
+            'Do not configure unused interfaces (Ethernet0/4 through Ethernet0/7).',
+          ].map((step, i) => (
+            <li key={i} className="flex gap-3">
+              <span
+                className="flex-shrink-0 w-5 h-5 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold flex items-center justify-center"
+                aria-hidden="true"
+              >
+                {i + 1}
+              </span>
+              <span className="text-sm text-slate-300 leading-relaxed">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </SectionCard>
+    </div>
+  );
+}
+
 function MyRoleTab({ a }: { a: Assignment }) {
   const roleCls = ROLE_COLORS[a.roleKey] ?? 'bg-slate-500/20 text-slate-300 border-slate-500/40';
   return (
@@ -1103,29 +1358,35 @@ export default function PodsPage() {
       {/* Tab navigation — horizontal scrollable */}
       <div className="overflow-x-auto -mx-4 px-4">
         <div className="flex gap-1 min-w-max">
-          {TABS.map(tab => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}>
-                <Icon className="w-3.5 h-3.5" />{tab.label}
-              </button>
-            );
-          })}
+          {TABS
+            // Role-gated tabs are only visible when the student's roleKey matches.
+            .filter(tab => !tab.roleGated || tab.roleGated === a.roleKey)
+            .map(tab => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}>
+                  <Icon className="w-3.5 h-3.5" />{tab.label}
+                </button>
+              );
+            })}
         </div>
       </div>
 
       {/* Tab content */}
       <div>
-        {activeTab === 'overview'  && <OverviewTab a={a} courseCode={activeSection?.courseCode ?? ''} courseId={courseId} />}
-        {activeTab === 'my-vm'     && <MyVmTab a={a} />}
-        {activeTab === 'my-role'   && <MyRoleTab a={a} />}
-        {activeTab === 'topology'  && <TopologyTab a={a} courseCode={activeSection?.courseCode ?? ''} />}
-        {activeTab === 'shared'    && <SharedSystemsTab a={a} />}
-        {activeTab === 'network'   && <NetworkDetailsTab a={a} />}
-        {activeTab === 'group'     && <GroupTab a={a} />}
-        {activeTab === 'handout'   && <HandoutTab a={a} activeSection={activeSection} user={user} />}
+        {activeTab === 'overview'   && <OverviewTab a={a} courseCode={activeSection?.courseCode ?? ''} courseId={courseId} />}
+        {activeTab === 'my-vm'      && <MyVmTab a={a} />}
+        {activeTab === 'my-role'    && <MyRoleTab a={a} />}
+        {activeTab === 'topology'   && <TopologyTab a={a} courseCode={activeSection?.courseCode ?? ''} />}
+        {activeTab === 'shared'     && <SharedSystemsTab a={a} />}
+        {activeTab === 'network'    && <NetworkDetailsTab a={a} />}
+        {activeTab === 'group'      && <GroupTab a={a} />}
+        {activeTab === 'handout'    && <HandoutTab a={a} activeSection={activeSection} user={user} />}
+        {/* FTDv Setup — render guard enforces role on top of server-side auth */}
+        {activeTab === 'ftdv-setup' && a.roleKey === 'firewall-manager' &&
+          <FtdvSetupTab a={a} courseId={courseId} />}
       </div>
     </div>
   );

@@ -2363,35 +2363,55 @@ function LabPodsTab() {
                 const totalSlots = p.roleSlotKeys?.length ?? 0;
                 return (
                   <div key={p.podKey} className="bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4">
-                    <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-slate-100 font-semibold">{p.name}</p>
-                          <span className={`text-xs px-2 py-0.5 rounded-full border ${p.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : p.status === 'maintenance' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-500/20 text-slate-400 border-slate-500/40'}`}>{p.status}</span>
-                          {p.topologyStatus === 'ready' ? <span className="text-xs text-indigo-400">📷 Topology</span> : <span className="text-xs text-slate-500">No topology</span>}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-1">{p.domain} · {assignedCount}/{totalSlots} students assigned</div>
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {/* Status toggle */}
-                        {p.status === 'active'
-                          ? <button onClick={() => setPodStatus(template?.templateKey ?? '', p.podKey, 'inactive')} className="px-3 py-1.5 text-xs rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors">Deactivate</button>
-                          : <button onClick={() => setPodStatus(template?.templateKey ?? '', p.podKey, 'active')} className="px-3 py-1.5 text-xs rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition-colors">Activate</button>
-                        }
-                        {/* Topology upload */}
-                        <label className="px-3 py-1.5 text-xs rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors cursor-pointer flex items-center gap-1">
-                          <Upload className="w-3 h-3" />{p.topologyStatus === 'ready' ? 'Replace' : 'Upload'} Topology
-                          <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={async e => {
-                            const file = e.target.files?.[0];
-                            if (file && template) { await uploadTopology(template.templateKey, p.podKey, file); e.target.value = ''; }
-                          }} />
-                        </label>
-                      </div>
-                    </div>
-                    {/* Topology preview */}
-                    {p.topologyImageUrl && (
-                      <img src={p.topologyImageUrl} alt="Topology" className="mt-3 max-h-32 rounded-xl border border-slate-600 object-contain" />
-                    )}
+                    {(() => {
+                      const fw = p.devices?.find((d: any) => d.type === 'firewall');
+                      const mgmt = fw?.interfaces?.find((i: any) => i.id === 'Management0/0' && i.address);
+                      const mgmtIp: string = mgmt?.address ?? '';
+                      const fdmUrl = mgmtIp ? `https://${mgmtIp}` : '';
+                      return (
+                        <>
+                          <div className="flex items-start justify-between gap-3 flex-wrap">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="text-slate-100 font-semibold">{p.name}</p>
+                                <span className={`text-xs px-2 py-0.5 rounded-full border ${p.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : p.status === 'maintenance' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-500/20 text-slate-400 border-slate-500/40'}`}>{p.status}</span>
+                                {p.topologyStatus === 'ready' ? <span className="text-xs text-indigo-400">📷 Topology</span> : <span className="text-xs text-slate-500">No topology</span>}
+                              </div>
+                              <div className="text-xs text-slate-500 mt-1">{p.domain} · {assignedCount}/{totalSlots} students assigned</div>
+                              {/* FTDv quick-reference — professor view */}
+                              {mgmtIp && (
+                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
+                                  <span>🔧 FTDv Mgmt: <code className="text-slate-300 font-mono">{mgmtIp}</code></span>
+                                  <a href={fdmUrl} target="_blank" rel="noopener noreferrer"
+                                    className="text-blue-400 hover:text-blue-300 underline"
+                                    aria-label={`Open FDM for ${p.name} in a new tab`}
+                                  >FDM ↗</a>
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {/* Status toggle */}
+                              {p.status === 'active'
+                                ? <button onClick={() => setPodStatus(template?.templateKey ?? '', p.podKey, 'inactive')} className="px-3 py-1.5 text-xs rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors">Deactivate</button>
+                                : <button onClick={() => setPodStatus(template?.templateKey ?? '', p.podKey, 'active')} className="px-3 py-1.5 text-xs rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition-colors">Activate</button>
+                              }
+                              {/* Topology upload */}
+                              <label className="px-3 py-1.5 text-xs rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors cursor-pointer flex items-center gap-1">
+                                <Upload className="w-3 h-3" />{p.topologyStatus === 'ready' ? 'Replace' : 'Upload'} Topology
+                                <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={async e => {
+                                  const file = e.target.files?.[0];
+                                  if (file && template) { await uploadTopology(template.templateKey, p.podKey, file); e.target.value = ''; }
+                                }} />
+                              </label>
+                            </div>
+                          </div>
+                          {/* Topology preview */}
+                          {p.topologyImageUrl && (
+                            <img src={p.topologyImageUrl} alt="Topology" className="mt-3 max-h-32 rounded-xl border border-slate-600 object-contain" />
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -2401,17 +2421,36 @@ function LabPodsTab() {
           {profPods.length > 0 && (
             <div className="space-y-3">
               <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Professor-Only Pods</h4>
-              {profPods.map(p => (
-                <div key={p.podKey} className="bg-slate-800/50 border border-slate-700/40 border-dashed rounded-2xl px-5 py-4">
-                  <div className="flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-amber-400" />
-                    <p className="text-slate-300 font-medium">{p.name}</p>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">Prof-only</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full border ${p.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-500/20 text-slate-400 border-slate-500/40'}`}>{p.status}</span>
+              {profPods.map(p => {
+                const fw = p.devices?.find((d: any) => d.type === 'firewall');
+                const mgmt = fw?.interfaces?.find((i: any) => i.id === 'Management0/0' && i.address);
+                const mgmtIp: string = mgmt?.address ?? '';
+                const fdmUrl = mgmtIp ? `https://${mgmtIp}` : '';
+                const isPod08 = p.name?.toUpperCase().includes('POD08');
+                return (
+                  <div key={p.podKey} className="bg-slate-800/50 border border-slate-700/40 border-dashed rounded-2xl px-5 py-4">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Shield className="w-4 h-4 text-amber-400" />
+                      <p className="text-slate-300 font-medium">{p.name}</p>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">Prof-only</span>
+                      {isPod08 && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-400 border border-orange-500/30">Professor Test Pod</span>
+                      )}
+                      <span className={`text-xs px-2 py-0.5 rounded-full border ${p.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-500/20 text-slate-400 border-slate-500/40'}`}>{p.status}</span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">{p.domain} · Students cannot see this pod</p>
+                    {mgmtIp && (
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
+                        <span>🔧 FTDv Mgmt: <code className="text-slate-300 font-mono">{mgmtIp}</code></span>
+                        <a href={fdmUrl} target="_blank" rel="noopener noreferrer"
+                          className="text-blue-400 hover:text-blue-300 underline"
+                          aria-label={`Open FDM for ${p.name} in a new tab`}
+                        >FDM ↗</a>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">{p.domain} · Students cannot see this pod</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
