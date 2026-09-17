@@ -5,6 +5,7 @@ import {
   finalProjectGroupsTable,
   finalProjectEvaluationsTable,
   finalProjectConfigsTable,
+  finalProjectTemplatesTable,
   studentCoursesTable,
 } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
@@ -239,8 +240,16 @@ app.http('instructor-final-project-config', {
       for await (const c of finalProjectConfigsTable().listEntities({
         queryOptions: { filter: `PartitionKey eq '${courseId}'` },
       })) {
+        const templateKey = c.rowKey as string;
+        // Try to load the template to get a human-readable name
+        let menuLabel = templateKey;
+        try {
+          const tmpl = await finalProjectTemplatesTable().getEntity('templates', templateKey) as any;
+          menuLabel = tmpl?.menuLabel ?? tmpl?.name ?? templateKey;
+        } catch { /* template may not exist yet */ }
         configs.push({
-          templateKey: c.rowKey,
+          templateKey,
+          menuLabel,
           importKey: (c as any).importKey,
           mappedGradeItemId: (c as any).mappedGradeItemId,
           mappedGradeItemName: (c as any).mappedGradeItemName,

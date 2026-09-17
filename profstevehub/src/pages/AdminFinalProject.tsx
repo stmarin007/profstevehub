@@ -64,6 +64,12 @@ interface Group {
   evalTotal: number;
 }
 interface EnrolledStudent { email: string; firstName: string; lastName: string; }
+interface FinalProjectConfig {
+  templateKey: string;
+  name: string;           // template name / menu label
+  importedAt: string;
+  importedBy: string;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Import subview
@@ -283,8 +289,15 @@ function GroupsSubview({ course }: { course: string }) {
         fetch(`/api/instructor/final-project/groups?courseId=${course}`, { credentials: 'include' }),
         fetch(`/api/instructor/enrolled-students?courseId=${course}`, { credentials: 'include' }),
       ]);
-      if (gRes.ok) { const d = await gRes.json(); setGroups(d.groups ?? []); }
+      if (gRes.ok) {
+        const d = await gRes.json();
+        const loaded: Group[] = d.groups ?? [];
+        setGroups(loaded);
+        // Auto-open form when no groups exist so the UI is immediately usable
+        if (loaded.filter((g: Group) => g.status === 'active').length === 0) setShowCreate(true);
+      }
       if (sRes.ok) { const d = await sRes.json(); setStudents(d.students ?? []); }
+      else { setError('Could not load enrolled students. Make sure students are enrolled in this course.'); }
     } catch { setError('Failed to load groups'); }
     finally { setLoading(false); }
   }, [course]);
@@ -370,65 +383,113 @@ function GroupsSubview({ course }: { course: string }) {
           <button onClick={load} className="p-1.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Refresh">
             <RefreshCw className="w-4 h-4" />
           </button>
-          <button
-            onClick={() => setShowCreate(s => !s)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Group
-          </button>
+          {!showCreate && (
+            <button
+              onClick={() => setShowCreate(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New Group
+            </button>
+          )}
         </div>
       </div>
 
       <ErrorBox msg={error} />
       <SuccessBox msg={success} />
 
-      {/* Create group form */}
+      {loading && <div className="flex items-center gap-2 text-sm text-slate-400"><RefreshCw className="w-4 h-4 animate-spin" /> Loading students and groups…</div>}
+
+      {/* ── Create group form — shown by default when 0 groups exist ── */}
       {showCreate && (
-        <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-3">
-          <h4 className="text-xs font-semibold text-slate-300">Create Group</h4>
-          <input
-            type="text" placeholder="Group name" value={newName}
-            onChange={e => setNewName(e.target.value)}
-            className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
-          <div className="space-y-1">
-            <p className="text-xs text-slate-400">Select members (1–5):</p>
-            <div className="max-h-48 overflow-y-auto space-y-0.5 border border-slate-700 rounded-lg p-2">
-              {students.length === 0 && <p className="text-xs text-slate-500 px-2">No enrolled students found.</p>}
-              {students.map(s => (
-                <label key={s.email} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-700/40 cursor-pointer">
-                  <input
-                    type="checkbox" checked={newMembers.includes(s.email)}
-                    onChange={() => toggleMember(s.email, newMembers, setNewMembers)}
-                    className="w-3.5 h-3.5 rounded"
-                  />
-                  <span className="text-xs text-slate-300">{s.firstName} {s.lastName}</span>
-                  <span className="text-xs text-slate-500 ml-auto">{s.email}</span>
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">{newMembers.length} selected</p>
+        <div className="rounded-xl bg-indigo-950/40 border border-indigo-500/30 p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-bold text-indigo-200 flex items-center gap-2">
+              <Plus className="w-4 h-4" />
+              Create New Group
+            </h4>
+            {activeGroups.length > 0 && (
+              <button onClick={() => { setShowCreate(false); setNewName(''); setNewMembers([]); }}
+                className="text-xs text-slate-400 hover:text-slate-200 transition-colors px-2 py-1 rounded hover:bg-slate-700">
+                Cancel
+              </button>
+            )}
           </div>
-          <div className="flex gap-2">
-            <button onClick={createGroup} disabled={createBusy}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition-colors">
-              <Save className="w-3.5 h-3.5" />
+
+          {/* Group name */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Group Name</label>
+            <input
+              type="text"
+              placeholder="e.g. Ninja Corp Team 1"
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              autoFocus
+            />
+          </div>
+
+          {/* Member selection */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Assign Members</label>
+              <span className="text-xs text-indigo-300 font-medium">{newMembers.length} selected</span>
+            </div>
+
+            {!loading && students.length === 0 ? (
+              <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-amber-300 space-y-1">
+                <p className="font-semibold">No enrolled students found for this course.</p>
+                <p>Students must be enrolled in this course before you can assign them to groups. Check the Students tab.</p>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-600 bg-slate-700/40 divide-y divide-slate-700/60 max-h-56 overflow-y-auto">
+                {students.map(s => (
+                  <label key={s.email} className={cn(
+                    'flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors',
+                    newMembers.includes(s.email) ? 'bg-indigo-500/15' : 'hover:bg-slate-700/50'
+                  )}>
+                    <input
+                      type="checkbox"
+                      checked={newMembers.includes(s.email)}
+                      onChange={() => toggleMember(s.email, newMembers, setNewMembers)}
+                      className="w-4 h-4 rounded accent-indigo-500"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-100">{s.firstName} {s.lastName}</p>
+                      <p className="text-xs text-slate-400 truncate">{s.email}</p>
+                    </div>
+                    {newMembers.includes(s.email) && (
+                      <CheckCircle2 className="w-4 h-4 text-indigo-400 ml-auto shrink-0" />
+                    )}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-2 pt-1">
+            <button
+              onClick={createGroup}
+              disabled={createBusy || !newName.trim() || newMembers.length === 0}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
+            >
+              <Save className="w-4 h-4" />
               {createBusy ? 'Creating…' : 'Create Group'}
             </button>
-            <button onClick={() => { setShowCreate(false); setNewName(''); setNewMembers([]); }}
-              className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-300 transition-colors">
-              Cancel
-            </button>
+            {newMembers.length === 0 && newName.trim() && (
+              <p className="text-xs text-amber-300 self-center">Select at least 1 member to continue.</p>
+            )}
+            {!newName.trim() && (
+              <p className="text-xs text-amber-300 self-center">Enter a group name to continue.</p>
+            )}
           </div>
         </div>
       )}
 
-      {loading && <div className="flex items-center gap-2 text-sm text-slate-400"><RefreshCw className="w-4 h-4 animate-spin" /> Loading…</div>}
-
       {/* Active groups */}
-      {activeGroups.length === 0 && !loading && (
-        <p className="text-sm text-slate-400">No groups yet. Create the first group above.</p>
+      {activeGroups.length === 0 && !loading && !showCreate && (
+        <p className="text-sm text-slate-400">No groups yet. Click + New Group to get started.</p>
       )}
       {activeGroups.map(g => (
         <div key={g.groupId} className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-2">
@@ -805,60 +866,128 @@ function GradingSubview({ course }: { course: string }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Main exported panel — owns its own course selector
+// Main exported panel — owns course + project selectors
 // ─────────────────────────────────────────────────────────────────────────────
 export default function AdminFinalProject({ course: initialCourse }: { course: string }) {
   type SubView = 'import' | 'groups' | 'grading';
   const [subView, setSubView] = useState<SubView>('import');
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Use the passed-in activeCourse as a starting point only if it's a real course (not 'all')
+  // Step 1: Course
   const [selectedCourse, setSelectedCourse] = useState<string>(
     initialCourse && initialCourse !== 'all' ? initialCourse : ''
   );
 
+  // Step 2: Project (loaded from API after course is picked)
+  const [projects, setProjects] = useState<FinalProjectConfig[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<string>(''); // templateKey
+
   const SUB_TABS: { id: SubView; label: string; icon: React.ElementType }[] = [
-    { id: 'import',  label: 'Import',  icon: Upload },
-    { id: 'groups',  label: 'Groups',  icon: Users },
-    { id: 'grading', label: 'Grading', icon: GraduationCap },
+    { id: 'import',  label: 'Import / Replace',  icon: Upload },
+    { id: 'groups',  label: 'Groups',             icon: Users },
+    { id: 'grading', label: 'Grading',            icon: GraduationCap },
   ];
 
-  const selectedLabel = COURSE_OPTIONS.find(c => c.id === selectedCourse)?.label;
+  // Fetch available projects whenever course changes
+  useEffect(() => {
+    if (!selectedCourse) { setProjects([]); setSelectedProject(''); return; }
+    setProjectsLoading(true);
+    setSelectedProject('');
+    setProjects([]);
+    fetch(`/api/instructor/final-project/config?courseId=${selectedCourse}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : { configs: [] })
+      .then((d: any) => {
+        const cfgs: FinalProjectConfig[] = (d.configs ?? []).map((c: any) => ({
+          templateKey: c.templateKey ?? c.rowKey,
+          name: c.menuLabel ?? c.name ?? c.templateKey ?? 'Final Project',
+          importedAt: c.importedAt ?? '',
+          importedBy: c.importedBy ?? '',
+        }));
+        setProjects(cfgs);
+        // Auto-select if only one project exists
+        if (cfgs.length === 1) setSelectedProject(cfgs[0].templateKey);
+      })
+      .catch(() => setProjects([]))
+      .finally(() => setProjectsLoading(false));
+  }, [selectedCourse]);
+
+  const selectedProjectData = projects.find(p => p.templateKey === selectedProject);
 
   return (
     <div className="space-y-5">
-      {/* ── Course selector ─────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 p-4 rounded-xl bg-slate-800/60 border border-slate-700/40">
-        <label htmlFor="fp-course-select" className="text-sm font-semibold text-slate-200 shrink-0">
-          Course
+      {/* ── Step 1: Course selector ─────────────────────────────────────────── */}
+      <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-1">
+        <label htmlFor="fp-course-select" className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+          Step 1 — Select Course
         </label>
         <select
           id="fp-course-select"
           value={selectedCourse}
           onChange={e => {
             setSelectedCourse(e.target.value);
-            setRefreshKey(k => k + 1); // reset sub-views on course change
+            setRefreshKey(k => k + 1);
           }}
-          className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
           <option value="">— select a course —</option>
           {COURSE_OPTIONS.map(c => (
             <option key={c.id} value={c.id}>{c.label}</option>
           ))}
         </select>
-        {selectedLabel && (
-          <span className="text-xs text-slate-400 shrink-0 hidden sm:block">{selectedLabel}</span>
-        )}
       </div>
 
       {!selectedCourse && (
         <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          Select a course above to manage this course's Final Project.
+          Select a course to get started.
         </div>
       )}
 
-      {/* ── Sub-tab bar (only shown once a course is selected) ─────────────── */}
+      {/* ── Step 2: Project selector (shown after course is picked) ─────────── */}
+      {selectedCourse && (
+        <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-1">
+          <div className="flex items-center justify-between">
+            <label htmlFor="fp-project-select" className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+              Step 2 — Select Final Project
+            </label>
+            {projectsLoading && <RefreshCw className="w-3.5 h-3.5 text-slate-400 animate-spin" />}
+          </div>
+
+          {!projectsLoading && projects.length === 0 ? (
+            <div className="flex items-start gap-2 mt-1 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                No Final Project has been imported for this course yet.
+                Click <strong>Import / Replace</strong> below to import one.
+              </span>
+            </div>
+          ) : (
+            <select
+              id="fp-project-select"
+              value={selectedProject}
+              onChange={e => { setSelectedProject(e.target.value); setRefreshKey(k => k + 1); }}
+              className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              disabled={projectsLoading}
+            >
+              <option value="">— select a final project —</option>
+              {projects.map(p => (
+                <option key={p.templateKey} value={p.templateKey}>
+                  {p.name}
+                  {p.importedAt ? ` (imported ${new Date(p.importedAt).toLocaleDateString()})` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          {selectedProjectData && (
+            <p className="text-xs text-slate-500 mt-1">
+              Imported by {selectedProjectData.importedBy || 'instructor'} · Template key: <code className="text-slate-400">{selectedProjectData.templateKey}</code>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ── Sub-tab bar ──────────────────────────────────────────────────────── */}
       {selectedCourse && (
         <>
           <div className="flex gap-1 border-b border-slate-700/40 pb-0">
@@ -879,9 +1008,43 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
             ))}
           </div>
 
-          {subView === 'import'  && <ImportSubview course={selectedCourse} onRefresh={() => setRefreshKey(k => k + 1)} />}
-          {subView === 'groups'  && <GroupsSubview course={selectedCourse} key={refreshKey} />}
-          {subView === 'grading' && <GradingSubview course={selectedCourse} key={refreshKey} />}
+          {/* Groups/Grading require a project to be selected */}
+          {(subView === 'groups' || subView === 'grading') && !selectedProject && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              Select a Final Project above before managing groups or grading.
+              {projects.length === 0 && ' Import a template first.'}
+            </div>
+          )}
+
+          {subView === 'import' && (
+            <ImportSubview
+              course={selectedCourse}
+              onRefresh={() => {
+                setRefreshKey(k => k + 1);
+                // Re-fetch projects after import
+                fetch(`/api/instructor/final-project/config?courseId=${selectedCourse}`, { credentials: 'include' })
+                  .then(r => r.ok ? r.json() : { configs: [] })
+                  .then((d: any) => {
+                    const cfgs: FinalProjectConfig[] = (d.configs ?? []).map((c: any) => ({
+                      templateKey: c.templateKey ?? c.rowKey,
+                      name: c.menuLabel ?? c.name ?? c.templateKey ?? 'Final Project',
+                      importedAt: c.importedAt ?? '',
+                      importedBy: c.importedBy ?? '',
+                    }));
+                    setProjects(cfgs);
+                    if (cfgs.length === 1) setSelectedProject(cfgs[0].templateKey);
+                  })
+                  .catch(() => {});
+              }}
+            />
+          )}
+          {subView === 'groups' && selectedProject && (
+            <GroupsSubview course={selectedCourse} key={`${selectedCourse}-${selectedProject}-${refreshKey}`} />
+          )}
+          {subView === 'grading' && selectedProject && (
+            <GradingSubview course={selectedCourse} key={`${selectedCourse}-${selectedProject}-${refreshKey}`} />
+          )}
         </>
       )}
     </div>
