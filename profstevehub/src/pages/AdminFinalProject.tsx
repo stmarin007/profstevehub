@@ -10,7 +10,9 @@ import {
   RefreshCw, EyeOff,
 } from 'lucide-react';
 import { cn } from '../lib';
+import { ALL_SECTIONS } from '../mock-data';
 
+const COURSE_OPTIONS = ALL_SECTIONS.map(s => ({ id: s.sectionId, label: `${s.courseCode} — ${s.title}` }));
 
 
 
@@ -803,12 +805,17 @@ function GradingSubview({ course }: { course: string }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Main exported panel
+// Main exported panel — owns its own course selector
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AdminFinalProject({ course }: { course: string }) {
+export default function AdminFinalProject({ course: initialCourse }: { course: string }) {
   type SubView = 'import' | 'groups' | 'grading';
   const [subView, setSubView] = useState<SubView>('import');
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Use the passed-in activeCourse as a starting point only if it's a real course (not 'all')
+  const [selectedCourse, setSelectedCourse] = useState<string>(
+    initialCourse && initialCourse !== 'all' ? initialCourse : ''
+  );
 
   const SUB_TABS: { id: SubView; label: string; icon: React.ElementType }[] = [
     { id: 'import',  label: 'Import',  icon: Upload },
@@ -816,30 +823,67 @@ export default function AdminFinalProject({ course }: { course: string }) {
     { id: 'grading', label: 'Grading', icon: GraduationCap },
   ];
 
+  const selectedLabel = COURSE_OPTIONS.find(c => c.id === selectedCourse)?.label;
+
   return (
-    <div className="space-y-4">
-      {/* Sub-tab bar */}
-      <div className="flex gap-1 border-b border-slate-700/40 pb-0">
-        {SUB_TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => setSubView(id)}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
-              subView === id
-                ? 'border-indigo-400 text-indigo-300'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            )}
-          >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            {label}
-          </button>
-        ))}
+    <div className="space-y-5">
+      {/* ── Course selector ─────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-3 p-4 rounded-xl bg-slate-800/60 border border-slate-700/40">
+        <label htmlFor="fp-course-select" className="text-sm font-semibold text-slate-200 shrink-0">
+          Course
+        </label>
+        <select
+          id="fp-course-select"
+          value={selectedCourse}
+          onChange={e => {
+            setSelectedCourse(e.target.value);
+            setRefreshKey(k => k + 1); // reset sub-views on course change
+          }}
+          className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
+          <option value="">— select a course —</option>
+          {COURSE_OPTIONS.map(c => (
+            <option key={c.id} value={c.id}>{c.label}</option>
+          ))}
+        </select>
+        {selectedLabel && (
+          <span className="text-xs text-slate-400 shrink-0 hidden sm:block">{selectedLabel}</span>
+        )}
       </div>
 
-      {subView === 'import'  && <ImportSubview course={course} onRefresh={() => setRefreshKey(k => k + 1)} />}
-      {subView === 'groups'  && <GroupsSubview course={course} key={refreshKey} />}
-      {subView === 'grading' && <GradingSubview course={course} />}
+      {!selectedCourse && (
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          Select a course above to manage this course's Final Project.
+        </div>
+      )}
+
+      {/* ── Sub-tab bar (only shown once a course is selected) ─────────────── */}
+      {selectedCourse && (
+        <>
+          <div className="flex gap-1 border-b border-slate-700/40 pb-0">
+            {SUB_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setSubView(id)}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
+                  subView === id
+                    ? 'border-indigo-400 text-indigo-300'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                )}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {subView === 'import'  && <ImportSubview course={selectedCourse} onRefresh={() => setRefreshKey(k => k + 1)} />}
+          {subView === 'groups'  && <GroupsSubview course={selectedCourse} key={refreshKey} />}
+          {subView === 'grading' && <GradingSubview course={selectedCourse} key={refreshKey} />}
+        </>
+      )}
     </div>
   );
 }
