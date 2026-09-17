@@ -19,6 +19,7 @@ import CalendarPage from './pages/CalendarPage';
 import GradesPage from './pages/GradesPage';
 import QuizzesPage from './pages/QuizzesPage';
 import PodsPage from './pages/PodsPage';
+import FinalProjectPage from './pages/FinalProjectPage';
 import CodesPage from './pages/instructor/CodesPage';
 import TermsOfUsePage from './pages/TermsOfUsePage';
 
@@ -128,7 +129,8 @@ export default function App() {
         <Route path="/calendar"     element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
         <Route path="/grades"       element={<ProtectedRoute><GradesPage /></ProtectedRoute>} />
         <Route path="/quizzes"      element={<ProtectedRoute><QuizzesPage /></ProtectedRoute>} />
-        <Route path="/pods"         element={<ProtectedRoute><PodsPage /></ProtectedRoute>} />
+        <Route path="/pods"          element={<ProtectedRoute><PodsPage /></ProtectedRoute>} />
+        <Route path="/final-project" element={<ProtectedRoute><FinalProjectPage /></ProtectedRoute>} />
         <Route path="/help"         element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
         <Route path="/admin"        element={<ProtectedRoute requireInstructor><AdminPage /></ProtectedRoute>} />
         <Route path="/codes"        element={<ProtectedRoute requireInstructor><CodesPage /></ProtectedRoute>} />

@@ -371,7 +371,7 @@ interface GradeItem {
 interface CourseGrades {
   courseId: string;
   courseName: string;
-  categories: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number }[];
+  categories: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number; feedback?: string }[];
   assignmentGrades: Record<string, GradeItem[]>;
 }
 
@@ -380,7 +380,7 @@ function GradebookSection({
   cats,
   assignmentGrades,
 }: {
-  cats: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number }[];
+  cats: { id: string; name: string; weight: number; earnedPoints: number; maxPoints: number; feedback?: string }[];
   assignmentGrades: Record<string, GradeItem[]>;
 }) {
   const navigate = useNavigate();
@@ -474,7 +474,7 @@ function StudentGradeView() {
     try {
       const r = await fetch('/api/student/grades');
       if (r.ok) {
-        const data = await r.json() as { courses: { courseId: string; courseName: string; rubric: { id: string; name: string; weight: number }[]; grades: Record<string, { points: number; maxPoints: number }>; assignmentGrades: Record<string, GradeItem[]> }[] };
+        const data = await r.json() as { courses: { courseId: string; courseName: string; rubric: { id: string; name: string; weight: number }[]; grades: Record<string, { points: number; maxPoints: number; feedback?: string }>;  assignmentGrades: Record<string, GradeItem[]> }[] };
         const transformed: CourseGrades[] = (data.courses ?? []).map(c => ({
           courseId: c.courseId,
           courseName: c.courseName,
@@ -482,6 +482,7 @@ function StudentGradeView() {
             id: cat.id, name: cat.name, weight: cat.weight,
             earnedPoints: c.grades?.[cat.id]?.points ?? 0,
             maxPoints: c.grades?.[cat.id]?.maxPoints ?? 0,
+            feedback: c.grades?.[cat.id]?.feedback ?? '',
           })),
           assignmentGrades: c.assignmentGrades ?? {},
         }));
@@ -509,7 +510,7 @@ function StudentGradeView() {
   // Fall back to default rubric cats if no API data yet
   const displayCourseId = activeCourseId;
   const displayCats = cats.length > 0 ? cats : (DEFAULT_RUBRICS[displayCourseId]?.categories ?? []).map(cat => ({
-    ...cat, earnedPoints: 0, maxPoints: 0,
+    ...cat, earnedPoints: 0, maxPoints: 0, feedback: '',
   }));
   const displayCourseName = current?.courseName ?? activeSection?.title ?? DEFAULT_RUBRICS[displayCourseId]?.name ?? 'Course';
 
@@ -597,7 +598,12 @@ function StudentGradeView() {
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-2">
                             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]}`} />
-                            <span className="text-slate-100 font-medium">{cat.name}</span>
+                            <div>
+                              <span className="text-slate-100 font-medium">{cat.name}</span>
+                              {cat.feedback && (
+                                <p className="text-xs text-slate-400 italic mt-0.5 max-w-xs">{cat.feedback}</p>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="px-5 py-3 font-mono text-slate-300">{cat.earnedPoints}<span className="text-slate-500">/{cat.maxPoints}</span></td>
@@ -626,9 +632,14 @@ function StudentGradeView() {
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <span className={`w-2.5 h-2.5 rounded-full ${RUBRIC_COLORS[i % RUBRIC_COLORS.length]}`} />
-                        <span className="text-slate-100 font-medium text-sm">{cat.name}</span>
+                        <div>
+                          <span className="text-slate-100 font-medium text-sm">{cat.name}</span>
+                          {cat.feedback && (
+                            <p className="text-xs text-slate-400 italic mt-0.5">{cat.feedback}</p>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full border border-slate-600">{cat.weight}%</span>
+                      <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full border border-slate-600 shrink-0">{cat.weight}%</span>
                     </div>
                     <div className="h-3 bg-slate-700 rounded-full overflow-hidden">
                       <div className={`h-full rounded-full transition-all duration-700 ${cat.maxPoints > 0 ? RUBRIC_COLORS[i % RUBRIC_COLORS.length] : 'bg-slate-600'}`}

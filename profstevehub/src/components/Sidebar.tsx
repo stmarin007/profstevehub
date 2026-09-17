@@ -3,9 +3,9 @@ import {
   House, Calendar, BookOpen, FlaskConical,
   ClipboardList, FolderOpen, HelpCircle, ShieldCheck,
   LogOut, Menu, X, Shield, Star, Search, CalendarDays,
-  ChevronRight, GraduationCap, FileQuestion, Server,
+  ChevronRight, GraduationCap, FileQuestion, Server, Briefcase,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
 
@@ -31,9 +31,23 @@ export default function Sidebar({ onSearchOpen }: { onSearchOpen?: () => void })
   const [expanded, setExpanded] = useState(false);
 
   const isInstructor = user?.role === 'instructor';
+  const courseId = activeSection?.sectionId ?? '';
+
+  // ── Final Project nav visibility ───────────────────────────────────────────
+  const [finalProjectActive, setFinalProjectActive] = useState(false);
+  useEffect(() => {
+    if (!courseId) { setFinalProjectActive(false); return; }
+    if (isInstructor) { setFinalProjectActive(true); return; }
+    fetch(`/api/student/final-project?courseId=${courseId}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : { active: false })
+      .then(d => setFinalProjectActive(d.active === true))
+      .catch(() => setFinalProjectActive(false));
+  }, [courseId, isInstructor]);
 
   const navItems = [
-    ...NAV_ITEMS,
+    ...NAV_ITEMS.slice(0, 6), // Home → Lab Pods
+    ...(finalProjectActive ? [{ to: '/final-project', icon: Briefcase, label: 'Final Project' }] : []),
+    ...NAV_ITEMS.slice(6),    // Assignments → Help
     ...(isInstructor ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin' }] : []),
   ];
 

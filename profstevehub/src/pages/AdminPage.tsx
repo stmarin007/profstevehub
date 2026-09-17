@@ -7,7 +7,9 @@ import ScheduleEditor from '../components/admin/ScheduleEditor';
 import PointsManager from '../components/admin/PointsManager';
 import AnnouncementEditor from '../components/admin/AnnouncementEditor';
 
-type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments' | 'resources' | 'learn-cards' | 'communications' | 'lab-pods';
+import AdminFinalProject from './AdminFinalProject';
+
+type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments' | 'resources' | 'learn-cards' | 'communications' | 'lab-pods' | 'final-project';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview',        label: 'Overview' },
   { id: 'codes',           label: 'Enrollment Codes' },
@@ -23,6 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'learn-cards',     label: 'Learn Cards' },
   { id: 'communications',  label: 'Communications' },
   { id: 'lab-pods',        label: 'Lab Pods' },
+  { id: 'final-project',   label: 'Final Project' },
 ];
 
 const COURSES = [
@@ -3506,6 +3509,7 @@ export default function AdminPage() {
       {activeTab === 'learn-cards'    && <LearnCardsAdminTab course={activeCourse} />}
       {activeTab === 'communications' && <CommunicationsTab course={activeCourse} />}
       {activeTab === 'lab-pods'       && <LabPodsTab />}
+      {activeTab === 'final-project'   && <AdminFinalProject course={activeCourse} />}
     </div>
   );
 }

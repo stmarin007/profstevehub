@@ -20,6 +20,9 @@ export async function ensureTables(): Promise<void> {
     'Resources', 'LearnCards', 'LiveMessages', 'MessageDismissals', 'UserHeartbeats',
     'LabPods', 'PodAssignments',
     'LabTemplates', 'LabPodsV2', 'LabAssignmentsV2', 'LabAssignmentAudit', 'LabImportRuns',
+    // Final Project feature (additive)
+    'FinalProjectConfigs', 'FinalProjectTemplates', 'FinalProjectGroups',
+    'FinalProjectEvaluations', 'FinalProjectImportRuns',
   ];
   for (const table of tables) {
     try { await service.createTable(table); }
@@ -64,3 +67,10 @@ export const labPodsV2Table            = () => getTableClient('LabPodsV2');
 export const labAssignmentsV2Table     = () => getTableClient('LabAssignmentsV2');
 export const labAssignmentAuditTable   = () => getTableClient('LabAssignmentAudit');
 export const labImportRunsTable        = () => getTableClient('LabImportRuns');
+
+// ── Final Project feature ──────────────────────────────────────────────────────
+export const finalProjectConfigsTable      = () => getTableClient('FinalProjectConfigs');
+export const finalProjectTemplatesTable    = () => getTableClient('FinalProjectTemplates');
+export const finalProjectGroupsTable       = () => getTableClient('FinalProjectGroups');
+export const finalProjectEvaluationsTable  = () => getTableClient('FinalProjectEvaluations');
+export const finalProjectImportRunsTable   = () => getTableClient('FinalProjectImportRuns');

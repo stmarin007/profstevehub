@@ -1,0 +1,845 @@
+/**
+ * AdminFinalProject.tsx
+ * Final Project admin panel — import, groups, and grading.
+ * Follows the same visual and interaction conventions as the Lab Pods admin panel.
+ */
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Upload, Users, GraduationCap,
+  Plus, Pencil, Trash2, Save, CheckCircle2, AlertCircle,
+  RefreshCw, EyeOff,
+} from 'lucide-react';
+import { cn } from '../lib';
+
+
+
+
+// ── Shared helpers ─────────────────────────────────────────────────────────────
+function Badge({ children, color = 'slate' }: { children: React.ReactNode; color?: 'slate' | 'indigo' | 'emerald' | 'amber' | 'red' }) {
+  const colors = {
+    slate: 'bg-slate-700/60 text-slate-300 border-slate-600/40',
+    indigo: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+    emerald: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+    amber: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+    red: 'bg-red-500/20 text-red-300 border-red-500/30',
+  };
+  return (
+    <span className={cn('inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-full border', colors[color])}>
+      {children}
+    </span>
+  );
+}
+
+function ErrorBox({ msg }: { msg: string }) {
+  if (!msg) return null;
+  return (
+    <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>{msg}</span>
+    </div>
+  );
+}
+
+function SuccessBox({ msg }: { msg: string }) {
+  if (!msg) return null;
+  return (
+    <div className="flex items-start gap-2 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>{msg}</span>
+    </div>
+  );
+}
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+interface RubricCategory { id: string; name: string; weight: number; }
+interface RubricCriterion { key: string; name: string; points: number; }
+interface Group {
+  groupId: string;
+  name: string;
+  status: string;
+  members: string[];
+  evalState: string;
+  evalTotal: number;
+}
+interface EnrolledStudent { email: string; firstName: string; lastName: string; }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. Import subview
+// ─────────────────────────────────────────────────────────────────────────────
+function ImportSubview({ course, onRefresh }: { course: string; onRefresh: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [json, setJson] = useState<any>(null);
+  const [preview, setPreview] = useState<any>(null);
+  const [rubricCategories, setRubricCategories] = useState<RubricCategory[]>([]);
+  const [mappedItemId, setMappedItemId] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Load rubric categories for the grade item picker
+  useEffect(() => {
+    if (!course || course === 'all') { setRubricCategories([]); return; }
+    fetch(`/api/instructor/rubric?courseId=${course}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : { categories: [] })
+      .then(d => {
+        const cats: RubricCategory[] = d.categories ?? [];
+        setRubricCategories(cats);
+        // Auto-select the suggested grade item if name matches
+        const suggested = cats.find(c =>
+          c.name.toLowerCase().includes('final') || c.name.toLowerCase().includes('project')
+        );
+        if (suggested) setMappedItemId(suggested.id);
+      })
+      .catch(() => setRubricCategories([]));
+  }, [course]);
+
+  async function handleFile(f: File) {
+    setFile(f); setError(''); setPreview(null); setSuccess(''); setJson(null);
+    let parsed: any;
+    try {
+      const text = await f.text();
+      parsed = JSON.parse(text);
+    } catch {
+      setError('Could not parse file — make sure it is valid JSON.'); return;
+    }
+    setBusy(true);
+    try {
+      const r = await fetch('/api/instructor/final-project/import-validate', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const d = await r.json();
+      if (!d.valid) { setError((d.errors ?? []).join('; ')); return; }
+      setJson(parsed);
+      setPreview(d.preview);
+      if (d.warnings?.length > 0) setError('Warnings: ' + d.warnings.join('; '));
+    } catch (e: any) {
+      setError(e?.message ?? 'Validation failed');
+    } finally { setBusy(false); }
+  }
+
+  async function commitImport() {
+    if (!json || !course || !mappedItemId) {
+      setError('Select a course and a grade item before importing.'); return;
+    }
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const selectedItem = rubricCategories.find(c => c.id === mappedItemId);
+      const r = await fetch('/api/instructor/final-project/import-commit', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          templateJson: json,
+          courseId: course,
+          mappedGradeItemId: mappedItemId,
+          mappedGradeItemName: selectedItem?.name ?? '',
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Import failed'); return; }
+      setSuccess(`Template ${d.action === 'created' ? 'imported' : 'updated'} successfully. Go to Groups to create student groups.`);
+      setFile(null); setJson(null); setPreview(null);
+      onRefresh();
+    } catch (e: any) {
+      setError(e?.message ?? 'Import failed');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+        <Upload className="w-4 h-4 text-indigo-400" />
+        Import Final Project Template
+      </h3>
+
+      {course === 'all' && (
+        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+          Select a specific course above before importing.
+        </div>
+      )}
+
+      {/* File upload */}
+      <label className="block">
+        <div className={cn(
+          'border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors',
+          'border-slate-700 hover:border-indigo-500/50 hover:bg-indigo-500/5'
+        )}>
+          <Upload className="w-8 h-8 text-slate-500 mx-auto mb-2" />
+          <p className="text-sm text-slate-400">
+            {file ? file.name : 'Click to select itsy2301-final-project-template.json'}
+          </p>
+          <p className="text-xs text-slate-600 mt-1">JSON file only</p>
+        </div>
+        <input
+          type="file" accept=".json" className="sr-only"
+          onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+        />
+      </label>
+
+      {busy && <div className="flex items-center gap-2 text-sm text-slate-400"><RefreshCw className="w-4 h-4 animate-spin" /> Processing…</div>}
+      <ErrorBox msg={error} />
+      <SuccessBox msg={success} />
+
+      {/* Preview */}
+      {preview && (
+        <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-3">
+          <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Import Preview</h4>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+            {[
+              ['Template', preview.templateName],
+              ['Import key', preview.importKey],
+              ['Schema version', preview.schemaVersion],
+              ['Menu label', preview.menuLabel],
+              ['Rubric total', `${preview.rubricTotal} points`],
+              ['Criteria', `${preview.criteriaCount} items`],
+              ['Content sections', `${(preview.contentSections ?? []).length}`],
+              ['Submission location', preview.submissionLocation],
+            ].map(([k, v]) => (
+              <div key={k} className="flex gap-2 text-xs">
+                <dt className="text-slate-500 w-36 shrink-0">{k}</dt>
+                <dd className="text-slate-300 font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {/* Criteria list */}
+          <details className="text-xs text-slate-400">
+            <summary className="cursor-pointer hover:text-slate-200 select-none">Rubric criteria</summary>
+            <ul className="mt-2 space-y-0.5 pl-3">
+              {(preview.criteria ?? []).map((c: any, i: number) => (
+                <li key={i}>{c.name} — {c.points} pts</li>
+              ))}
+            </ul>
+          </details>
+
+          {/* Grade item picker */}
+          <div className="space-y-1 pt-2 border-t border-slate-700/40">
+            <label className="text-xs font-medium text-slate-300">
+              Map to existing gradebook item
+              {preview.suggestedGradeItemName && (
+                <span className="ml-2 text-slate-500">(suggested: {preview.suggestedGradeItemName})</span>
+              )}
+            </label>
+            {rubricCategories.length === 0 ? (
+              <p className="text-xs text-amber-300">No grade categories found for this course — select the correct course above first.</p>
+            ) : (
+              <select
+                value={mappedItemId}
+                onChange={e => setMappedItemId(e.target.value)}
+                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              >
+                <option value="">— choose a grade item —</option>
+                {rubricCategories.map(c => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.weight}%)</option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Commit */}
+          <button
+            onClick={commitImport}
+            disabled={busy || !mappedItemId || course === 'all'}
+            className="w-full py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
+          >
+            {busy ? 'Importing…' : 'Commit Import'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. Groups subview
+// ─────────────────────────────────────────────────────────────────────────────
+function GroupsSubview({ course }: { course: string }) {
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [students, setStudents] = useState<EnrolledStudent[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  // Create group form
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newMembers, setNewMembers] = useState<string[]>([]);
+  const [createBusy, setCreateBusy] = useState(false);
+
+  // Edit group
+  const [editGroup, setEditGroup] = useState<Group | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editMembers, setEditMembers] = useState<string[]>([]);
+  const [editBusy, setEditBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!course || course === 'all') return;
+    setLoading(true); setError('');
+    try {
+      const [gRes, sRes] = await Promise.all([
+        fetch(`/api/instructor/final-project/groups?courseId=${course}`, { credentials: 'include' }),
+        fetch(`/api/instructor/enrolled-students?courseId=${course}`, { credentials: 'include' }),
+      ]);
+      if (gRes.ok) { const d = await gRes.json(); setGroups(d.groups ?? []); }
+      if (sRes.ok) { const d = await sRes.json(); setStudents(d.students ?? []); }
+    } catch { setError('Failed to load groups'); }
+    finally { setLoading(false); }
+  }, [course]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function createGroup() {
+    if (!newName.trim()) { setError('Group name required'); return; }
+    if (newMembers.length === 0) { setError('Select at least 1 member'); return; }
+    setCreateBusy(true); setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/groups', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, name: newName.trim(), members: newMembers }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Failed to create group'); return; }
+      setSuccess(`Group "${newName}" created.`);
+      setNewName(''); setNewMembers([]); setShowCreate(false);
+      await load();
+    } catch (e: any) { setError(e?.message ?? 'Failed'); }
+    finally { setCreateBusy(false); }
+  }
+
+  async function saveEdit() {
+    if (!editGroup) return;
+    setEditBusy(true); setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/groups', {
+        method: 'PATCH', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, groupId: editGroup.groupId, name: editName, members: editMembers }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Failed to update'); return; }
+      setSuccess(`Group "${editName}" updated.`);
+      setEditGroup(null);
+      await load();
+    } catch (e: any) { setError(e?.message ?? 'Failed'); }
+    finally { setEditBusy(false); }
+  }
+
+  async function archiveGroup(g: Group) {
+    if (!confirm(`Archive group "${g.name}"? This can be undone by re-creating the group.`)) return;
+    setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/groups', {
+        method: 'DELETE', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, groupId: g.groupId }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Failed'); return; }
+      setSuccess(`Group "${g.name}" archived.`);
+      await load();
+    } catch (e: any) { setError(e?.message ?? 'Failed'); }
+  }
+
+  function startEdit(g: Group) {
+    setEditGroup(g); setEditName(g.name); setEditMembers([...g.members]);
+  }
+
+  const toggleMember = (email: string, selected: string[], setSelected: (v: string[]) => void) => {
+    setSelected(selected.includes(email) ? selected.filter(e => e !== email) : [...selected, email]);
+  };
+
+  if (course === 'all') return (
+    <p className="text-sm text-slate-400">Select a specific course above to manage groups.</p>
+  );
+
+  const activeGroups = groups.filter(g => g.status === 'active');
+  const archivedGroups = groups.filter(g => g.status !== 'active');
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+          <Users className="w-4 h-4 text-indigo-400" />
+          Student Groups ({activeGroups.length} active)
+        </h3>
+        <div className="flex gap-2">
+          <button onClick={load} className="p-1.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Refresh">
+            <RefreshCw className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setShowCreate(s => !s)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Group
+          </button>
+        </div>
+      </div>
+
+      <ErrorBox msg={error} />
+      <SuccessBox msg={success} />
+
+      {/* Create group form */}
+      {showCreate && (
+        <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-3">
+          <h4 className="text-xs font-semibold text-slate-300">Create Group</h4>
+          <input
+            type="text" placeholder="Group name" value={newName}
+            onChange={e => setNewName(e.target.value)}
+            className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          />
+          <div className="space-y-1">
+            <p className="text-xs text-slate-400">Select members (1–5):</p>
+            <div className="max-h-48 overflow-y-auto space-y-0.5 border border-slate-700 rounded-lg p-2">
+              {students.length === 0 && <p className="text-xs text-slate-500 px-2">No enrolled students found.</p>}
+              {students.map(s => (
+                <label key={s.email} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-700/40 cursor-pointer">
+                  <input
+                    type="checkbox" checked={newMembers.includes(s.email)}
+                    onChange={() => toggleMember(s.email, newMembers, setNewMembers)}
+                    className="w-3.5 h-3.5 rounded"
+                  />
+                  <span className="text-xs text-slate-300">{s.firstName} {s.lastName}</span>
+                  <span className="text-xs text-slate-500 ml-auto">{s.email}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500">{newMembers.length} selected</p>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={createGroup} disabled={createBusy}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition-colors">
+              <Save className="w-3.5 h-3.5" />
+              {createBusy ? 'Creating…' : 'Create Group'}
+            </button>
+            <button onClick={() => { setShowCreate(false); setNewName(''); setNewMembers([]); }}
+              className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-300 transition-colors">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loading && <div className="flex items-center gap-2 text-sm text-slate-400"><RefreshCw className="w-4 h-4 animate-spin" /> Loading…</div>}
+
+      {/* Active groups */}
+      {activeGroups.length === 0 && !loading && (
+        <p className="text-sm text-slate-400">No groups yet. Create the first group above.</p>
+      )}
+      {activeGroups.map(g => (
+        <div key={g.groupId} className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-2">
+          {editGroup?.groupId === g.groupId ? (
+            // Edit mode
+            <div className="space-y-3">
+              <input type="text" value={editName} onChange={e => setEditName(e.target.value)}
+                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+              <div className="max-h-48 overflow-y-auto space-y-0.5 border border-slate-700 rounded-lg p-2">
+                {students.map(s => (
+                  <label key={s.email} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-700/40 cursor-pointer">
+                    <input type="checkbox" checked={editMembers.includes(s.email)}
+                      onChange={() => toggleMember(s.email, editMembers, setEditMembers)}
+                      className="w-3.5 h-3.5 rounded" />
+                    <span className="text-xs text-slate-300">{s.firstName} {s.lastName}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button onClick={saveEdit} disabled={editBusy}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition-colors">
+                  <Save className="w-3.5 h-3.5" /> {editBusy ? 'Saving…' : 'Save'}
+                </button>
+                <button onClick={() => setEditGroup(null)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-300 transition-colors">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            // View mode
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-sm font-semibold text-slate-200">{g.name}</span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Badge color={g.evalState === 'published' ? 'emerald' : g.evalState === 'draft' ? 'amber' : 'slate'}>
+                      {g.evalState === 'published' ? `✓ Published (${g.evalTotal}/100)` : g.evalState === 'draft' ? 'Draft saved' : 'Not graded'}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="flex gap-1 shrink-0">
+                  <button onClick={() => startEdit(g)} className="p-1.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Edit">
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => archiveGroup(g)} className="p-1.5 text-slate-400 hover:text-red-400 transition-colors" aria-label="Archive">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <ul className="text-xs text-slate-400 space-y-0.5 pl-1">
+                {g.members.map((email, i) => {
+                  const s = students.find(st => st.email === email);
+                  return (
+                    <li key={i}>{s ? `${s.firstName} ${s.lastName}` : email}</li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      ))}
+
+      {/* Archived groups (collapsed) */}
+      {archivedGroups.length > 0 && (
+        <details className="text-xs text-slate-500">
+          <summary className="cursor-pointer hover:text-slate-300 select-none">
+            {archivedGroups.length} archived group{archivedGroups.length > 1 ? 's' : ''}
+          </summary>
+          <ul className="mt-2 space-y-0.5 pl-3">
+            {archivedGroups.map(g => <li key={g.groupId} className="text-slate-600">{g.name}</li>)}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. Grading subview
+// ─────────────────────────────────────────────────────────────────────────────
+function GradingSubview({ course }: { course: string }) {
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [students, setStudents] = useState<EnrolledStudent[]>([]);
+  const [rubricCriteria, setRubricCriteria] = useState<RubricCriterion[]>([]);
+  const [selectedGroup, setSelectedGroup] = useState('');
+  const [scores, setScores] = useState<Record<string, { score: string; feedback: string }>>({});
+  const [overallFeedback, setOverallFeedback] = useState('');
+  const [evalState, setEvalState] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const load = useCallback(async () => {
+    if (!course || course === 'all') return;
+    setLoading(true); setError('');
+    try {
+      const [gRes, sRes] = await Promise.all([
+        fetch(`/api/instructor/final-project/groups?courseId=${course}`, { credentials: 'include' }),
+        fetch(`/api/instructor/enrolled-students?courseId=${course}`, { credentials: 'include' }),
+      ]);
+      if (gRes.ok) { const d = await gRes.json(); setGroups((d.groups ?? []).filter((g: Group) => g.status === 'active')); }
+      if (sRes.ok) { const d = await sRes.json(); setStudents(d.students ?? []); }
+    } catch { setError('Failed to load'); }
+    finally { setLoading(false); }
+  }, [course]);
+
+  useEffect(() => { load(); }, [load]);
+
+  // Load rubric + instructor-only content from the template (via student endpoint — it strips instructorOnly)
+  // We fetch from a separate instructor endpoint that includes instructorOnly
+  useEffect(() => {
+    if (!course || course === 'all') return;
+    // Fetch rubric from student endpoint (safe — no instructorOnly)
+    fetch(`/api/student/final-project?courseId=${course}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : ({} as any))
+      .then((d: any) => {
+        if (d.active && d.rubric?.criteria) {
+          setRubricCriteria(d.rubric.criteria);
+          // Initialize scores to empty
+          const init: Record<string, { score: string; feedback: string }> = {};
+          for (const c of d.rubric.criteria) init[c.key] = { score: '', feedback: '' };
+          setScores(init);
+        }
+      })
+      .catch(() => {});
+  }, [course]);
+
+  const loadEvaluation = useCallback(async (groupId: string) => {
+    if (!groupId) return;
+    setError(''); setSuccess('');
+    try {
+      const r = await fetch(`/api/instructor/final-project/evaluation?courseId=${course}&groupId=${groupId}`, { credentials: 'include' });
+      if (!r.ok) return;
+      const d = await r.json();
+      setEvalState(d.state ?? 'draft');
+      setOverallFeedback(d.overallFeedback ?? '');
+      // Populate scores from saved evaluation
+      const cs = d.criterionScores ?? {};
+      const newScores: Record<string, { score: string; feedback: string }> = {};
+      for (const c of rubricCriteria) {
+        newScores[c.key] = {
+          score: cs[c.key]?.score !== undefined ? String(cs[c.key].score) : '',
+          feedback: cs[c.key]?.feedback ?? '',
+        };
+      }
+      setScores(newScores);
+    } catch {}
+  }, [course, rubricCriteria]);
+
+  useEffect(() => {
+    if (selectedGroup) loadEvaluation(selectedGroup);
+  }, [selectedGroup, loadEvaluation]);
+
+  function getTotal(): number {
+    return rubricCriteria.reduce((s, c) => {
+      const v = parseFloat(scores[c.key]?.score ?? '0');
+      return s + (isNaN(v) ? 0 : v);
+    }, 0);
+  }
+
+  function buildCriterionScores() {
+    const out: Record<string, { score: number; feedback: string }> = {};
+    for (const c of rubricCriteria) {
+      const v = parseFloat(scores[c.key]?.score ?? '0');
+      out[c.key] = { score: isNaN(v) ? 0 : v, feedback: scores[c.key]?.feedback ?? '' };
+    }
+    return out;
+  }
+
+  async function saveDraft() {
+    if (!selectedGroup) { setError('Select a group first'); return; }
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/evaluation/save-draft', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, groupId: selectedGroup, criterionScores: buildCriterionScores(), overallFeedback }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Failed to save draft'); return; }
+      setSuccess(`Draft saved. Total: ${d.totalScore}/100`);
+      setEvalState('draft');
+    } catch (e: any) { setError(e?.message ?? 'Failed'); }
+    finally { setBusy(false); }
+  }
+
+  async function publish() {
+    if (!selectedGroup) { setError('Select a group first'); return; }
+    if (!confirm('Publish this grade? This writes the score to the Grades section for all group members.')) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      // Save draft first to ensure latest scores are persisted
+      await fetch('/api/instructor/final-project/evaluation/save-draft', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, groupId: selectedGroup, criterionScores: buildCriterionScores(), overallFeedback }),
+      });
+      const r = await fetch('/api/instructor/final-project/evaluation/publish', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, groupId: selectedGroup }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Publish failed'); return; }
+      setSuccess(`Published! Grade written to ${d.membersUpdated} student(s) in the Grades section.`);
+      setEvalState('published');
+    } catch (e: any) { setError(e?.message ?? 'Failed'); }
+    finally { setBusy(false); }
+  }
+
+  async function unpublish() {
+    if (!selectedGroup) return;
+    if (!confirm('Unpublish? The evaluation returns to draft. Existing grades are not reverted — you must republish to update them.')) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/evaluation/unpublish', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, groupId: selectedGroup }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? 'Failed'); return; }
+      setSuccess('Evaluation set to draft. Republish to update student grades.');
+      setEvalState('draft');
+    } catch (e: any) { setError(e?.message ?? 'Failed'); }
+    finally { setBusy(false); }
+  }
+
+  if (course === 'all') return (
+    <p className="text-sm text-slate-400">Select a specific course above to grade groups.</p>
+  );
+
+  const selectedGroupData = groups.find(g => g.groupId === selectedGroup);
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+        <GraduationCap className="w-4 h-4 text-indigo-400" />
+        Grade Group Presentations
+      </h3>
+
+      {/* Group selector */}
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-slate-300">Select group</label>
+        <select
+          value={selectedGroup}
+          onChange={e => { setSelectedGroup(e.target.value); setEvalState(''); setScores({}); setOverallFeedback(''); }}
+          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        >
+          <option value="">— choose a group —</option>
+          {groups.map(g => (
+            <option key={g.groupId} value={g.groupId}>
+              {g.name} ({g.members.length} member{g.members.length !== 1 ? 's' : ''})
+              {g.evalState === 'published' ? ' ✓' : g.evalState === 'draft' ? ' …' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {loading && <div className="flex items-center gap-2 text-sm text-slate-400"><RefreshCw className="w-4 h-4 animate-spin" /> Loading…</div>}
+      <ErrorBox msg={error} />
+      <SuccessBox msg={success} />
+
+      {selectedGroup && (
+        <>
+          {/* Status + group members */}
+          <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-300">{selectedGroupData?.name}</span>
+              <Badge color={evalState === 'published' ? 'emerald' : evalState === 'draft' ? 'amber' : 'slate'}>
+                {evalState === 'published' ? `Published (${getTotal()}/100)` : evalState === 'draft' ? 'Draft' : 'Not yet graded'}
+              </Badge>
+            </div>
+            <ul className="text-xs text-slate-400 space-y-0.5">
+              {(selectedGroupData?.members ?? []).map((email, i) => {
+                const s = students.find(st => st.email === email);
+                return <li key={i}>{s ? `${s.firstName} ${s.lastName}` : email}</li>;
+              })}
+            </ul>
+          </div>
+
+          {/* Rubric criteria */}
+          {rubricCriteria.length === 0 && (
+            <p className="text-xs text-amber-300">No rubric found. Import the Final Project template first.</p>
+          )}
+          <div className="space-y-3">
+            {rubricCriteria.map(c => (
+              <div key={c.key} className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-200">{c.name}</span>
+                  <span className="text-xs text-slate-400">/ {c.points} pts</span>
+                </div>
+                <div className="flex gap-2 items-center">
+                  <label className="text-xs text-slate-400 w-12 shrink-0">Score</label>
+                  <input
+                    type="number" min={0} max={c.points} step={0.5}
+                    value={scores[c.key]?.score ?? ''}
+                    onChange={e => setScores(prev => ({
+                      ...prev,
+                      [c.key]: { ...prev[c.key], score: e.target.value },
+                    }))}
+                    className="w-20 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-slate-200 text-center focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    aria-label={`Score for ${c.name}`}
+                  />
+                  <span className="text-xs text-slate-500">of {c.points}</span>
+                </div>
+                <textarea
+                  placeholder="Criterion feedback (optional)"
+                  value={scores[c.key]?.feedback ?? ''}
+                  onChange={e => setScores(prev => ({
+                    ...prev,
+                    [c.key]: { ...prev[c.key], feedback: e.target.value },
+                  }))}
+                  rows={2}
+                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+                  aria-label={`Feedback for ${c.name}`}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Total */}
+          {rubricCriteria.length > 0 && (
+            <div className="flex items-center justify-between rounded-xl bg-slate-800/60 border border-slate-700/40 p-4">
+              <span className="text-sm font-semibold text-slate-200">Total</span>
+              <span className="text-xl font-bold text-indigo-300">{getTotal()} / 100</span>
+            </div>
+          )}
+
+          {/* Overall feedback */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-300">Overall Feedback</label>
+            <textarea
+              placeholder="Overall comments for the group…"
+              value={overallFeedback}
+              onChange={e => setOverallFeedback(e.target.value)}
+              rows={4}
+              className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+            />
+          </div>
+
+          {/* Actions */}
+          <div className="flex flex-wrap gap-2">
+            <button onClick={saveDraft} disabled={busy}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-200 text-sm font-semibold transition-colors">
+              <Save className="w-4 h-4" />
+              {busy ? 'Saving…' : 'Save Draft'}
+            </button>
+            {evalState !== 'published' ? (
+              <button onClick={publish} disabled={busy}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-semibold transition-colors">
+                <CheckCircle2 className="w-4 h-4" />
+                {busy ? 'Publishing…' : 'Publish Grade & Feedback'}
+              </button>
+            ) : (
+              <button onClick={unpublish} disabled={busy}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-40 text-white text-sm font-semibold transition-colors">
+                <EyeOff className="w-4 h-4" />
+                {busy ? '…' : 'Unpublish (Revise)'}
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-slate-500">
+            <strong>Draft</strong> — saves progress, does not change student grades.<br />
+            <strong>Publish</strong> — writes the score to the Grades section for every group member.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Main exported panel
+// ─────────────────────────────────────────────────────────────────────────────
+export default function AdminFinalProject({ course }: { course: string }) {
+  type SubView = 'import' | 'groups' | 'grading';
+  const [subView, setSubView] = useState<SubView>('import');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const SUB_TABS: { id: SubView; label: string; icon: React.ElementType }[] = [
+    { id: 'import',  label: 'Import',  icon: Upload },
+    { id: 'groups',  label: 'Groups',  icon: Users },
+    { id: 'grading', label: 'Grading', icon: GraduationCap },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Sub-tab bar */}
+      <div className="flex gap-1 border-b border-slate-700/40 pb-0">
+        {SUB_TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => setSubView(id)}
+            className={cn(
+              'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
+              subView === id
+                ? 'border-indigo-400 text-indigo-300'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            )}
+          >
+            <Icon className="w-3.5 h-3.5 shrink-0" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {subView === 'import'  && <ImportSubview course={course} onRefresh={() => setRefreshKey(k => k + 1)} />}
+      {subView === 'groups'  && <GroupsSubview course={course} key={refreshKey} />}
+      {subView === 'grading' && <GradingSubview course={course} />}
+    </div>
+  );
+}
