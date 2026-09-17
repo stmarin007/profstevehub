@@ -35,18 +35,16 @@ interface Assignment {
   ftdvInterfaces: FtdvInterface[];
 }
 
-type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout' | 'ftdv-setup';
-const TABS: { id: Tab; label: string; icon: typeof Server; roleGated?: string }[] = [
-  { id: 'overview',    label: 'Overview',        icon: Server   },
-  { id: 'my-vm',       label: 'My VM',            icon: Monitor  },
-  { id: 'my-role',     label: 'My Role',          icon: Shield   },
-  { id: 'topology',    label: 'Topology',         icon: Network  },
-  { id: 'shared',      label: 'Shared Systems',   icon: Globe    },
-  { id: 'network',     label: 'Network Details',  icon: Wifi     },
-  { id: 'group',       label: 'Group',            icon: Users    },
-  { id: 'handout',     label: 'Handout',          icon: FileText },
-  // Role-gated: only shown when the student's roleKey matches.
-  { id: 'ftdv-setup',  label: 'FTDv Setup',       icon: Cpu,  roleGated: 'firewall-manager' },
+type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout';
+const TABS: { id: Tab; label: string; icon: typeof Server }[] = [
+  { id: 'overview',  label: 'Overview',        icon: Server   },
+  { id: 'my-vm',     label: 'My VM',            icon: Monitor  },
+  { id: 'my-role',   label: 'My Role',          icon: Shield   },
+  { id: 'topology',  label: 'Topology',         icon: Network  },
+  { id: 'shared',    label: 'Shared Systems',   icon: Globe    },
+  { id: 'network',   label: 'Network Details',  icon: Wifi     },
+  { id: 'group',     label: 'Group',            icon: Users    },
+  { id: 'handout',   label: 'Handout',          icon: FileText },
 ];
 
 const ROLE_COLORS: Record<string, string> = {
@@ -771,7 +769,8 @@ function MyVmTab({ a }: { a: Assignment }) {
   );
 }
 
-// ─── FTDv Setup Tab (Firewall Manager only) ───────────────────────────────────
+// ─── FTDv Setup (Network Manager only) ───────────────────────────────────────
+// Canonical role key: 'firewall-manager' (display name is 'Network Manager').
 // Authoritative interface mapping — must match IFACE_ROLE_MAP in student-ftdv-setup.ts.
 const FTDV_IFACE_CONFIG = [
   { id: 'Ethernet0/0', name: 'OUTSIDE', action: 'Configure as static OUTSIDE interface' },
@@ -846,9 +845,9 @@ function FtdvSetupTab({ a, courseId }: { a: Assignment; courseId: string }) {
       <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30">
         <Cpu className="w-5 h-5 text-red-400 mt-0.5 shrink-0" aria-hidden="true" />
         <div>
-          <p className="text-sm font-semibold text-red-300">Firewall Manager — FTDv Setup</p>
+          <p className="text-sm font-semibold text-red-300">Network Manager — FTDv Setup</p>
           <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-            This section is only visible to the Firewall Manager. Use the information below to open Cisco FDM and configure the assigned pod's FTDv interfaces.
+            This section is only visible to the Network Manager. Use the information below to open Cisco FDM and configure the assigned pod's FTDv interfaces.
           </p>
         </div>
       </div>
@@ -1016,7 +1015,7 @@ function FtdvSetupTab({ a, courseId }: { a: Assignment; courseId: string }) {
   );
 }
 
-function MyRoleTab({ a }: { a: Assignment }) {
+function MyRoleTab({ a, courseId }: { a: Assignment; courseId: string }) {
   const roleCls = ROLE_COLORS[a.roleKey] ?? 'bg-slate-500/20 text-slate-300 border-slate-500/40';
   return (
     <div className="space-y-5">
@@ -1044,6 +1043,10 @@ function MyRoleTab({ a }: { a: Assignment }) {
           Your role is <strong className="text-slate-300">independent</strong> from your VM assignment. Your role stays the same even if the instructor reassigns your VM. Coordinate with your group before making changes that affect shared devices.
         </p>
       </div>
+
+      {/* Network Manager: FTDv Setup appears directly below role info.
+          Canonical role key is 'firewall-manager'; display name is 'Network Manager'. */}
+      {a.roleKey === 'firewall-manager' && <FtdvSetupTab a={a} courseId={courseId} />}
     </div>
   );
 }
@@ -1358,35 +1361,29 @@ export default function PodsPage() {
       {/* Tab navigation — horizontal scrollable */}
       <div className="overflow-x-auto -mx-4 px-4">
         <div className="flex gap-1 min-w-max">
-          {TABS
-            // Role-gated tabs are only visible when the student's roleKey matches.
-            .filter(tab => !tab.roleGated || tab.roleGated === a.roleKey)
-            .map(tab => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}>
-                  <Icon className="w-3.5 h-3.5" />{tab.label}
-                </button>
-              );
-            })}
+          {TABS.map(tab => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'}`}>
+                <Icon className="w-3.5 h-3.5" />{tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Tab content */}
       <div>
-        {activeTab === 'overview'   && <OverviewTab a={a} courseCode={activeSection?.courseCode ?? ''} courseId={courseId} />}
-        {activeTab === 'my-vm'      && <MyVmTab a={a} />}
-        {activeTab === 'my-role'    && <MyRoleTab a={a} />}
-        {activeTab === 'topology'   && <TopologyTab a={a} courseCode={activeSection?.courseCode ?? ''} />}
-        {activeTab === 'shared'     && <SharedSystemsTab a={a} />}
-        {activeTab === 'network'    && <NetworkDetailsTab a={a} />}
-        {activeTab === 'group'      && <GroupTab a={a} />}
-        {activeTab === 'handout'    && <HandoutTab a={a} activeSection={activeSection} user={user} />}
-        {/* FTDv Setup — render guard enforces role on top of server-side auth */}
-        {activeTab === 'ftdv-setup' && a.roleKey === 'firewall-manager' &&
-          <FtdvSetupTab a={a} courseId={courseId} />}
+        {activeTab === 'overview'  && <OverviewTab a={a} courseCode={activeSection?.courseCode ?? ''} courseId={courseId} />}
+        {activeTab === 'my-vm'     && <MyVmTab a={a} />}
+        {activeTab === 'my-role'   && <MyRoleTab a={a} courseId={courseId} />}
+        {activeTab === 'topology'  && <TopologyTab a={a} courseCode={activeSection?.courseCode ?? ''} />}
+        {activeTab === 'shared'    && <SharedSystemsTab a={a} />}
+        {activeTab === 'network'   && <NetworkDetailsTab a={a} />}
+        {activeTab === 'group'     && <GroupTab a={a} />}
+        {activeTab === 'handout'   && <HandoutTab a={a} activeSection={activeSection} user={user} />}
       </div>
     </div>
   );

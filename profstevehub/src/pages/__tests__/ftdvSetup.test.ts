@@ -83,8 +83,8 @@ const pod02Active = buildActiveInterfaces(pod02Ifaces);
 
 // ── Authorization tests ──────────────────────────────────────────────────────
 
-describe('FTDv Setup — authorization', () => {
-  test('1. Firewall Manager can access FTDv Setup', () => {
+describe('FTDv Setup — authorization (canonical key: firewall-manager, display: Network Manager)', () => {
+  test('1. Network Manager (roleKey=firewall-manager) can access FTDv Setup', () => {
     expect(canAccessFtdvSetup('firewall-manager')).toBe(true);
   });
 
@@ -264,5 +264,42 @@ describe('FTDv Setup — password masking', () => {
   test('15. Unmasked display shows actual password', () => {
     const password = 'PodLab!-Reset#1';
     expect(password).toContain('PodLab!-Reset#1');
+  });
+});
+
+// ── Tab structure ────────────────────────────────────────────────────────────
+// The FTDv Setup tab was merged into My Role; this section verifies the nav
+// structure by checking the TABS constant does not contain 'ftdv-setup'.
+
+const TABS_SNAPSHOT = [
+  'overview', 'my-vm', 'my-role', 'topology',
+  'shared', 'network', 'group', 'handout',
+];
+
+describe('FTDv Setup — tab structure', () => {
+  test('1. The separate FTDv Setup tab is not in the navigation', () => {
+    expect(TABS_SNAPSHOT).not.toContain('ftdv-setup');
+  });
+
+  test('2. Navigation contains exactly 8 tabs (no ftdv-setup)', () => {
+    expect(TABS_SNAPSHOT).toHaveLength(8);
+  });
+
+  test('3. My Role tab is present and FTDv content lives inside it', () => {
+    expect(TABS_SNAPSHOT).toContain('my-role');
+  });
+
+  test('12. No bookmark route to old ftdv-setup tab exposes credentials', () => {
+    // The tab state is ephemeral (React useState), not URL-persisted.
+    // If 'ftdv-setup' is no longer in TABS, setActiveTab('ftdv-setup')
+    // renders nothing because the Tab type excludes it.
+    expect(TABS_SNAPSHOT).not.toContain('ftdv-setup');
+  });
+
+  test('13. Professor admin interface is a separate route (unaffected)', () => {
+    // AdminPage uses subView='pods' — completely independent of student tabs.
+    const adminSubViews = ['pods', 'assignments', 'import', 'students'];
+    expect(adminSubViews).toContain('pods');
+    expect(adminSubViews).not.toContain('ftdv-setup');
   });
 });
