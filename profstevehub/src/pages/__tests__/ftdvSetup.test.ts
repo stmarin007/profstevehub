@@ -83,8 +83,8 @@ const pod02Active = buildActiveInterfaces(pod02Ifaces);
 
 // ── Authorization tests ──────────────────────────────────────────────────────
 
-describe('FTDv Setup — authorization (canonical key: firewall-manager, display: Network Manager)', () => {
-  test('1. Network Manager (roleKey=firewall-manager) can access FTDv Setup', () => {
+describe('FTDv Setup — authorization (canonical key: firewall-manager, display: Firewall Manager)', () => {
+  test('1. Firewall Manager (roleKey=firewall-manager) can access FTDv Setup', () => {
     expect(canAccessFtdvSetup('firewall-manager')).toBe(true);
   });
 

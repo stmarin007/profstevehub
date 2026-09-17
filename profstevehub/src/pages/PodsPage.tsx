@@ -769,8 +769,8 @@ function MyVmTab({ a }: { a: Assignment }) {
   );
 }
 
-// ─── FTDv Setup (Network Manager only) ───────────────────────────────────────
-// Canonical role key: 'firewall-manager' (display name is 'Network Manager').
+// ─── FTDv Setup (Firewall Manager only) ───────────────────────────────────────
+// Canonical role key: 'firewall-manager' (display name: 'Firewall Manager').
 // Authoritative interface mapping — must match IFACE_ROLE_MAP in student-ftdv-setup.ts.
 const FTDV_IFACE_CONFIG = [
   { id: 'Ethernet0/0', name: 'OUTSIDE', action: 'Configure as static OUTSIDE interface' },
@@ -845,9 +845,9 @@ function FtdvSetupTab({ a, courseId }: { a: Assignment; courseId: string }) {
       <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30">
         <Cpu className="w-5 h-5 text-red-400 mt-0.5 shrink-0" aria-hidden="true" />
         <div>
-          <p className="text-sm font-semibold text-red-300">Network Manager — FTDv Setup</p>
+          <p className="text-sm font-semibold text-red-300">Firewall Manager — FTDv Setup</p>
           <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-            This section is only visible to the Network Manager. Use the information below to open Cisco FDM and configure the assigned pod's FTDv interfaces.
+            This section is only visible to the Firewall Manager. Use the information below to open Cisco FDM and configure the assigned pod's FTDv interfaces.
           </p>
         </div>
       </div>
@@ -1044,8 +1044,8 @@ function MyRoleTab({ a, courseId }: { a: Assignment; courseId: string }) {
         </p>
       </div>
 
-      {/* Network Manager: FTDv Setup appears directly below role info.
-          Canonical role key is 'firewall-manager'; display name is 'Network Manager'. */}
+      {/* Firewall Manager: FTDv Setup appears directly below role info.
+          Canonical role key is 'firewall-manager'; display name is 'Firewall Manager'. */}
       {a.roleKey === 'firewall-manager' && <FtdvSetupTab a={a} courseId={courseId} />}
     </div>
   );
