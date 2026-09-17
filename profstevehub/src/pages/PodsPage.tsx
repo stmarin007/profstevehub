@@ -566,34 +566,41 @@ function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: stri
   y = (doc as any).lastAutoTable.finalY + 6;
 
   // ── Firewall Gateways ────────────────────────────────────────────────────────
-  // a.ftdvInterfaces contains all Ethernet interfaces returned by the server API
-  // (Management0/0 and Diagnostic are already filtered server-side).
-  // Show every interface; unused ones get '—' for address — never '/null'.
-  //
-  // Space budget:
-  //   heading (8 mm) + table header row (6 mm) + 8 data rows (≈ 7 mm each) = 70 mm.
-  // If there is not enough room on the current page, move everything to the next
-  // page so the heading and complete table always appear together.
-  if (y + 70 > 260) { doc.addPage(); y = margin; }
-  h1('Firewall Gateways (Student Interfaces)');
-  autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin },
-    head: [['Interface', 'Role', 'IP Address']],
-    body: a.ftdvInterfaces.map(iface => [
-      iface.id,
-      GATEWAY_ROLE_MAP[iface.id] ?? iface.role ?? '—',
-      formatIfaceAddress(iface),
-    ]),
-    styles: { fontSize: 9, cellPadding: 2 },
-    headStyles: { fillColor: [30, 58, 138], textColor: 255 },
-    alternateRowStyles: { fillColor: [248, 250, 252] },
-    // Prevent individual rows from splitting across pages.
-    rowPageBreak: 'avoid',
-    // Emit the header only once — no detached duplicate heading.
-    showHead: 'firstPage',
-  });
-  y = (doc as any).lastAutoTable.finalY + 6;
+  // Authoritative whitelist — only these five interfaces appear in the student PDF.
+  // Any interface not listed here, or any listed interface that lacks a configured
+  // address, is silently excluded (no placeholder rows, dashes, or /null values).
+  const PDF_GATEWAY_WHITELIST = [
+    'Management0/0',  // Management
+    'Ethernet0/0',    // OUTSIDE
+    'Ethernet0/1',    // INSIDE
+    'Ethernet0/2',    // SERVERS
+    'Ethernet0/3',    // DMZ
+  ];
+  const pdfGatewayIfaces = PDF_GATEWAY_WHITELIST
+    .map(id => a.ftdvInterfaces.find(i => i.id === id))
+    .filter((i): i is FtdvInterface => !!i && !!i.address && i.prefix != null);
+
+  if (pdfGatewayIfaces.length > 0) {
+    // heading (8) + header row (6) + up to 5 rows × 7 = 49 mm → budget 52 mm.
+    if (y + 52 > 260) { doc.addPage(); y = margin; }
+    h1('Firewall Gateways (Student Interfaces)');
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margin, right: margin },
+      head: [['Interface', 'Role', 'IP Address']],
+      body: pdfGatewayIfaces.map(iface => [
+        iface.id,
+        GATEWAY_ROLE_MAP[iface.id] ?? iface.role ?? '—',
+        formatIfaceAddress(iface),
+      ]),
+      styles: { fontSize: 9, cellPadding: 2 },
+      headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      rowPageBreak: 'avoid',
+      showHead: 'firstPage',
+    });
+    y = (doc as any).lastAutoTable.finalY + 6;
+  }
 
 
   checkPage(); h1('Group Roster');

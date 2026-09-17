@@ -117,22 +117,23 @@ app.http('student-lab-assignment', {
         }
       }
 
-      // 11. FTDv interfaces — filter professor-only, Management, Diagnostic
+      // 11. FTDv interfaces
+      // Server filters: portGroupVisibility=professor-only and Diagnostic (infrastructure-only).
+      // Management0/0 is intentionally passed through so the PDF can include it.
+      // The PDF whitelist (client-side) decides which of the remaining interfaces to render.
       let ftdvInterfaces: any[] = [];
       const firewall = devices.find((d: any) => d.type === 'firewall');
       if (firewall && Array.isArray(firewall.interfaces)) {
         ftdvInterfaces = firewall.interfaces
           .filter((iface: any) =>
             iface.portGroupVisibility !== 'professor-only' &&
-            iface.role !== 'Management' &&
-            iface.role !== 'Diagnostic' &&
-            iface.role !== 'Management0/0'
+            iface.role !== 'Diagnostic'
           )
           .map((iface: any) => ({
-            id: iface.id ?? iface.vmwareAdapter ?? '',
-            role: iface.role ?? '',
-            address: iface.address ?? '',
-            prefix: iface.prefix ?? null,
+            id:      iface.id ?? iface.vmwareAdapter ?? '',
+            role:    iface.role ?? '',
+            address: iface.address ?? null,
+            prefix:  iface.prefix ?? null,
           }));
       }
 
