@@ -53,11 +53,6 @@ app.http('student-lab-assignment', {
         return { status: 200, jsonBody: { assigned: false } };
       }
 
-      // 5. Block if professorOnly
-      if ((pod as any).professorOnly === 'true' || (pod as any).professorOnly === true) {
-        return { status: 403, jsonBody: { error: 'Forbidden' } };
-      }
-
       // 6. Parse devices and networks
       let devices: any[] = [];
       try { devices = JSON.parse((pod as any).devicesJson ?? '[]'); } catch {}
