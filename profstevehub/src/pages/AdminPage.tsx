@@ -86,6 +86,146 @@ function StatCard({ label, value, sub, color }: { label: string; value: string |
   );
 }
 
+// ── Patch Import Card ────────────────────────────────────────────────────────
+function PatchImportCard({ activeTemplateKey }: { activeTemplateKey: string }) {
+  const [patchJson, setPatchJson] = useState<any>(null);
+  const [patchFileName, setPatchFileName] = useState('');
+  const [dryRunResult, setDryRunResult] = useState<any>(null);
+  const [patchError, setPatchError] = useState('');
+  const [patchSuccess, setPatchSuccess] = useState('');
+  const [patching, setPatching] = useState(false);
+  const patchInputRef = useRef<HTMLInputElement>(null);
+
+  async function loadPatch(file: File) {
+    setPatchError(''); setDryRunResult(null); setPatchSuccess('');
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      if (!json.templateKey) { setPatchError('patch JSON missing "templateKey"'); return; }
+      if (!Array.isArray(json.ops) || json.ops.length === 0) { setPatchError('patch JSON missing "ops" array'); return; }
+      setPatchJson(json);
+      setPatchFileName(file.name);
+      // Auto dry-run
+      const r = await fetch('/api/instructor/labs/patch?dryRun=true', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify(json),
+      });
+      const d = await r.json();
+      if (!r.ok) { setPatchError(d.error ?? 'Dry run failed'); return; }
+      setDryRunResult(d);
+    } catch (e: any) {
+      setPatchError('Could not parse patch JSON: ' + (e?.message ?? ''));
+      setPatchJson(null);
+    }
+  }
+
+  async function commitPatch() {
+    if (!patchJson) return;
+    setPatching(true); setPatchError(''); setPatchSuccess('');
+    try {
+      const r = await fetch('/api/instructor/labs/patch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify(patchJson),
+      });
+      const d = await r.json();
+      if (!r.ok) { setPatchError(d.error ?? 'Patch failed'); return; }
+      setPatchSuccess(`✅ Patch applied — ${d.podsPatched} pod(s) updated`);
+      setPatchJson(null); setPatchFileName(''); setDryRunResult(null);
+    } finally { setPatching(false); }
+  }
+
+  return (
+    <div className="bg-slate-800/50 border border-indigo-500/30 rounded-2xl p-5 space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold text-slate-200">Patch Import <span className="ml-1 text-xs font-normal text-indigo-400 bg-indigo-500/10 border border-indigo-500/30 rounded px-1.5 py-0.5">targeted update</span></h3>
+        <p className="text-xs text-slate-400 leading-relaxed mt-1">
+          Apply a targeted patch JSON to update specific fields (e.g. credential profiles, device settings) without a full re-import.
+          Assignments, topology images, and all other production data are never touched.
+        </p>
+      </div>
+
+      {patchSuccess && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">{patchSuccess}</div>}
+      {patchError && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">{patchError}</div>}
+
+      <div className="flex items-center gap-3">
+        <button onClick={() => patchInputRef.current?.click()}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors">
+          <Upload className="w-4 h-4" />{patchFileName || 'Select patch JSON'}
+        </button>
+        {patchFileName && <span className="text-xs text-indigo-400 flex items-center gap-1"><Check className="w-3 h-3" />{patchFileName}</span>}
+        <input ref={patchInputRef} type="file" accept=".json,application/json" className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; if (f) loadPatch(f); e.target.value = ''; }} />
+      </div>
+
+      {/* Dry-run preview */}
+      {dryRunResult && (
+        <div className="bg-slate-900/50 border border-slate-700 rounded-xl p-4 space-y-3">
+          <p className="text-xs font-semibold text-indigo-300">Dry-run preview — no changes written yet</p>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-slate-800 rounded-lg px-3 py-2">
+              <p className="text-xs text-slate-500">Template</p>
+              <p className="text-xs font-mono text-slate-200 truncate">{dryRunResult.templateKey}</p>
+            </div>
+            <div className="bg-slate-800 rounded-lg px-3 py-2">
+              <p className="text-xs text-slate-500">Pods affected</p>
+              <p className="text-sm font-semibold text-slate-200">{dryRunResult.podsPatched}</p>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-slate-400">Operations:</p>
+            {(dryRunResult.report ?? []).map((r: any, i: number) => (
+              <div key={i} className="flex gap-2 text-xs">
+                <span className="text-indigo-400 font-mono shrink-0">{r.op}</span>
+                <span className="text-slate-400">{r.detail}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-3 pt-1">
+            <button onClick={() => { setPatchJson(null); setPatchFileName(''); setDryRunResult(null); }}
+              className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors">Reset</button>
+            <button onClick={commitPatch} disabled={patching}
+              className="flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition-colors">
+              {patching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              {patching ? 'Applying patch…' : 'Apply Patch'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Patch JSON format reference */}
+      <details className="group">
+        <summary className="text-xs text-slate-500 cursor-pointer hover:text-slate-300 transition-colors">Patch JSON format reference ▾</summary>
+        <pre className="mt-2 text-xs text-slate-400 bg-slate-900/60 rounded-lg p-3 overflow-x-auto leading-relaxed">{`{
+  "schemaVersion": "1.0.0",
+  "patchKey": "my-patch-001",
+  "templateKey": "${activeTemplateKey || 'itsy2310-firewalls-network-security'}",
+  "description": "Add windowsServer credential profile",
+  "ops": [
+    {
+      "type": "upsert-credential-profile",
+      "profileKey": "windowsServer",
+      "username": "Administrator",
+      "password": "PodLab!-Reset#",
+      "visibility": "authorized-pod-members"
+    },
+    {
+      "type": "update-device-credential-profile",
+      "deviceType": "windows-server",
+      "toProfile": "windowsServer"
+    }
+  ]
+}`}</pre>
+        <div className="mt-2 text-xs text-slate-500 space-y-1">
+          <p><span className="text-indigo-400">upsert-credential-profile</span> — add or update a named credential profile on the template</p>
+          <p><span className="text-indigo-400">delete-credential-profile</span> — remove a credential profile by key</p>
+          <p><span className="text-indigo-400">update-device-credential-profile</span> — update all devices of a given <code>deviceType</code> to use <code>toProfile</code></p>
+          <p><span className="text-indigo-400">update-device-field</span> — set any <code>field</code> = <code>value</code> on all devices of a given <code>deviceType</code></p>
+        </div>
+      </details>
+    </div>
+  );
+}
+
 function CodesTab() {
   const [codes, setCodes]           = useState<Code[]>([]);
   const [students, setStudents]     = useState<Student[]>([]);
@@ -2700,6 +2840,9 @@ function LabPodsTab() {
             <p>• Re-importing the same template key performs an update (safe to repeat).</p>
             <p>• No student assignments are created — you assign students manually in the Assignments tab.</p>
           </div>
+
+          {/* ── Patch Import ──────────────────────────────────────────────── */}
+          <PatchImportCard activeTemplateKey={template?.templateKey ?? ''} />
         </div>
       )}
 

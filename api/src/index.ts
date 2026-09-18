@@ -85,6 +85,7 @@ import './functions/instructor-labs-set-pod-status';
 import './functions/instructor-labs-set-vm-status';
 import './functions/instructor-labs-upload-topology';
 import './functions/instructor-labs-audit';
+import './functions/instructor-labs-patch';
 
 // ── Final Project feature ──────────────────────────────────────────────────────
 import './functions/instructor-final-project-import-validate';
