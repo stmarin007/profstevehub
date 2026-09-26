@@ -1131,36 +1131,30 @@ function TopologyTab({ a, courseCode }: { a: Assignment; courseCode: string }) {
 }
 
 function SharedSystemsTab({ a }: { a: Assignment }) {
-  const winServer = a.sharedSystems.find(s => s.type === 'windows-server');
-  const ubuntu = a.sharedSystems.find(s => s.type === 'ubuntu-server');
   const studentFtdvInterfaces = a.ftdvInterfaces.filter(i => !['Management', 'Diagnostic', 'Unused'].includes(i.role));
 
   return (
     <div className="space-y-5">
-      {winServer && (
-        <SectionCard title="Windows Server">
-          <div className="space-y-1 mb-4">
-            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">Name</span><span className="text-sm text-slate-200">{winServer.displayName}</span></div>
-            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">IP Address</span><code className="text-sm font-mono text-cyan-300">{winServer.address}</code></div>
-            <div className="flex justify-between py-1.5"><span className="text-xs text-slate-400">Zone</span><span className="text-sm text-slate-200">{winServer.zone}</span></div>
-          </div>
-          <h4 className="text-xs font-medium text-slate-400 mb-2">Credentials</h4>
-          <CredentialRow label="Username" value={winServer.credentials.username} />
-          <CredentialRow label="Password" value={winServer.credentials.password} masked />
-        </SectionCard>
+      {a.sharedSystems.length === 0 && studentFtdvInterfaces.length === 0 && (
+        <div className="text-center py-10 text-slate-500 text-sm">No shared systems available for this pod.</div>
       )}
-      {ubuntu && (
-        <SectionCard title="Ubuntu DMZ Server">
+
+      {a.sharedSystems.map(sys => (
+        <SectionCard key={sys.key} title={sys.displayName}>
           <div className="space-y-1 mb-4">
-            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">Name</span><span className="text-sm text-slate-200">{ubuntu.displayName}</span></div>
-            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">IP Address</span><code className="text-sm font-mono text-cyan-300">{ubuntu.address}</code></div>
-            <div className="flex justify-between py-1.5"><span className="text-xs text-slate-400">Zone</span><span className="text-sm text-slate-200">{ubuntu.zone}</span></div>
+            <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">IP Address</span><code className="text-sm font-mono text-cyan-300">{sys.address}</code></div>
+            {sys.zone && <div className="flex justify-between py-1.5"><span className="text-xs text-slate-400">Zone</span><span className="text-sm text-slate-200">{sys.zone}</span></div>}
           </div>
-          <h4 className="text-xs font-medium text-slate-400 mb-2">Credentials</h4>
-          <CredentialRow label="Username" value={ubuntu.credentials.username} />
-          <CredentialRow label="Password" value={ubuntu.credentials.password} masked />
+          {sys.credentials && (
+            <>
+              <h4 className="text-xs font-medium text-slate-400 mb-2">Credentials</h4>
+              <CredentialRow label="Username" value={sys.credentials.username} />
+              <CredentialRow label="Password" value={sys.credentials.password} masked />
+            </>
+          )}
         </SectionCard>
-      )}
+      ))}
+
       {studentFtdvInterfaces.length > 0 && (
         <SectionCard title="Firewall (FTDv) — Student-Visible Interfaces">
           <div className="overflow-x-auto">
