@@ -95,11 +95,10 @@ app.http('student-lab-assignment', {
         });
       }
 
-      // 10. Shared systems (windows-server, ubuntu-server with shared === true)
+      // 10. Shared systems — any device with shared:true, regardless of type
       const sharedSystems: any[] = [];
       for (const d of devices) {
-        if ((d.shared === true || d.shared === 'true') &&
-            (d.type === 'windows-server' || d.type === 'ubuntu-server')) {
+        if (d.shared === true || d.shared === 'true') {
           const creds = credProfiles[d.credentialsProfile] ?? null;
           sharedSystems.push({
             key: d.key,
