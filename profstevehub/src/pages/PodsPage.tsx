@@ -33,6 +33,7 @@ interface Assignment {
   networks: Network[];
   sharedSystems: SharedSystem[];
   ftdvInterfaces: FtdvInterface[];
+  ftdvVpn: { publicHost: string; publicPort: number } | null;
 }
 
 type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout';
@@ -884,6 +885,38 @@ function FtdvSetupTab({ a, courseId }: { a: Assignment; courseId: string }) {
           </p>
         </div>
       </SectionCard>
+
+      {/* ── VPN Configuration Card ── */}
+      {a.ftdvVpn && (
+        <SectionCard title="VPN Configuration">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-xs font-medium text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 rounded px-2 py-0.5">TLS/SSL</span>
+            <span className="text-xs text-slate-500">Per-pod port — unique to {a.podName}</span>
+          </div>
+          <div role="list" aria-label="VPN connection details">
+            <CredentialRow label="Public Host" value={a.ftdvVpn.publicHost} />
+            <div className="flex items-center justify-between py-2 border-b border-slate-700/50 last:border-0">
+              <span className="text-xs text-slate-400">VPN Port</span>
+              <div className="flex items-center gap-2">
+                <code className="text-xl font-mono font-bold text-cyan-300">{a.ftdvVpn.publicPort}</code>
+                <CopyBtn value={String(a.ftdvVpn.publicPort)} label="Copy VPN port" />
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-lg" role="note">
+            <p className="text-xs text-indigo-200 leading-relaxed">
+              This port is unique to {a.podName}. Configure NAT on the FTDv to forward external port <strong>{a.ftdvVpn.publicPort}</strong> to the inside VPN gateway.
+            </p>
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-700/50">
+            <CopyBtn
+              size="md"
+              value={`VPN: ${a.ftdvVpn.publicHost}:${a.ftdvVpn.publicPort} (TLS/SSL)`}
+              label="Copy VPN Details"
+            />
+          </div>
+        </SectionCard>
+      )}
 
       {/* ── Interface Configuration Table ── */}
       <SectionCard title="FTDv Interface Configuration">

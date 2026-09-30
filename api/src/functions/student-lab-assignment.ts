@@ -116,6 +116,7 @@ app.http('student-lab-assignment', {
       // Management0/0 is intentionally passed through so the PDF can include it.
       // The PDF whitelist (client-side) decides which of the remaining interfaces to render.
       let ftdvInterfaces: any[] = [];
+      let ftdvVpn: { publicHost: string; publicPort: number } | null = null;
       const firewall = devices.find((d: any) => d.type === 'firewall');
       if (firewall && Array.isArray(firewall.interfaces)) {
         ftdvInterfaces = firewall.interfaces
@@ -129,6 +130,12 @@ app.http('student-lab-assignment', {
             address: iface.address ?? null,
             prefix:  iface.prefix ?? null,
           }));
+      }
+      if (firewall?.vpn) {
+        ftdvVpn = {
+          publicHost: firewall.vpn.publicHost ?? '',
+          publicPort: Number(firewall.vpn.publicPort) || 0,
+        };
       }
 
       // 12. Filter networks — exclude OUTSIDE shared networks
@@ -173,6 +180,7 @@ app.http('student-lab-assignment', {
             networks: studentNetworks,
             sharedSystems,
             ftdvInterfaces,
+            ftdvVpn,
           },
         },
       };
