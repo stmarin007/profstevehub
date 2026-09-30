@@ -161,6 +161,39 @@ app.http('instructor-labs-patch', {
             break;
           }
 
+          case 'update-pod-device-field': {
+            // Targets ONE specific pod + ONE specific device by key — safest possible update
+            const { podKey: targetPodKey, deviceKey: targetDeviceKey, field, value } = op;
+            if (!targetPodKey || !targetDeviceKey || !field) {
+              report.push({ op: op.type, detail: 'SKIP: missing podKey, deviceKey, or field' });
+              break;
+            }
+            const pod = podRows.find((p: any) => (p.rowKey as string) === targetPodKey);
+            if (!pod) {
+              report.push({ op: op.type, detail: `SKIP: pod "${targetPodKey}" not found in template "${templateKey}"` });
+              break;
+            }
+            let devices: any[] = [];
+            try { devices = JSON.parse(pod.devicesJson ?? '[]'); } catch {}
+            const dev = devices.find((d: any) => d.key === targetDeviceKey);
+            if (!dev) {
+              report.push({ op: op.type, detail: `SKIP: device "${targetDeviceKey}" not found in pod "${targetPodKey}"` });
+              break;
+            }
+            dev[field] = value;
+            // Merge with any existing device-level changes for this pod
+            const existingDevices = podChanges.get(targetPodKey);
+            if (existingDevices) {
+              const idx = existingDevices.findIndex((d: any) => d.key === targetDeviceKey);
+              if (idx >= 0) existingDevices[idx] = dev;
+              else existingDevices.push(dev);
+            } else {
+              podChanges.set(targetPodKey, devices);
+            }
+            report.push({ op: op.type, detail: `pod="${targetPodKey}" device="${targetDeviceKey}" field="${field}" set${dryRun ? ' (dry-run)' : ''}` });
+            break;
+          }
+
           default:
             report.push({ op: op.type, detail: `UNKNOWN op type — skipped` });
         }
