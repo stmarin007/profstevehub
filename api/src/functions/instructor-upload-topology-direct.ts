@@ -27,7 +27,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     const blobServiceClient = BlobServiceClient.fromConnectionString(CONN_STR);
     const containerClient = blobServiceClient.getContainerClient('pod-topology');
-    await containerClient.createIfNotExists({ access: 'blob' });
+    await containerClient.createIfNotExists(); // private container — no public access needed
 
     const blockBlobClient = containerClient.getBlockBlobClient(blobName);
     const buffer = Buffer.from(data, 'base64');
@@ -35,7 +35,14 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       blobHTTPHeaders: { blobContentType: contentType || 'image/png' },
     });
 
-    return { status: 200, jsonBody: { url: blockBlobClient.url } };
+    // Generate a long-lived read SAS URL (5 years)
+    const { BlobSASPermissions } = await import('@azure/storage-blob');
+    const url = await blockBlobClient.generateSasUrl({
+      permissions: BlobSASPermissions.parse('r'),
+      expiresOn: new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000),
+    });
+
+    return { status: 200, jsonBody: { url } };
   } catch (e: any) {
     return { status: 500, jsonBody: { error: e?.message ?? 'Upload failed' } };
   }
