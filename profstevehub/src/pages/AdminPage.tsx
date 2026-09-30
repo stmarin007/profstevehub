@@ -2342,19 +2342,32 @@ function LabPodsTab() {
 
   // ── Topology upload ───────────────────────────────────────────────────────
   async function uploadTopology(templateKey: string, podKey: string, file: File) {
-    const r1 = await fetch('/api/instructor/get-upload-url', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ fileName: file.name, mimeType: file.type, container: 'pod-topology' }),
-    });
-    if (!r1.ok) { alert('Could not get upload URL'); return; }
-    const { uploadUrl, downloadUrl } = await r1.json();
-    const uploadRes = await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type } });
-    if (!uploadRes.ok) { alert('Upload failed'); return; }
-    await fetch('/api/instructor/labs/upload-topology', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ templateKey, podKey, imageUrl: downloadUrl }),
-    });
-    await loadAll();
+    try {
+      // Read file as base64
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve((reader.result as string).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      // Upload directly server-side — no SAS URL needed
+      const r1 = await fetch('/api/instructor/upload-topology-direct', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ filename: file.name, contentType: file.type || 'image/png', data }),
+      });
+      const j1 = await r1.json();
+      if (!r1.ok || !j1.url) { alert(j1.error ?? 'Upload failed'); return; }
+
+      // Save URL to pod record
+      await fetch('/api/instructor/labs/upload-topology', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ templateKey, podKey, imageUrl: j1.url }),
+      });
+      await loadAll();
+    } catch (e: any) {
+      alert(e?.message ?? 'Upload failed');
+    }
   }
 
   // ── Import state ──────────────────────────────────────────────────────────
