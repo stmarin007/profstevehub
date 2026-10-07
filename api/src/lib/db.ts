@@ -23,6 +23,8 @@ export async function ensureTables(): Promise<void> {
     // Final Project feature (additive)
     'FinalProjectConfigs', 'FinalProjectTemplates', 'FinalProjectGroups',
     'FinalProjectEvaluations', 'FinalProjectImportRuns',
+    // Final Project presentation slot booking (additive)
+    'FinalProjectPresentationSlots',
   ];
   for (const table of tables) {
     try { await service.createTable(table); }
@@ -74,3 +76,4 @@ export const finalProjectTemplatesTable    = () => getTableClient('FinalProjectT
 export const finalProjectGroupsTable       = () => getTableClient('FinalProjectGroups');
 export const finalProjectEvaluationsTable  = () => getTableClient('FinalProjectEvaluations');
 export const finalProjectImportRunsTable   = () => getTableClient('FinalProjectImportRuns');
+export const finalProjectPresentationSlotsTable = () => getTableClient('FinalProjectPresentationSlots');

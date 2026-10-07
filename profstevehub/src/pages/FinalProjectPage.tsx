@@ -6,6 +6,7 @@ import {
   ChevronDown, ChevronUp, CheckCircle2, Clock3, AlertCircle,
 } from 'lucide-react';
 import { useAuthStore } from '../store';
+import PresentationSlotCard from '../components/PresentationSlotCard';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface ContentSection {
@@ -275,6 +276,7 @@ export default function FinalProjectPage() {
         {/* Overview */}
         {activeTab === 'overview' && (
           <div className="space-y-4">
+            <PresentationSlotCard courseId={courseId} />
             {data.summary && (
               <SectionCard title="Project Summary">
                 <p>{data.summary}</p>

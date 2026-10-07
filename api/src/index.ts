@@ -94,3 +94,4 @@ import './functions/instructor-final-project-groups';
 import './functions/instructor-final-project-evaluation';
 import './functions/student-final-project';
 import './functions/instructor-upload-topology-direct';
+import './functions/final-project-presentation-slots';

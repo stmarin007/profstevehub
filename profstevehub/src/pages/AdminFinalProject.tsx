@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Upload, Users, GraduationCap,
   Plus, Pencil, Trash2, Save, CheckCircle2, AlertCircle,
-  RefreshCw, EyeOff,
+  RefreshCw, EyeOff, CalendarClock,
 } from 'lucide-react';
 import { cn } from '../lib';
 import { ALL_SECTIONS } from '../mock-data';
@@ -866,10 +866,199 @@ function GradingSubview({ course }: { course: string }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 4. Presentation Schedule subview (additive)
+// ─────────────────────────────────────────────────────────────────────────────
+interface AdminSlot {
+  slotId: string; label: string; endLabel: string; taken: boolean;
+  groupId: string | null; groupName: string | null;
+  claimedByName: string | null; claimedByEmail: string | null; claimedAt: string | null;
+  assignedByInstructor: boolean;
+}
+interface AdminSlotGroup { groupId: string; name: string; slotId: string | null; }
+
+function ScheduleSubview({ course }: { course: string }) {
+  const [loading, setLoading] = useState(true);
+  const [enabled, setEnabled] = useState(false);
+  const [dateLabel, setDateLabel] = useState('');
+  const [slots, setSlots] = useState<AdminSlot[]>([]);
+  const [groups, setGroups] = useState<AdminSlotGroup[]>([]);
+  const [assignPick, setAssignPick] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const r = await fetch(`/api/instructor/final-project/slots?courseId=${course}`, { credentials: 'include' });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+      setEnabled(!!d.enabled);
+      setDateLabel(d.dateLabel ?? '');
+      setSlots(d.slots ?? []);
+      setGroups(d.groups ?? []);
+    } catch (e: any) {
+      setError(e?.message ?? 'Failed to load schedule');
+    } finally {
+      setLoading(false);
+    }
+  }, [course]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function release(slot: AdminSlot) {
+    if (!window.confirm(`Release ${slot.label} from "${slot.groupName}"? The group will be able to pick a new slot.`)) return;
+    setBusy(slot.slotId); setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/slots/release', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, slotId: slot.slotId }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? 'Release failed');
+      setSuccess(`${slot.label} released.`);
+      await load();
+    } catch (e: any) { setError(e?.message); } finally { setBusy(null); }
+  }
+
+  async function assign(slot: AdminSlot) {
+    const groupId = assignPick[slot.slotId];
+    if (!groupId) return;
+    const g = groups.find(x => x.groupId === groupId);
+    setBusy(slot.slotId); setError(''); setSuccess('');
+    try {
+      const r = await fetch('/api/instructor/final-project/slots/assign', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, slotId: slot.slotId, groupId }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? 'Assign failed');
+      setSuccess(`${g?.name ?? 'Group'} assigned to ${slot.label}.`);
+      setAssignPick(p => ({ ...p, [slot.slotId]: '' }));
+      await load();
+    } catch (e: any) { setError(e?.message); } finally { setBusy(null); }
+  }
+
+  if (loading && slots.length === 0) {
+    return <div className="flex items-center gap-2 text-sm text-slate-400 py-6"><RefreshCw className="w-4 h-4 animate-spin" /> Loading schedule…</div>;
+  }
+  if (!enabled) {
+    return (
+      <div className="flex items-start gap-2 p-3 rounded-lg bg-slate-800/60 border border-slate-700/40 text-xs text-slate-400">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        Presentation slot booking is not enabled for this course.
+      </div>
+    );
+  }
+
+  const booked = slots.filter(s => s.taken).length;
+  const unscheduled = groups.filter(g => !g.slotId);
+  const slotLabel = (id: string | null) => slots.find(s => s.slotId === id)?.label ?? '';
+
+  return (
+    <div className="space-y-4">
+      {/* Summary */}
+      <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-indigo-400" /> Presentation Schedule
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">{dateLabel}</p>
+          </div>
+          <button onClick={load} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700/40" aria-label="Refresh schedule">
+            <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Badge color="indigo">{booked} / {slots.length} slots booked</Badge>
+          <Badge color={unscheduled.length ? 'amber' : 'emerald'}>
+            {unscheduled.length ? `${unscheduled.length} group(s) without a slot` : 'All groups scheduled'}
+          </Badge>
+        </div>
+        {unscheduled.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {unscheduled.map(g => <Badge key={g.groupId} color="amber">{g.name}</Badge>)}
+          </div>
+        )}
+      </div>
+
+      <ErrorBox msg={error} />
+      <SuccessBox msg={success} />
+
+      {/* Slot list */}
+      <div className="space-y-2">
+        {slots.map(s => (
+          <div
+            key={s.slotId}
+            className={cn(
+              'rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center gap-3',
+              s.taken ? 'bg-slate-800/60 border-slate-700/40' : 'bg-slate-900/40 border-dashed border-slate-700/60',
+            )}
+          >
+            <div className="sm:w-36 shrink-0">
+              <p className="text-sm font-bold font-mono text-slate-100">{s.label}</p>
+              <p className="text-[11px] text-slate-500">until {s.endLabel}</p>
+            </div>
+
+            {s.taken ? (
+              <>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-200 truncate">{s.groupName}</p>
+                  <p className="text-xs text-slate-500 truncate">
+                    {s.assignedByInstructor ? 'Assigned by instructor' : `Reserved by ${s.claimedByName}`}
+                    {s.claimedAt ? ` · ${new Date(s.claimedAt).toLocaleString()}` : ''}
+                  </p>
+                </div>
+                <button
+                  onClick={() => release(s)}
+                  disabled={busy === s.slotId}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 hover:bg-red-500/25 text-xs font-medium min-h-[36px] disabled:opacity-50"
+                >
+                  {busy === s.slotId ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  Release
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="flex-1 min-w-0"><Badge color="emerald">Available</Badge></div>
+                <div className="flex gap-2 w-full sm:w-auto">
+                  <select
+                    value={assignPick[s.slotId] ?? ''}
+                    onChange={e => setAssignPick(p => ({ ...p, [s.slotId]: e.target.value }))}
+                    className="flex-1 sm:w-56 bg-slate-700 border border-slate-600 rounded-lg px-2 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    aria-label={`Assign a group to ${s.label}`}
+                  >
+                    <option value="">Assign group…</option>
+                    {groups.map(g => (
+                      <option key={g.groupId} value={g.groupId}>
+                        {g.name}{g.slotId ? ` (move from ${slotLabel(g.slotId)})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => assign(s)}
+                    disabled={!assignPick[s.slotId] || busy === s.slotId}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold min-h-[36px] disabled:opacity-40"
+                  >
+                    {busy === s.slotId ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    Assign
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Main exported panel — owns course + project selectors
 // ─────────────────────────────────────────────────────────────────────────────
 export default function AdminFinalProject({ course: initialCourse }: { course: string }) {
-  type SubView = 'import' | 'groups' | 'grading';
+  type SubView = 'import' | 'groups' | 'grading' | 'schedule';
   const [subView, setSubView] = useState<SubView>('import');
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -887,6 +1076,7 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
     { id: 'import',  label: 'Import / Replace',  icon: Upload },
     { id: 'groups',  label: 'Groups',             icon: Users },
     { id: 'grading', label: 'Grading',            icon: GraduationCap },
+    { id: 'schedule', label: 'Presentation Schedule', icon: CalendarClock },
   ];
 
   // Fetch available projects whenever course changes
@@ -990,13 +1180,13 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
       {/* ── Sub-tab bar ──────────────────────────────────────────────────────── */}
       {selectedCourse && (
         <>
-          <div className="flex gap-1 border-b border-slate-700/40 pb-0">
+          <div className="flex gap-1 border-b border-slate-700/40 pb-0 overflow-x-auto scrollbar-none">
             {SUB_TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => setSubView(id)}
                 className={cn(
-                  'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
+                  'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0',
                   subView === id
                     ? 'border-indigo-400 text-indigo-300'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1009,7 +1199,7 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
           </div>
 
           {/* Groups/Grading require a project to be selected */}
-          {(subView === 'groups' || subView === 'grading') && !selectedProject && (
+          {(subView === 'groups' || subView === 'grading' || subView === 'schedule') && !selectedProject && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
               <AlertCircle className="w-4 h-4 shrink-0" />
               Select a Final Project above before managing groups or grading.
@@ -1044,6 +1234,9 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
           )}
           {subView === 'grading' && selectedProject && (
             <GradingSubview course={selectedCourse} key={`${selectedCourse}-${selectedProject}-${refreshKey}`} />
+          )}
+          {subView === 'schedule' && selectedProject && (
+            <ScheduleSubview course={selectedCourse} key={`${selectedCourse}-${selectedProject}-${refreshKey}`} />
           )}
         </>
       )}
