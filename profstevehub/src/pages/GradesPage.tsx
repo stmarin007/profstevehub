@@ -507,6 +507,14 @@ function StudentGradeView() {
   const totalEarned = cats.reduce((s, c) => s + c.earnedPoints, 0);
   const totalMax    = cats.reduce((s, c) => s + c.maxPoints, 0);
 
+  // Max possible final grade = current weighted grade + weight of all categories with nothing graded yet
+  const totalRubricWeight = cats.reduce((s, c) => s + (Number(c.weight) || 0), 0) || 100;
+  const ungradedWeight = cats.filter(c => !(c.maxPoints > 0)).reduce((s, c) => s + (Number(c.weight) || 0), 0);
+  const ungradedPct = Math.round((ungradedWeight / totalRubricWeight) * 100 * 10) / 10;
+  const maxPossiblePct = Math.min(100, Math.round((pct + ungradedPct) * 10) / 10);
+  const maxGrade = letterGrade(maxPossiblePct);
+  const showMaxPossible = hasGrades && ungradedWeight > 0;
+
   // Fall back to default rubric cats if no API data yet
   const displayCourseId = activeCourseId;
   const displayCats = cats.length > 0 ? cats : (DEFAULT_RUBRICS[displayCourseId]?.categories ?? []).map(cat => ({
@@ -547,11 +555,23 @@ function StudentGradeView() {
               style={{ backgroundImage: 'radial-gradient(circle, #64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
             <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-center md:gap-16">
               <GaugeCircle pct={pct} ring={hasGrades ? grade.ring : '#334155'} letter={hasGrades ? grade.letter : '—'} letterColor={hasGrades ? grade.color : 'text-slate-500'} />
-              <div className="flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start">
+              <div className={showMaxPossible
+                ? 'grid grid-cols-2 gap-x-6 gap-y-5 md:gap-x-10 w-full md:w-auto'
+                : 'flex flex-row md:flex-col gap-4 md:gap-6 w-full md:w-auto justify-around md:justify-start'}>
                 <div className="text-center md:text-left">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Weighted Avg</p>
                   <p className={`text-2xl font-black mt-0.5 ${hasGrades ? grade.color : 'text-slate-500'}`}>{pct}%</p>
                 </div>
+                {showMaxPossible && (
+                  <div className="text-center md:text-left md:pl-4 md:border-l-2 md:border-amber-500/50">
+                    <p className="text-xs font-semibold text-amber-400/80 uppercase tracking-wider">Max Possible</p>
+                    <p className="text-2xl font-black mt-0.5 text-amber-400">
+                      {maxPossiblePct}%{' '}
+                      <span className={`text-sm font-bold px-1.5 py-0.5 rounded-full border align-middle ${maxGrade.badge}`}>{maxGrade.letter}</span>
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">if 100% on the remaining {ungradedPct}%</p>
+                  </div>
+                )}
                 <div className="text-center md:text-left">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Points Earned</p>
                   <p className="text-2xl font-black text-slate-100 mt-0.5">{totalEarned}<span className="text-slate-500 font-normal text-base">/{totalMax}</span></p>
