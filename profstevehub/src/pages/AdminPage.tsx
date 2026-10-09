@@ -843,13 +843,22 @@ function GradesTab() {
   }
 
   function computeWeighted(row: StudentGradeRow): string {
-    let tw = 0; let ws = 0;
+    // Same formula as the student Grades page: divide by the FULL rubric weight,
+    // so ungraded categories contribute 0 (they are not excluded from the denominator).
+    const totalWeight = rubric.reduce((s, c) => s + (Number(c.weight) || 0), 0) || 100;
+    let ws = 0; let anyGraded = false;
     for (const cat of rubric) {
       const g = row.grades[cat.id];
-      if (g && g.max > 0) { tw += cat.weight; ws += (g.earned / g.max) * cat.weight; }
+      if (g && g.max > 0) { anyGraded = true; ws += (g.earned / g.max) * cat.weight; }
     }
-    if (tw === 0) return '—';
-    return ((ws / tw) * 100).toFixed(1) + '%';
+    if (!anyGraded) return '—';
+    return (Math.round((ws / totalWeight) * 100 * 10) / 10).toFixed(1) + '%';
+  }
+
+  /** Weighted contribution of one category toward the final grade, e.g. 400/700 in a 10% category → 5.7 */
+  function categoryContribution(earned: number, max: number, weight: number): string | null {
+    if (!(max > 0)) return null;
+    return ((earned / max) * weight).toFixed(1);
   }
 
   // Track local edits before saving
@@ -1082,6 +1091,12 @@ function GradesTab() {
                                       />
                                     </div>
                                   )}
+                                  {catPct !== null && (
+                                    <p className="mt-1 text-[11px] text-slate-500 whitespace-nowrap">
+                                      <span className="font-semibold text-slate-200">{categoryContribution(earned, max, cat.weight)}%</span>
+                                      {' '}of {cat.weight}% <span className="text-slate-600">· {catPct}%</span>
+                                    </p>
+                                  )}
                                 </td>
                               );
                             })}
@@ -1174,6 +1189,12 @@ function GradesTab() {
                                       style={{ width: `${catPct}%` }}
                                     />
                                   </div>
+                                )}
+                                {catPct !== null && (
+                                  <p className="mt-1.5 text-xs text-slate-500">
+                                    <span className="font-semibold text-slate-200">{categoryContribution(earned, max, cat.weight)}%</span>
+                                    {' '}of {cat.weight}% toward final <span className="text-slate-600">· {catPct}%</span>
+                                  </p>
                                 )}
                               </div>
                             );
