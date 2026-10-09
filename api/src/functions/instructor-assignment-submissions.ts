@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { assignmentSubmissionsTable, studentCoursesTable, usersTable } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { isAfter } from '../lib/time';
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
@@ -36,7 +37,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
       const sub = submissionsMap[email];
       const isLate = sub && (sub as any).submittedAt && (sub as any).dueDate
-        ? new Date((sub as any).submittedAt) > new Date((sub as any).dueDate)
+        ? isAfter((sub as any).submittedAt, (sub as any).dueDate)
         : false;
 
       return {

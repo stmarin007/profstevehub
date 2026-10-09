@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { quizzesTable, quizSubmissionsTable, studentCoursesTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { parseCourseTime } from '../lib/time';
 
 interface Question {
   id: string; type: string; text: string; imageUrl?: string;
@@ -23,7 +24,6 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     if (!user) return { status: 401, jsonBody: { error: 'Not authenticated' } };
 
     const email = user.email;
-    const now = new Date().toISOString();
     const requestedCourseId = req.query.get('courseId') ?? '';
 
     // Get enrolled courseIds — restrict to requestedCourseId if provided
@@ -76,7 +76,13 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           maxScore,
           submittedAt,
           pendingGrade,
-          isOpen: (q as any).availableFrom <= now && now <= (q as any).availableTo,
+          isOpen: (() => {
+            const from = (q as any).availableFrom, to = (q as any).availableTo;
+            const nowMs = Date.now();
+            const fromOk = !from || parseCourseTime(from) <= nowMs;
+            const toOk = !!to && nowMs <= parseCourseTime(to);
+            return fromOk && toOk;
+          })(),
         });
       }
     }

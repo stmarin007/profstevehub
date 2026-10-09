@@ -728,9 +728,11 @@ function InstructorQuizRow({ quiz, courseId }: { quiz: InstructorQuiz; courseId:
     ? Math.round(submittedSubs.reduce((acc, s) => acc + (s.score! / s.maxScore!) * 100, 0) / submittedSubs.filter(s => s.maxScore).length)
     : null;
 
-  const now = new Date().toISOString();
-  const isOpen = quiz.availableFrom <= now && now <= (quiz.availableTo || '9999');
-  const isPast = quiz.availableTo && now > quiz.availableTo;
+  const nowMs = Date.now();
+  const fromMs = quiz.availableFrom ? new Date(quiz.availableFrom).getTime() : -Infinity;
+  const toMs   = quiz.availableTo   ? new Date(quiz.availableTo).getTime()   : Infinity;
+  const isOpen = fromMs <= nowMs && nowMs <= toMs;
+  const isPast = !!quiz.availableTo && nowMs > toMs;
 
   return (
     <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden">
@@ -1028,12 +1030,11 @@ function StudentQuizzesView() {
             submitted: boolean; score?: number; maxScore?: number; submittedAt?: string; isOpen: boolean;
           }[]
         };
-        const now = new Date().toISOString();
         const transformed: Quiz[] = (data.quizzes ?? []).map(q => {
           let status: QuizStatus = 'upcoming';
           if (q.submitted) status = 'submitted';
           else if (q.isOpen) status = 'open';
-          else if (q.availableTo && now > q.availableTo) status = 'closed';
+          else if (q.availableTo && Date.now() > new Date(q.availableTo).getTime()) status = 'closed';
           const questions: QuizQuestion[] = (q.questions ?? []).map(qst => ({
             ...qst,
             type: (qst.type === 'multiple_choice' || qst.type === 'multiple-choice')

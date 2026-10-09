@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { assignmentSubmissionsTable, assignmentsTable, assignmentFilesContainer } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { isAfter } from '../lib/time';
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
@@ -51,7 +52,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     const dueDate = assignment.dueDate ?? '';
     const submittedAt = new Date().toISOString();
-    const isLate = dueDate ? new Date(submittedAt) > new Date(dueDate) : false;
+    const isLate = dueDate ? isAfter(submittedAt, dueDate) : false;
 
     await assignmentSubmissionsTable().upsertEntity({
       partitionKey: assignmentId,

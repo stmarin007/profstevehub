@@ -28,6 +28,11 @@ export function isPast(iso: string) {
 }
 
 export function daysUntil(iso: string) {
-  const diff = new Date(iso).getTime() - Date.now();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  // Calendar-day difference in the user's local time: later today = 0, tomorrow = 1.
+  // (Previously rounded hours up, which labelled "later today" as "tomorrow".)
+  const d = new Date(iso);
+  const now = new Date();
+  const dayStart  = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Math.round((dayStart - todayStart) / (1000 * 60 * 60 * 24));
 }

@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { quizzesTable, quizSubmissionsTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { parseCourseTime } from '../lib/time';
 
 interface Question {
   id: string;
@@ -64,9 +65,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     catch { return { status: 404, jsonBody: { error: 'Quiz not found' } }; }
 
     // Check time window
-    const now = new Date().toISOString();
-    if (quizEntity.availableFrom && now < quizEntity.availableFrom) return { status: 403, jsonBody: { error: 'Quiz not yet available' } };
-    if (quizEntity.availableTo   && now > quizEntity.availableTo)   return { status: 403, jsonBody: { error: 'Quiz window has closed' } };
+    const nowMs = Date.now();
+    if (quizEntity.availableFrom && nowMs < parseCourseTime(quizEntity.availableFrom)) return { status: 403, jsonBody: { error: 'Quiz not yet available' } };
+    if (quizEntity.availableTo   && nowMs > parseCourseTime(quizEntity.availableTo))   return { status: 403, jsonBody: { error: 'Quiz window has closed' } };
 
     // Audience check
     const audienceMode = quizEntity.audienceMode ?? 'all';

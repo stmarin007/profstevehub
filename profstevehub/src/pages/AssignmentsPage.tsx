@@ -386,7 +386,9 @@ function AssignmentCard({ a, catColor, onSubmitted }: { a: ApiAssignment; catCol
                   {new Date(a.dueDate) < new Date()
                     ? `Due ${formatDate(a.dueDate)}`
                     : (() => {
-                        const d = Math.ceil((new Date(a.dueDate).getTime() - Date.now()) / 86400000);
+                        const due = new Date(a.dueDate), now = new Date();
+                        const d = Math.round((new Date(due.getFullYear(), due.getMonth(), due.getDate()).getTime()
+                          - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
                         return d === 0 ? 'Due today' : d === 1 ? 'Due tomorrow' : `Due in ${d} days`;
                       })()}
                 </span>

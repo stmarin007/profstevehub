@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { assignmentsTable, assignmentSubmissionsTable, studentCoursesTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { isAfter } from '../lib/time';
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
@@ -29,7 +30,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           const sub = await assignmentSubmissionsTable().getEntity<any>(a.rowKey as string, email);
           const dueDate = (a as any).dueDate;
           const submittedAt = sub.submittedAt;
-          const isLate = dueDate && submittedAt ? new Date(submittedAt) > new Date(dueDate) : false;
+          const isLate = dueDate && submittedAt ? isAfter(submittedAt, dueDate) : false;
           submission = {
             submitted: true,
             isLate,
