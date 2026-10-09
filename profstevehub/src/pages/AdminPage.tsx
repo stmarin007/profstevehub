@@ -754,6 +754,10 @@ function GradesTab() {
   const [course, setCourse]           = useState<'all' | string>('all');
   const [rubric, setRubric]           = useState<RubricCat[]>([]);
   const [students, setStudents]       = useState<StudentGradeRow[]>([]);
+  const [studentFilter, setStudentFilter] = useState<string>(''); // '' = all students
+  const sortedStudents = [...students].sort((a, b) =>
+    `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
+  const visibleStudents = studentFilter ? students.filter(s => s.email === studentFilter) : students;
   const [loading, setLoading]         = useState(true);
   const [saving, setSaving]           = useState(false);
   const [savingGrade, setSavingGrade] = useState<string | null>(null);
@@ -898,7 +902,7 @@ function GradesTab() {
       {/* Course selector */}
       <div className="flex gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1 overflow-x-auto no-scrollbar">
         <button
-          onClick={() => { setCourse('all'); setLocalEdits({}); }}
+          onClick={() => { setCourse('all'); setLocalEdits({}); setStudentFilter(''); }}
           className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
             course === 'all' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
           }`}
@@ -908,7 +912,7 @@ function GradesTab() {
         {COURSES.map((c) => (
           <button
             key={c.id}
-            onClick={() => { setCourse(c.id); setLocalEdits({}); }}
+            onClick={() => { setCourse(c.id); setLocalEdits({}); setStudentFilter(''); }}
             className={`shrink-0 whitespace-nowrap text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
               course === c.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-700'
             }`}
@@ -996,6 +1000,38 @@ function GradesTab() {
               </button>
             </div>
 
+            {/* ── Student filter ── */}
+            {students.length > 0 && (
+              <div className="px-5 py-3 border-b border-slate-700 bg-slate-900/30 flex flex-col sm:flex-row sm:items-center gap-2">
+                <label htmlFor="gradebook-student-filter" className="text-xs font-semibold text-slate-400 uppercase tracking-wider shrink-0">
+                  Filter by student
+                </label>
+                <div className="flex gap-2 w-full sm:w-auto">
+                  <select
+                    id="gradebook-student-filter"
+                    value={studentFilter}
+                    onChange={e => setStudentFilter(e.target.value)}
+                    className="flex-1 sm:w-80 bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="">All students ({students.length})</option>
+                    {sortedStudents.map(s => (
+                      <option key={s.email} value={s.email}>
+                        {s.firstName} {s.lastName} — {s.email}
+                      </option>
+                    ))}
+                  </select>
+                  {studentFilter && (
+                    <button
+                      onClick={() => setStudentFilter('')}
+                      className="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium transition-colors shrink-0"
+                    >
+                      Show all
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {gradesError ? (
               <div className="p-8 text-center space-y-2">
                 <p className="text-red-400 text-sm font-medium">⚠ Could not load students</p>
@@ -1039,7 +1075,7 @@ function GradesTab() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-700/40">
-                      {students.map(s => {
+                      {visibleStudents.map(s => {
                         const weighted = computeWeighted(s);
                         return (
                           <tr key={s.email} className="hover:bg-slate-700/20 transition-colors">
@@ -1121,7 +1157,7 @@ function GradesTab() {
 
                 {/* ── Mobile: stacked student cards ── */}
                 <div className="md:hidden divide-y divide-slate-700/50">
-                  {students.map(s => {
+                  {visibleStudents.map(s => {
                     const weighted = computeWeighted(s);
                     return (
                       <div key={s.email} className="px-4 py-4 space-y-3">
