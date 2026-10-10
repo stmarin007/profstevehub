@@ -2756,7 +2756,25 @@ function LabPodsTab() {
                         <select value={assignForm.podKey} onChange={e => setAssignForm(f => ({ ...f, podKey: e.target.value, roleKey: '', deviceKey: '' }))}
                           className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:border-indigo-500">
                           <option value="">— select pod —</option>
-                          {assignablePods.map(p => <option key={p.podKey} value={p.podKey}>{p.name}</option>)}
+                          {assignablePods.map(p => {
+                            // Occupancy by OTHER students (current student's own pod stays selectable)
+                            const others = students.filter(st => st.email !== s.email && st.assignment?.podKey === p.podKey);
+                            let devs: any[] = [];
+                            try { devs = JSON.parse((p as any).devicesJson ?? JSON.stringify(p.devices ?? [])); } catch { devs = (p.devices as any[]) ?? []; }
+                            const podDevices = devs.filter((d: any) => d.assignable === true);
+                            const slotKeys: string[] = p.roleSlotKeys ?? [];
+                            const takenR = new Set(others.map(o => o.assignment!.roleKey));
+                            const takenD = new Set(others.map(o => o.assignment!.deviceKey));
+                            const rolesFull = slotKeys.length > 0 && slotKeys.every(k => takenR.has(k));
+                            const devsFull  = podDevices.length > 0 && podDevices.every((d: any) => takenD.has(d.key));
+                            const full = others.length > 0 && (rolesFull || devsFull);
+                            const who = others.length === 1 ? ` (${others[0].firstName} ${others[0].lastName})` : '';
+                            return (
+                              <option key={p.podKey} value={p.podKey} disabled={full}>
+                                {p.name}{full ? ` — taken${who}` : ''}
+                              </option>
+                            );
+                          })}
                         </select>
                       </div>
                       {/* Role selector */}
