@@ -105,7 +105,7 @@ export const MOCK_SECTION_NS: CourseSection = {
 };
 
 export const MOCK_SECTION_OS: CourseSection = {
-  sectionId: 'sec-os1-f26', courseCode: 'ITSY 1300', crn: '17563 · Sec 2003K', title: 'OSINT and Introductory Security Analysis',
+  sectionId: 'sec-os1-f26', courseCode: 'ITSY 1371', crn: '17563 · Sec 20002', title: 'OSINT and Introductory Security Analysis',
   term: 'Fall 2026', instructor: 'Prof. Steve',
   description: 'Open-source intelligence (OSINT) collection, source validation, media and geographic analysis, social media and identity research, TTP-based threat assessment, business impact analysis and leadership reporting. Textbook: OSINT Techniques, 11th Ed.',
   format: 'face-to-face', meetingDays: 'Tuesdays & Thursdays', meetingTime: '6:00 PM – 9:50 PM',

@@ -32,7 +32,7 @@ const DEFAULT_RUBRICS: Record<string, RubricCategory[]> = {
 const COURSE_NAMES: Record<string, string> = {
   'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
   'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
-  'sec-os1-f26': 'ITSY 1300 — OSINT and Introductory Security Analysis',
+  'sec-os1-f26': 'ITSY 1371 — OSINT and Introductory Security Analysis',
 };
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {

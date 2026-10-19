@@ -385,8 +385,8 @@ function generateITSY(): Session[] {
 }
 
 
-// ── ITSY 1300 (OSINT) data ─────────────────────────────────────────────────
-// Imported from the ITSY 1300 course calendar spreadsheet (Tue/Thu, 6:00–9:50 PM, IT306).
+// ── ITSY 1371 (OSINT) data ─────────────────────────────────────────────────
+// Imported from the ITSY 1371 course calendar spreadsheet (Tue/Thu, 6:00–9:50 PM, IT306).
 // Textbook: OSINT Techniques, 11th Ed. TBA dates will be confirmed in Canvas.
 const OSINT_SESSIONS_RAW: { n: number; w: number; y: number; m: number; d: number; holiday: boolean; ch: string; title: string; topics: string[]; reading: string; lab: string; notes: string }[] = [
  {
@@ -707,12 +707,12 @@ const SESSION_ICON: Record<Session['sessionType'], React.ReactNode> = {
 const COURSE_CLR = {
   'cy4310':   { eventBg: 'bg-sky-600',    dot: 'bg-sky-400',    label: 'CYBR 4310' },
   'itsy2301': { eventBg: 'bg-violet-600', dot: 'bg-violet-400', label: 'ITSY 2301' },
-  'itsy1300': { eventBg: 'bg-teal-600',   dot: 'bg-teal-400',   label: 'ITSY 1300' },
+  'itsy1371': { eventBg: 'bg-teal-600',   dot: 'bg-teal-400',   label: 'ITSY 1371' },
 } as const;
 
 /** Derives the course key from a session ID ('cy-*' → cy4310, 'ns-*' → itsy2301) */
 function sessionCourse(id: string): keyof typeof COURSE_CLR {
-  if (id.startsWith('os')) return 'itsy1300';
+  if (id.startsWith('os')) return 'itsy1371';
   return id.startsWith('cy') ? 'cy4310' : 'itsy2301';
 }
 
@@ -749,7 +749,7 @@ function formatHour(h: number): string {
   return `${h - 12} PM`;
 }
 
-interface WeekViewProps { sessions: Session[]; onSessionClick: (id: string) => void; courseKey: 'cy4310' | 'itsy2301' | 'itsy1300'; }
+interface WeekViewProps { sessions: Session[]; onSessionClick: (id: string) => void; courseKey: 'cy4310' | 'itsy2301' | 'itsy1371'; }
 
 function WeekCalendarView({ sessions, onSessionClick, courseKey: _courseKey }: WeekViewProps) {
   const today = useMemo(() => { const d=new Date(); d.setHours(0,0,0,0); return d; }, []);
@@ -1269,7 +1269,7 @@ function TableView({ sessions, courseCode, courseTitle }: TableViewProps) {
 }
 
 // ── Main Page ──────────────────────────────────────────────────────────────
-type CourseKey = 'cy4310' | 'itsy2301' | 'itsy1300';
+type CourseKey = 'cy4310' | 'itsy2301' | 'itsy1371';
 
 export default function CalendarPage() {
   const { user, activeSection, instructorView } = useAuthStore();
@@ -1282,10 +1282,10 @@ export default function CalendarPage() {
     if (isInstructor) {
       // Instructor: map sectionId → course key, default 'all' → show both (use cy4310 grid first)
       if (instructorView === 'sec-ns1-f26') return 'itsy2301';
-      if (instructorView === 'sec-os1-f26') return 'itsy1300';
+      if (instructorView === 'sec-os1-f26') return 'itsy1371';
       return 'cy4310'; // 'all' or 'sec-cy1-f26'
     }
-    if (activeSection?.sectionId === 'sec-os1-f26') return 'itsy1300';
+    if (activeSection?.sectionId === 'sec-os1-f26') return 'itsy1371';
     return activeSection?.courseCode === 'ITSY 2301' ? 'itsy2301' : 'cy4310';
   })();
 
@@ -1309,10 +1309,10 @@ export default function CalendarPage() {
   // Sessions to show: instructor 'all' = both, otherwise selected course only
   const sessions: Session[] = showBothForInstructor
     ? [...cybrSessions, ...itsySessions, ...osintSessions].sort((a, b) => a.date.getTime() - b.date.getTime())
-    : activeCourse === 'cy4310' ? cybrSessions : activeCourse === 'itsy1300' ? osintSessions : itsySessions;
+    : activeCourse === 'cy4310' ? cybrSessions : activeCourse === 'itsy1371' ? osintSessions : itsySessions;
 
   // Edits setter for the active course
-  const setEdits = activeCourse === 'cy4310' ? setCybrEdits : activeCourse === 'itsy1300' ? setOsintEdits : setItysEdits;
+  const setEdits = activeCourse === 'cy4310' ? setCybrEdits : activeCourse === 'itsy1371' ? setOsintEdits : setItysEdits;
 
   const nextSession = sessions.find(s => isUpcoming(s.date));
   const pastCount = sessions.filter(s => isPast(s.date)).length;
@@ -1321,8 +1321,8 @@ export default function CalendarPage() {
   const virtualCount = sessions.filter(s => s.format === 'virtual').length;
   const progressPct = Math.round((pastCount / sessions.length) * 100);
 
-  const courseInfo = activeCourse === 'itsy1300'
-    ? { code:'ITSY 1300', crn:'17563 · Sec 2003K', title:'OSINT and Introductory Security Analysis', fmt:'Face-to-Face', days:'Tuesdays & Thursdays', time:'6:00 PM – 9:50 PM', start:'Oct 20, 2026', end:'Dec 10, 2026', weeks:8, color:'text-teal-400', accentBg:'bg-teal-500/10', accentBorder:'border-teal-500/20' }
+  const courseInfo = activeCourse === 'itsy1371'
+    ? { code:'ITSY 1371', crn:'17563 · Sec 20002', title:'OSINT and Introductory Security Analysis', fmt:'Face-to-Face', days:'Tuesdays & Thursdays', time:'6:00 PM – 9:50 PM', start:'Oct 20, 2026', end:'Dec 10, 2026', weeks:8, color:'text-teal-400', accentBg:'bg-teal-500/10', accentBorder:'border-teal-500/20' }
     : activeCourse === 'cy4310'
     ? { code:'CYBR 4310', crn:'16827', title:'Penetration Testing', fmt:'Face-to-Face', days:'Saturdays', time:'1:00 PM – 5:50 PM', start:'Aug 29, 2026', end:'Dec 12, 2026', weeks:16, color:'text-blue-400', accentBg:'bg-blue-500/10', accentBorder:'border-blue-500/20' }
     : { code:'ITSY 2301', crn:'16826', title:'Firewalls and Network Security', fmt:'Hybrid', days:'Tuesdays & Thursdays', time:'6:00 PM – 8:50 PM', start:'Aug 25, 2026', end:'Oct 15, 2026', weeks:8, color:'text-cyan-400', accentBg:'bg-cyan-500/10', accentBorder:'border-cyan-500/20' };
@@ -1352,7 +1352,7 @@ export default function CalendarPage() {
               ? 'Click any event in the calendar to jump to its details below.'
               : 'Syllabus-style table view — copy and paste into any document.'}
             {!isInstructor && activeSection && (
-              <span className={cn('ml-2 font-semibold', activeCourse === 'cy4310' ? 'text-blue-400' : activeCourse === 'itsy1300' ? 'text-teal-400' : 'text-cyan-400')}>
+              <span className={cn('ml-2 font-semibold', activeCourse === 'cy4310' ? 'text-blue-400' : activeCourse === 'itsy1371' ? 'text-teal-400' : 'text-cyan-400')}>
                 · {activeSection.courseCode} — {activeSection.title}
               </span>
             )}
@@ -1415,7 +1415,7 @@ export default function CalendarPage() {
         <TableView
           sessions={sessions}
           courseCode={showBothForInstructor ? 'All Courses' : courseInfo.code}
-          courseTitle={showBothForInstructor ? 'CYBR 4310 + ITSY 2301 + ITSY 1300' : courseInfo.title}
+          courseTitle={showBothForInstructor ? 'CYBR 4310 + ITSY 2301 + ITSY 1371' : courseInfo.title}
         />
       ) : (
         <>

@@ -202,7 +202,7 @@ function InstructorAssignmentRow({
 const INSTR_COURSES = [
   { id: 'sec-cy1-f26', name: 'CYBR 4310 — Penetration Testing' },
   { id: 'sec-ns1-f26', name: 'ITSY 2301 — Firewalls and Network Security' },
-  { id: 'sec-os1-f26', name: 'ITSY 1300 — OSINT and Introductory Security Analysis' },
+  { id: 'sec-os1-f26', name: 'ITSY 1371 — OSINT and Introductory Security Analysis' },
 ];
 
 interface InstructorCourseBlock {

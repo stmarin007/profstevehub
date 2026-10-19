@@ -14,7 +14,7 @@ interface Code {
 const COURSES = [
   { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
   { id: 'sec-ns1-f26', label: 'ITSY 2301 — Firewalls and Network Security' },
-  { id: 'sec-os1-f26', label: 'ITSY 1300 — OSINT and Introductory Security Analysis' },
+  { id: 'sec-os1-f26', label: 'ITSY 1371 — OSINT and Introductory Security Analysis' },
 ];
 
 function codeStatus(code: Code): 'used' | 'expired' | 'active' {

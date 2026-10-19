@@ -29,7 +29,7 @@ const DEFAULT_RUBRICS: Record<string, { name: string; categories: { id: string; 
     ],
   },
   'sec-os1-f26': {
-    name: 'ITSY 1300 — OSINT and Introductory Security Analysis',
+    name: 'ITSY 1371 — OSINT and Introductory Security Analysis',
     categories: [
       { id: 'cat-os-1', name: 'Attendance',                         weight: 10 },
       { id: 'cat-os-2', name: 'In-Class Assignments/Participation', weight: 20 },

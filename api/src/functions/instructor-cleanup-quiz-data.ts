@@ -7,7 +7,7 @@ import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/fu
 import { quizzesTable, quizSubmissionsTable } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
-const KEEP_PARTITIONS = new Set(['sec-ns1-f26', 'sec-os1-f26']); // ITSY 2301 + ITSY 1300 — never touch these
+const KEEP_PARTITIONS = new Set(['sec-ns1-f26', 'sec-os1-f26']); // ITSY 2301 + ITSY 1371 — never touch these
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
