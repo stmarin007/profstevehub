@@ -24,6 +24,14 @@ const DEFAULT_RUBRICS: Record<string, RubricCategory[]> = {
     { id: 'cat-ns-4', name: 'Assignments - Mid Term',     weight: 14, description: 'Midterm assignments' },
     { id: 'cat-ns-5', name: 'Final Exam - Final Project', weight: 36, description: 'Final exam and project' },
   ],
+  'sec-os1-f26': [
+    { id: 'cat-os-1', name: 'Attendance',                         weight: 10, description: 'Class attendance (mandatory)' },
+    { id: 'cat-os-2', name: 'In-Class Assignments/Participation', weight: 20, description: 'In-class labs, activities and participation' },
+    { id: 'cat-os-3', name: 'In-Class Quizzes',                   weight: 10, description: 'In-class quizzes' },
+    { id: 'cat-os-4', name: 'Applied Analysis Assignments',       weight: 16, description: 'Applied OSINT analysis assignments' },
+    { id: 'cat-os-5', name: 'Discussions',                        weight: 10, description: 'Online discussion participation' },
+    { id: 'cat-os-6', name: 'Final Project',                      weight: 34, description: 'Final written report and project delivery' },
+  ],
 };
 
 async function getRubric(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {

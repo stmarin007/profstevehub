@@ -17,6 +17,14 @@ const DEFAULT_RUBRICS: Record<string, { id: string; name: string; weight: number
     { id: 'cat-ns-4', name: 'Assignments - Mid Term',     weight: 14 },
     { id: 'cat-ns-5', name: 'Final Exam - Final Project', weight: 36 },
   ],
+  'sec-os1-f26': [
+    { id: 'cat-os-1', name: 'Attendance',                         weight: 10 },
+    { id: 'cat-os-2', name: 'In-Class Assignments/Participation', weight: 20 },
+    { id: 'cat-os-3', name: 'In-Class Quizzes',                   weight: 10 },
+    { id: 'cat-os-4', name: 'Applied Analysis Assignments',       weight: 16 },
+    { id: 'cat-os-5', name: 'Discussions',                        weight: 10 },
+    { id: 'cat-os-6', name: 'Final Project',                      weight: 34 },
+  ],
 };
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {

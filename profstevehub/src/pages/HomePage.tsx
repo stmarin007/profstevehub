@@ -58,8 +58,9 @@ export default function HomePage() {
   const COURSE_NAMES: Record<string, string> = {
     'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
     'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+    'sec-os1-f26': 'ITSY 1300 — OSINT and Introductory Security Analysis',
   };
-  const ALL_COURSE_IDS = ['sec-cy1-f26', 'sec-ns1-f26'];
+  const ALL_COURSE_IDS = ['sec-cy1-f26', 'sec-ns1-f26', 'sec-os1-f26'];
 
   // Navigate student to the correct page when they click Launch on a home card
   function launchItem(item: ScheduleItem) {

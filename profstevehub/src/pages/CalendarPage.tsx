@@ -384,6 +384,308 @@ function generateITSY(): Session[] {
   return sessions;
 }
 
+
+// ── ITSY 1300 (OSINT) data ─────────────────────────────────────────────────
+// Imported from the ITSY 1300 course calendar spreadsheet (Tue/Thu, 6:00–9:50 PM, IT306).
+// Textbook: OSINT Techniques, 11th Ed. TBA dates will be confirmed in Canvas.
+const OSINT_SESSIONS_RAW: { n: number; w: number; y: number; m: number; d: number; holiday: boolean; ch: string; title: string; topics: string[]; reading: string; lab: string; notes: string }[] = [
+ {
+  "n": 1,
+  "w": 1,
+  "y": 2026,
+  "m": 9,
+  "d": 20,
+  "holiday": false,
+  "ch": "Ch. 47, 45",
+  "title": "Foundations and ethics",
+  "topics": [
+   "Course introduction",
+   "ethical OSINT and threat intelligence",
+   "OSI, IPv4, TCP/UDP and ports",
+   "Windows/Linux commands",
+   "SSH and RDP"
+  ],
+  "reading": "Reading: Ch. 47 p. 582 policy introduction and pp. 584–585 Ethics. Networking refresher handout.",
+  "lab": "",
+  "notes": "📌 Due: Introduction and ethics paper: TBA."
+ },
+ {
+  "n": 2,
+  "w": 1,
+  "y": 2026,
+  "m": 9,
+  "d": 22,
+  "holiday": false,
+  "ch": "Ch. 45, 1",
+  "title": "Collection planning",
+  "topics": [
+   "Collection planning, OSINT frameworks, open/subscription sources, research environments, operations management, classification and evidence handling"
+  ],
+  "reading": "Reading: Ch. 45 pp. 561–564; Ch. 1 pp. 9–10.",
+  "lab": "",
+  "notes": "📌 Due: Discussion 1: initial Oct 22; replies Oct 25, 11:59 PM. · 📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 3,
+  "w": 2,
+  "y": 2026,
+  "m": 9,
+  "d": 27,
+  "holiday": false,
+  "ch": "Ch. 32–33",
+  "title": "Internet architecture",
+  "topics": [
+   "Domains, registration, DNS, IPs, hosting and infrastructure",
+   "organizational assets and attribution limitations"
+  ],
+  "reading": "Reading: Ch. 32 pp. 396–399; Ch. 33 pp. 416–417; ICANN RDAP supplement.",
+  "lab": "",
+  "notes": "📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 4,
+  "w": 2,
+  "y": 2026,
+  "m": 9,
+  "d": 29,
+  "holiday": false,
+  "ch": "Ch. 17",
+  "title": "Search engines",
+  "topics": [
+   "Search engines, advanced queries, query refinement, collection logs and open/subscription information sources"
+  ],
+  "reading": "Reading: Ch. 17 pp. 186–189, p. 191 Search Tools.",
+  "lab": "Search and Infrastructure Evidence — Graded in class; due 9:50 PM.",
+  "notes": "📌 Due: Discussions 2A/2B: initial Oct 29; replies Nov 1, 11:59 PM. Domain analysis: TBA."
+ },
+ {
+  "n": 5,
+  "w": 3,
+  "y": 2026,
+  "m": 10,
+  "d": 3,
+  "holiday": false,
+  "ch": "Ch. 46",
+  "title": "Source validation",
+  "topics": [
+   "Source credibility, corroboration, misinformation, bias, alternative explanations and analytic confidence"
+  ],
+  "reading": "Reading: Ch. 46 p. 575, pp. 579–580 sourcing and source quality.",
+  "lab": "",
+  "notes": "📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 6,
+  "w": 3,
+  "y": 2026,
+  "m": 10,
+  "d": 5,
+  "holiday": false,
+  "ch": "Ch. 27–30",
+  "title": "Media and geographic analysis",
+  "topics": [
+   "Image, video and document verification",
+   "metadata interpretation, geographic clues and verification limitations"
+  ],
+  "reading": "Reading: Ch. 27 pp. 329–330; Ch. 28 p. 350; Ch. 29 pp. 355–357, 364, 367; Ch. 30 p. 372 introduction and p. 375 reverse image search.",
+  "lab": "Media Verification and Misinformation — Graded in class; due 9:50 PM.",
+  "notes": "📌 Due: Discussion 3: initial Nov 5; replies Nov 8, 11:59 PM. Source evaluation: TBA."
+ },
+ {
+  "n": 7,
+  "w": 4,
+  "y": 2026,
+  "m": 10,
+  "d": 10,
+  "holiday": false,
+  "ch": "Ch. 34, 46",
+  "title": "Public records and links",
+  "topics": [
+   "Public and corporate records, organizational relationships, link diagrams, association matrices and uncertain links"
+  ],
+  "reading": "Reading: Ch. 34 pp. 424–427; Ch. 46 pp. 575–578; association matrix handout.",
+  "lab": "",
+  "notes": "📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 8,
+  "w": 4,
+  "y": 2026,
+  "m": 10,
+  "d": 12,
+  "holiday": false,
+  "ch": "Ch. 22–24 (selected)",
+  "title": "Social media and identities",
+  "topics": [
+   "Social media intelligence, digital identities, footprints, cross-platform correlation and relationship uncertainty"
+  ],
+  "reading": "Reading: Ch. 22 pp. 259–261; Ch. 23 p. 292; Ch. 24 pp. 303–304.",
+  "lab": "Identities, Public Records and Link Analysis — Graded in class; due 9:50 PM.",
+  "notes": "📌 Due: Discussion 4: initial Nov 12; replies Nov 15, 11:59 PM. Profile/social analyses: TBA."
+ },
+ {
+  "n": 9,
+  "w": 5,
+  "y": 2026,
+  "m": 10,
+  "d": 17,
+  "holiday": false,
+  "ch": "Ch. 47; Tor handout",
+  "title": "Privacy and Deep Web/Tor research",
+  "topics": [
+   "Privacy and collection boundaries",
+   "surface web, non-indexed databases and onion services",
+   "approved Tor lab research, source verification and anonymity limitations"
+  ],
+  "reading": "Reading: Ch. 47 p. 582 policy introduction, pp. 584–585 Ethics; Deep Web/Tor handout; Tor Project Onion Services and Best Practices.",
+  "lab": "Deep Web and Tor Research: Access, Verification and Ethics — Graded in class; due 9:50 PM.",
+  "notes": "📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 10,
+  "w": 5,
+  "y": 2026,
+  "m": 10,
+  "d": 19,
+  "holiday": false,
+  "ch": "Ch. 45; TTP supplement",
+  "title": "TTP-based threat assessment",
+  "topics": [
+   "Threat TTPs, exposed assets, control gaps and vulnerability assessment",
+   "supported inferences and mitigation recommendations"
+  ],
+  "reading": "Reading: Ch. 45 pp. 561–562; MITRE ATT&CK definitions and instructor TTP assessment supplement.",
+  "lab": "",
+  "notes": "📌 Due: Discussion 5: initial Nov 19; replies Nov 22, 11:59 PM. Ethics/footprint papers: TBA."
+ },
+ {
+  "n": 11,
+  "w": 6,
+  "y": 2026,
+  "m": 10,
+  "d": 24,
+  "holiday": false,
+  "ch": "Ch. 34; BIA supplement",
+  "title": "Business impact analysis",
+  "topics": [
+   "Business impact analysis: critical services, dependencies, disruption impacts over time and recovery priorities"
+  ],
+  "reading": "Reading: Ch. 34 pp. 426–427; NIST SP 800-34 Rev. 1 section 3.2 (printed pp. 15–19). Recommended: Appendix B.",
+  "lab": "",
+  "notes": "📌 Due: Discussion 6: holiday-week deadlines TBA. · 📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 12,
+  "w": 6,
+  "y": 2026,
+  "m": 10,
+  "d": 26,
+  "holiday": true,
+  "ch": "",
+  "title": "Holiday — no class",
+  "topics": [
+   "No lecture or class meeting"
+  ],
+  "reading": "",
+  "lab": "",
+  "notes": ""
+ },
+ {
+  "n": 13,
+  "w": 7,
+  "y": 2026,
+  "m": 11,
+  "d": 1,
+  "holiday": false,
+  "ch": "Ch. 36, 11–12; IR supplement",
+  "title": "Breaches, response and collection automation",
+  "topics": [
+   "Breach/exposure intelligence, incident response, TTPs and business impact",
+   "collection automation, scripting, metadata and output verification"
+  ],
+  "reading": "Reading: Ch. 36 pp. 438–439; Ch. 11 p. 136 introduction; Ch. 12 p. 148; NIST SP 800-61 Rev. 3 Executive Summary; scripting instructions.",
+  "lab": "",
+  "notes": "📝 In-class quiz dates: TBA"
+ },
+ {
+  "n": 14,
+  "w": 7,
+  "y": 2026,
+  "m": 11,
+  "d": 3,
+  "holiday": false,
+  "ch": "Ch. 45–47; government supplement",
+  "title": "Government, HUMINT and leadership reporting",
+  "topics": [
+   "Government OSINT and privacy",
+   "OSINT/HUMINT distinctions",
+   "crisis intelligence, classification and reporting",
+   "integrated TTP/BIA assessment",
+   "written reports and oral leadership briefings. All lecture topics complete"
+  ],
+  "reading": "Reading: Ch. 45 p. 571; Ch. 46 pp. 575–580 (omit installation); Ch. 47 p. 582 policy introduction; government OSINT/HUMINT handout; IC OSINT Strategy 2024–2026 focus areas.",
+  "lab": "Crisis Intelligence and Leadership Briefing — Graded in class; due 9:50 PM.",
+  "notes": "📌 Due: Discussion 7: initial Dec 3; replies Dec 6, 11:59 PM. Automation lab: TBA."
+ },
+ {
+  "n": 15,
+  "w": 8,
+  "y": 2026,
+  "m": 11,
+  "d": 8,
+  "holiday": false,
+  "ch": "",
+  "title": "Project delivery — first groups",
+  "topics": [
+   "First groups deliver final projects. No new lecture topics"
+  ],
+  "reading": "No new reading.",
+  "lab": "",
+  "notes": "📌 Due: Final written report: TBA. · 📝 Final project: first groups"
+ },
+ {
+  "n": 16,
+  "w": 8,
+  "y": 2026,
+  "m": 11,
+  "d": 10,
+  "holiday": false,
+  "ch": "",
+  "title": "Project delivery — second groups",
+  "topics": [
+   "Second groups deliver final projects. No new lecture topics. Course ends December 11"
+  ],
+  "reading": "No new reading.",
+  "lab": "",
+  "notes": "📌 Due: Final reflection: deadlines TBA, by Dec 11. · 📝 Final project: second groups"
+ }
+];
+
+
+function generateOSINT(): Session[] {
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const lastN = Math.max(...OSINT_SESSIONS_RAW.map(r => r.n));
+  return OSINT_SESSIONS_RAW
+    .filter(r => !r.holiday) // Nov 26 — Thanksgiving, no class (noted on the prior session)
+    .map(r => {
+      const isFinals = r.n >= lastN - 1; // Dec 8 / Dec 10 — project deliveries
+      const holidayNote = r.n === 11 ? '🦃 No class Thu Nov 26 (holiday)' : '';
+      return {
+        id: `os-${r.n}`, sessionNumber: r.n, weekNumber: r.w,
+        date: new Date(r.y, r.m, r.d), startTime: '6:00 PM', endTime: '9:50 PM',
+        format: 'in-person' as Format, location: 'Collin College — IT306',
+        sessionType: (r.n === 1 ? 'intro' : isFinals ? 'capstone' : r.lab ? 'lab-heavy' : 'lecture') as Session['sessionType'],
+        chapters: [],
+        chapterTitles: [r.ch ? `${r.title} · ${r.ch}` : r.title],
+        topics: r.topics.map(cap),
+        lab: r.lab,
+        prerequisites: r.reading,
+        notes: [r.n === 1 ? '🎉 First class — attendance is mandatory' : '', holidayNote, r.notes].filter(Boolean).join(' · '),
+        isFinals,
+      };
+    });
+}
+
 // ── Format config ──────────────────────────────────────────────────────────
 const FMT: Record<Format, { label: string; bg: string; text: string; border: string; eventBg: string; eventText: string; icon: React.ReactNode }> = {
   'in-person': { label:'In-Person', bg:'bg-emerald-500/10', text:'text-emerald-300', border:'border-emerald-500/30', eventBg:'bg-emerald-600', eventText:'text-white', icon:<Users className="w-3 h-3"/> },
@@ -405,10 +707,12 @@ const SESSION_ICON: Record<Session['sessionType'], React.ReactNode> = {
 const COURSE_CLR = {
   'cy4310':   { eventBg: 'bg-sky-600',    dot: 'bg-sky-400',    label: 'CYBR 4310' },
   'itsy2301': { eventBg: 'bg-violet-600', dot: 'bg-violet-400', label: 'ITSY 2301' },
+  'itsy1300': { eventBg: 'bg-teal-600',   dot: 'bg-teal-400',   label: 'ITSY 1300' },
 } as const;
 
 /** Derives the course key from a session ID ('cy-*' → cy4310, 'ns-*' → itsy2301) */
 function sessionCourse(id: string): keyof typeof COURSE_CLR {
+  if (id.startsWith('os')) return 'itsy1300';
   return id.startsWith('cy') ? 'cy4310' : 'itsy2301';
 }
 
@@ -445,7 +749,7 @@ function formatHour(h: number): string {
   return `${h - 12} PM`;
 }
 
-interface WeekViewProps { sessions: Session[]; onSessionClick: (id: string) => void; courseKey: 'cy4310' | 'itsy2301'; }
+interface WeekViewProps { sessions: Session[]; onSessionClick: (id: string) => void; courseKey: 'cy4310' | 'itsy2301' | 'itsy1300'; }
 
 function WeekCalendarView({ sessions, onSessionClick, courseKey: _courseKey }: WeekViewProps) {
   const today = useMemo(() => { const d=new Date(); d.setHours(0,0,0,0); return d; }, []);
@@ -965,7 +1269,7 @@ function TableView({ sessions, courseCode, courseTitle }: TableViewProps) {
 }
 
 // ── Main Page ──────────────────────────────────────────────────────────────
-type CourseKey = 'cy4310' | 'itsy2301';
+type CourseKey = 'cy4310' | 'itsy2301' | 'itsy1300';
 
 export default function CalendarPage() {
   const { user, activeSection, instructorView } = useAuthStore();
@@ -978,8 +1282,10 @@ export default function CalendarPage() {
     if (isInstructor) {
       // Instructor: map sectionId → course key, default 'all' → show both (use cy4310 grid first)
       if (instructorView === 'sec-ns1-f26') return 'itsy2301';
+      if (instructorView === 'sec-os1-f26') return 'itsy1300';
       return 'cy4310'; // 'all' or 'sec-cy1-f26'
     }
+    if (activeSection?.sectionId === 'sec-os1-f26') return 'itsy1300';
     return activeSection?.courseCode === 'ITSY 2301' ? 'itsy2301' : 'cy4310';
   })();
 
@@ -988,22 +1294,25 @@ export default function CalendarPage() {
 
   const cybrBase = useMemo(() => generateCYBR(), []);
   const itysBase = useMemo(() => generateITSY(), []);
+  const osintBase = useMemo(() => generateOSINT(), []);
   const [cybrEdits, setCybrEdits] = useState<Record<string, Partial<Session>>>({});
   const [itysEdits, setItysEdits] = useState<Record<string, Partial<Session>>>({});
+  const [osintEdits, setOsintEdits] = useState<Record<string, Partial<Session>>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [calendarViewMode, setCalendarViewMode] = useState<'visual' | 'table'>('visual');
 
   const cybrSessions: Session[] = cybrBase.map(s => ({ ...s, ...(cybrEdits[s.id] ?? {}) }));
   const itsySessions: Session[] = itysBase.map(s => ({ ...s, ...(itysEdits[s.id] ?? {}) }));
+  const osintSessions: Session[] = osintBase.map(s => ({ ...s, ...(osintEdits[s.id] ?? {}) }));
 
   // Sessions to show: instructor 'all' = both, otherwise selected course only
   const sessions: Session[] = showBothForInstructor
-    ? [...cybrSessions, ...itsySessions]
-    : activeCourse === 'cy4310' ? cybrSessions : itsySessions;
+    ? [...cybrSessions, ...itsySessions, ...osintSessions].sort((a, b) => a.date.getTime() - b.date.getTime())
+    : activeCourse === 'cy4310' ? cybrSessions : activeCourse === 'itsy1300' ? osintSessions : itsySessions;
 
   // Edits setter for the active course
-  const setEdits = activeCourse === 'cy4310' ? setCybrEdits : setItysEdits;
+  const setEdits = activeCourse === 'cy4310' ? setCybrEdits : activeCourse === 'itsy1300' ? setOsintEdits : setItysEdits;
 
   const nextSession = sessions.find(s => isUpcoming(s.date));
   const pastCount = sessions.filter(s => isPast(s.date)).length;
@@ -1012,7 +1321,9 @@ export default function CalendarPage() {
   const virtualCount = sessions.filter(s => s.format === 'virtual').length;
   const progressPct = Math.round((pastCount / sessions.length) * 100);
 
-  const courseInfo = activeCourse === 'cy4310'
+  const courseInfo = activeCourse === 'itsy1300'
+    ? { code:'ITSY 1300', crn:'17563 · Sec 2003K', title:'OSINT and Introductory Security Analysis', fmt:'Face-to-Face', days:'Tuesdays & Thursdays', time:'6:00 PM – 9:50 PM', start:'Oct 20, 2026', end:'Dec 10, 2026', weeks:8, color:'text-teal-400', accentBg:'bg-teal-500/10', accentBorder:'border-teal-500/20' }
+    : activeCourse === 'cy4310'
     ? { code:'CYBR 4310', crn:'16827', title:'Penetration Testing', fmt:'Face-to-Face', days:'Saturdays', time:'1:00 PM – 5:50 PM', start:'Aug 29, 2026', end:'Dec 12, 2026', weeks:16, color:'text-blue-400', accentBg:'bg-blue-500/10', accentBorder:'border-blue-500/20' }
     : { code:'ITSY 2301', crn:'16826', title:'Firewalls and Network Security', fmt:'Hybrid', days:'Tuesdays & Thursdays', time:'6:00 PM – 8:50 PM', start:'Aug 25, 2026', end:'Oct 15, 2026', weeks:8, color:'text-cyan-400', accentBg:'bg-cyan-500/10', accentBorder:'border-cyan-500/20' };
 
@@ -1041,7 +1352,7 @@ export default function CalendarPage() {
               ? 'Click any event in the calendar to jump to its details below.'
               : 'Syllabus-style table view — copy and paste into any document.'}
             {!isInstructor && activeSection && (
-              <span className={cn('ml-2 font-semibold', activeCourse === 'cy4310' ? 'text-blue-400' : 'text-cyan-400')}>
+              <span className={cn('ml-2 font-semibold', activeCourse === 'cy4310' ? 'text-blue-400' : activeCourse === 'itsy1300' ? 'text-teal-400' : 'text-cyan-400')}>
                 · {activeSection.courseCode} — {activeSection.title}
               </span>
             )}
@@ -1104,7 +1415,7 @@ export default function CalendarPage() {
         <TableView
           sessions={sessions}
           courseCode={showBothForInstructor ? 'All Courses' : courseInfo.code}
-          courseTitle={showBothForInstructor ? 'CYBR 4310 + ITSY 2301' : courseInfo.title}
+          courseTitle={showBothForInstructor ? 'CYBR 4310 + ITSY 2301 + ITSY 1300' : courseInfo.title}
         />
       ) : (
         <>
@@ -1163,7 +1474,7 @@ export default function CalendarPage() {
       <div>
         <h2 className="text-base font-bold text-slate-300 mb-4 flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-slate-500"/>
-          {showBothForInstructor ? 'All Sessions (Both Courses)' : 'All Sessions'}
+          {showBothForInstructor ? 'All Sessions (All Courses)' : 'All Sessions'}
         </h2>
         <div className="space-y-8">
           {Object.entries(byWeek).map(([weekNum, weekSessions]) => {

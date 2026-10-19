@@ -19,11 +19,20 @@ const DEFAULT_RUBRICS: Record<string, RubricCategory[]> = {
     { id: 'cat-ns-4', name: 'Assignments - Mid Term',     weight: 14 },
     { id: 'cat-ns-5', name: 'Final Exam - Final Project', weight: 36 },
   ],
+  'sec-os1-f26': [
+    { id: 'cat-os-1', name: 'Attendance',                         weight: 10 },
+    { id: 'cat-os-2', name: 'In-Class Assignments/Participation', weight: 20 },
+    { id: 'cat-os-3', name: 'In-Class Quizzes',                   weight: 10 },
+    { id: 'cat-os-4', name: 'Applied Analysis Assignments',       weight: 16 },
+    { id: 'cat-os-5', name: 'Discussions',                        weight: 10 },
+    { id: 'cat-os-6', name: 'Final Project',                      weight: 34 },
+  ],
 };
 
 const COURSE_NAMES: Record<string, string> = {
   'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
   'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+  'sec-os1-f26': 'ITSY 1300 — OSINT and Introductory Security Analysis',
 };
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {

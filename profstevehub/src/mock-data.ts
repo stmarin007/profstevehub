@@ -104,6 +104,14 @@ export const MOCK_SECTION_NS: CourseSection = {
   startDate: '2026-08-25', endDate: '2026-10-15', weeks: 8, location: 'Collin College — Room TBD / Microsoft Teams',
 };
 
+export const MOCK_SECTION_OS: CourseSection = {
+  sectionId: 'sec-os1-f26', courseCode: 'ITSY 1300', crn: '17563 · Sec 2003K', title: 'OSINT and Introductory Security Analysis',
+  term: 'Fall 2026', instructor: 'Prof. Steve',
+  description: 'Open-source intelligence (OSINT) collection, source validation, media and geographic analysis, social media and identity research, TTP-based threat assessment, business impact analysis and leadership reporting. Textbook: OSINT Techniques, 11th Ed.',
+  format: 'face-to-face', meetingDays: 'Tuesdays & Thursdays', meetingTime: '6:00 PM – 9:50 PM',
+  startDate: '2026-10-20', endDate: '2026-12-11', weeks: 8, location: 'Collin College — IT306',
+};
+
 export const MOCK_SECTION_TEST: CourseSection = {
   sectionId: 'sec-test-f26', courseCode: 'TEST 101', crn: '00000', title: 'Sandbox / Testing',
   term: 'Fall 2026', instructor: 'Prof. Steve',
@@ -112,7 +120,7 @@ export const MOCK_SECTION_TEST: CourseSection = {
   startDate: '2026-01-01', endDate: '2099-12-31', weeks: 0, location: 'N/A',
 };
 
-export const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST];
+export const ALL_SECTIONS: CourseSection[] = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_OS, MOCK_SECTION_TEST];
 
 /** Flat list of { sectionId, label } — single source of truth for every course selector/filter */
 export const COURSE_OPTIONS = ALL_SECTIONS.map(s => ({ sectionId: s.sectionId, label: s.courseCode }));

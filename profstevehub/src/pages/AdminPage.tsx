@@ -31,6 +31,7 @@ const TABS: { id: Tab; label: string }[] = [
 const COURSES = [
   { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
   { id: 'sec-ns1-f26', label: 'ITSY 2301 — Firewalls and Network Security' },
+  { id: 'sec-os1-f26', label: 'ITSY 1300 — OSINT and Introductory Security Analysis' },
   { id: 'sec-test-f26', label: 'TEST 101 — Sandbox / Testing' },
 ];
 
@@ -2186,7 +2187,7 @@ function QuizzesTab() {
           {/* One-time cleanup: wipe CYBR4310 + TEST quiz data */}
           <button
             onClick={async () => {
-              if (!confirm('This will permanently delete all quizzes and quiz submissions for CYBR 4310 and TEST 101 (keeping ITSY 2301 intact). Continue?')) return;
+              if (!confirm('This will permanently delete all quizzes and quiz submissions for CYBR 4310 and TEST 101 (keeping ITSY 2301 and ITSY 1300 intact). Continue?')) return;
               setCleaningQuizzes(true);
               try {
                 const r = await fetch('/api/instructor/cleanup-quiz-data', {

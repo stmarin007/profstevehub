@@ -6,11 +6,13 @@ import type { EnrollmentCode } from '../lib/types';
 const COURSES: Record<string, string> = {
   'sec-cy1-f26': 'CYBR 4310 — Penetration Testing',
   'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
+  'sec-os1-f26': 'ITSY 1300 — OSINT and Introductory Security Analysis',
   'sec-test-f26': 'TEST 101 — Sandbox / Testing',
 };
 const COURSE_PREFIXES: Record<string, string> = {
   'sec-cy1-f26': 'CYBR',
   'sec-ns1-f26': 'ITSY',
+  'sec-os1-f26': 'OSNT',
   'sec-test-f26': 'TEST',
 };
 

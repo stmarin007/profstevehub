@@ -1,9 +1,9 @@
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
-import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST } from '../mock-data';
+import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_OS, MOCK_SECTION_TEST } from '../mock-data';
 import { LayoutGrid } from 'lucide-react';
 
-const SECTIONS = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_TEST];
+const SECTIONS = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_OS, MOCK_SECTION_TEST];
 
 /**
  * Shown at the top of every page for instructors.

@@ -7,7 +7,7 @@ import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/fu
 import { quizzesTable, quizSubmissionsTable } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
-const KEEP_PARTITION = 'sec-ns1-f26'; // ITSY 2301 — keep everything in here
+const KEEP_PARTITIONS = new Set(['sec-ns1-f26', 'sec-os1-f26']); // ITSY 2301 + ITSY 1300 — never touch these
 
 async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpResponseInit> {
   try {
@@ -24,7 +24,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const badQuizIds = new Set<string>();
 
     for await (const q of quizzesTable().listEntities()) {
-      if (q.partitionKey !== KEEP_PARTITION) {
+      if (!KEEP_PARTITIONS.has(q.partitionKey as string)) {
         quizzesToDelete.push({ partitionKey: q.partitionKey as string, rowKey: q.rowKey as string, title: (q as any).title ?? '(untitled)' });
         badQuizIds.add(q.rowKey as string);
       }
