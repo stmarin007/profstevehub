@@ -7,7 +7,6 @@
  *   POST /api/instructor/attendance/close                { courseId, sessionId }
  *   POST /api/instructor/attendance/set                  { courseId, sessionId, email, status }
  *   POST /api/instructor/attendance/delete-session       { courseId, sessionId }
- *   POST /api/instructor/attendance/update-network       { courseId, sessionId }
  * Student
  *   GET  /api/student/attendance?courseId=               → open session (if any) + own history/summary
  *   POST /api/student/attendance/check-in                { courseId, code }
@@ -19,7 +18,7 @@ import { getSessionUser } from '../lib/auth';
 import {
   ATTENDANCE_COURSES, MAX_ATTEMPTS, AttStatus,
   attendanceSessionsTable, attendanceRecordsTable, recordsPk, failsPk,
-  getClientIp, courseToday, listSessions, loadAttendance, summarize,
+  courseToday, listSessions, loadAttendance, summarize,
 } from '../lib/attendance';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L — whiteboard friendly
@@ -78,30 +77,26 @@ app.http('instructor-attendance', {
         return { email, firstName, lastName, username, summary: { present: s.present, absent: s.absent, excused: s.excused, counted: s.counted, pct: s.pct } };
       }));
 
-      const records: Record<string, Record<string, { status: AttStatus; checkedInAt: string | null; offsite: boolean; source: string }>> = {};
+      const records: Record<string, Record<string, { status: AttStatus; checkedInAt: string | null; source: string }>> = {};
       for (const s of data.sessions) {
         records[s.sessionId] = {};
         for (const [email, r] of Object.entries(data.records[s.sessionId] ?? {})) {
           records[s.sessionId][email] = {
             status: r.status,
             checkedInAt: r.checkedInAt,
-            offsite: r.source === 'student' && !!r.ip && !!s.instructorIp && r.ip !== s.instructorIp,
             source: r.source,
           };
         }
       }
 
-      const currentIp = getClientIp(req);
       return {
         status: 200,
         jsonBody: {
           enabled: true,
           today: courseToday(),
-          currentIp,
           sessions: data.sessions.map(s => ({
             sessionId: s.sessionId, date: s.date, label: s.label, code: s.code, status: s.status,
             openedAt: s.openedAt, closedAt: s.closedAt,
-            networkMatchesYou: !!s.instructorIp && s.instructorIp === currentIp,
           })),
           students: students.filter(Boolean).sort((a: any, b: any) =>
             `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)),
@@ -128,14 +123,13 @@ app.http('instructor-attendance-open', {
       const alreadyOpen = sessions.find(s => s.status === 'open');
       if (alreadyOpen) return { status: 200, jsonBody: { sessionId: alreadyOpen.sessionId, code: alreadyOpen.code } };
 
-      const ip = getClientIp(req);
       const now = new Date().toISOString();
 
       if (body.reopenSessionId) {
         const s = sessions.find(x => x.sessionId === body.reopenSessionId);
         if (!s) return bad(404, 'Session not found.');
         await attendanceSessionsTable().updateEntity(
-          { partitionKey: courseId, rowKey: s.sessionId, status: 'open', closedAt: '', instructorIp: ip }, 'Merge');
+          { partitionKey: courseId, rowKey: s.sessionId, status: 'open', closedAt: '' }, 'Merge');
         return { status: 200, jsonBody: { sessionId: s.sessionId, code: s.code } };
       }
 
@@ -144,7 +138,7 @@ app.http('instructor-attendance-open', {
       const code = newCode();
       await attendanceSessionsTable().createEntity({
         partitionKey: courseId, rowKey: sessionId,
-        date, label, code, status: 'open', openedAt: now, closedAt: '', openedBy: user.email, instructorIp: ip,
+        date, label, code, status: 'open', openedAt: now, closedAt: '', openedBy: user.email,
       });
       return { status: 200, jsonBody: { sessionId, code } };
     } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
@@ -178,14 +172,14 @@ app.http('instructor-attendance-set', {
       if (!ATTENDANCE_COURSES.has(courseId) || !sessionId || !email) return bad(400, 'courseId, sessionId and email required');
       if (!['present', 'absent', 'excused'].includes(status)) return bad(400, 'Invalid status');
       const pk = recordsPk(courseId, sessionId);
-      let checkedInAt: string | null = null, ip = '';
+      let checkedInAt: string | null = null;
       try {
         const existing = await attendanceRecordsTable().getEntity<any>(pk, email);
-        checkedInAt = existing.checkedInAt ?? null; ip = existing.ip ?? '';
+        checkedInAt = existing.checkedInAt ?? null;
       } catch { /* new */ }
       await attendanceRecordsTable().upsertEntity({
         partitionKey: pk, rowKey: email, status,
-        checkedInAt: checkedInAt ?? '', ip, source: 'instructor', updatedAt: new Date().toISOString(),
+        checkedInAt: checkedInAt ?? '', source: 'instructor', updatedAt: new Date().toISOString(),
       }, 'Replace');
       return { status: 200, jsonBody: { ok: true } };
     } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
@@ -207,22 +201,6 @@ app.http('instructor-attendance-delete-session', {
         for (const rk of rows) await attendanceRecordsTable().deleteEntity(pk, rk).catch(() => {});
       }
       await attendanceSessionsTable().deleteEntity(courseId, sessionId).catch(() => {});
-      return { status: 200, jsonBody: { ok: true } };
-    } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
-  },
-});
-
-// ── Instructor: use my current network as the classroom network ──────────────
-app.http('instructor-attendance-update-network', {
-  methods: ['POST'], authLevel: 'anonymous', route: 'instructor/attendance/update-network',
-  handler: async (req: HttpRequest): Promise<HttpResponseInit> => {
-    try {
-      await ensureAttendanceTables();
-      if (!await instructorGuard(req)) return bad(403, 'Forbidden');
-      const { courseId = '', sessionId = '' } = await req.json().catch(() => ({})) as any;
-      if (!ATTENDANCE_COURSES.has(courseId) || !sessionId) return bad(400, 'courseId and sessionId required');
-      await attendanceSessionsTable().updateEntity(
-        { partitionKey: courseId, rowKey: sessionId, instructorIp: getClientIp(req) }, 'Merge');
       return { status: 200, jsonBody: { ok: true } };
     } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
   },
@@ -306,7 +284,7 @@ app.http('student-attendance-check-in', {
       const now = new Date().toISOString();
       await attendanceRecordsTable().upsertEntity({
         partitionKey: pk, rowKey: user.email, status: 'present',
-        checkedInAt: now, ip: getClientIp(req), source: 'student', updatedAt: now,
+        checkedInAt: now, source: 'student', updatedAt: now,
       }, 'Replace');
       return { status: 200, jsonBody: { ok: true, checkedInAt: now } };
     } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }

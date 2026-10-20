@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ClipboardCheck, Download, Lock, Play, RefreshCw, RotateCcw, Trash2, Wifi, AlertTriangle, Users, Check, X,
+  ClipboardCheck, Download, Lock, Play, RefreshCw, RotateCcw, Trash2, Users, Check,
 } from 'lucide-react';
 import { cn } from '../lib';
 
@@ -15,9 +15,9 @@ const COURSE_ID = 'sec-os1-f26';
 const COURSE_LABEL = 'ITSY 1371 — OSINT and Introductory Security Analysis';
 
 type Status = 'present' | 'absent' | 'excused';
-interface Session { sessionId: string; date: string; label: string; code: string; status: 'open' | 'closed'; openedAt: string; closedAt: string | null; networkMatchesYou: boolean; }
+interface Session { sessionId: string; date: string; label: string; code: string; status: 'open' | 'closed'; openedAt: string; closedAt: string | null; }
 interface Student { email: string; firstName: string; lastName: string; username: string; summary: { present: number; absent: number; excused: number; counted: number; pct: number | null }; }
-interface Rec { status: Status; checkedInAt: string | null; offsite: boolean; source: string; }
+interface Rec { status: Status; checkedInAt: string | null; source: string; }
 interface Report { enabled: boolean; today: { date: string; label: string }; sessions: Session[]; students: Student[]; records: Record<string, Record<string, Rec>>; }
 
 const NEXT: Record<Status, Status> = { present: 'absent', absent: 'excused', excused: 'present' };
@@ -76,7 +76,7 @@ export default function AdminAttendance() {
     // optimistic update
     setData(d => {
       if (!d) return d;
-      const recs = { ...d.records, [sessionId]: { ...(d.records[sessionId] ?? {}), [email]: { status, checkedInAt: d.records[sessionId]?.[email]?.checkedInAt ?? null, offsite: false, source: 'instructor' } } };
+      const recs = { ...d.records, [sessionId]: { ...(d.records[sessionId] ?? {}), [email]: { status, checkedInAt: d.records[sessionId]?.[email]?.checkedInAt ?? null, source: 'instructor' } } };
       return { ...d, records: recs };
     });
     post('/api/instructor/attendance/set', { courseId: COURSE_ID, sessionId, email, status })
@@ -112,7 +112,6 @@ export default function AdminAttendance() {
   const openRecs = open ? data.records[open.sessionId] ?? {} : {};
   const checkedIn = open ? students.filter(s => ['present', 'excused'].includes(openRecs[s.email]?.status)) : [];
   const notYet = open ? students.filter(s => !['present', 'excused'].includes(openRecs[s.email]?.status)) : [];
-  const offsiteCount = open ? checkedIn.filter(s => openRecs[s.email]?.offsite).length : 0;
   const graded = students.filter(s => s.summary.pct !== null);
   const classAvg = graded.length ? Math.round(graded.reduce((a, s) => a + (s.summary.pct ?? 0), 0) / graded.length) : null;
 
@@ -161,20 +160,11 @@ export default function AdminAttendance() {
             </div>
           </div>
 
-          {!open.networkMatchesYou && (
-            <div className="flex flex-wrap items-center gap-3 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5">
-              <Wifi className="w-4 h-4 shrink-0" />
-              <span className="flex-1">You're on a different network than when this session was opened, so "Off-site" flags may be inaccurate.</span>
-              <button onClick={() => run(() => post('/api/instructor/attendance/update-network', { courseId: COURSE_ID, sessionId: open.sessionId }))}
-                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold">Use this network</button>
-            </div>
-          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-emerald-400" /> Checked in ({checkedIn.length})
-                {offsiteCount > 0 && <span className="text-amber-300 normal-case tracking-normal font-medium">· {offsiteCount} off-site</span>}
               </p>
               <div className="flex flex-wrap gap-2">
                 {checkedIn.length === 0 && <p className="text-xs text-slate-500 italic">Waiting for students…</p>}
@@ -184,14 +174,10 @@ export default function AdminAttendance() {
                   .map(s => {
                     const r = openRecs[s.email];
                     return (
-                      <span key={s.email} className={cn('flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs border',
-                        r?.offsite ? 'bg-amber-500/10 border-amber-500/40 text-amber-200' : 'bg-emerald-900/20 border-emerald-700/40 text-slate-200')}>
-                        {r?.offsite ? <AlertTriangle className="w-3 h-3" /> : <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                      <span key={s.email} className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs border bg-emerald-900/20 border-emerald-700/40 text-slate-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                         {s.firstName} {s.lastName}
                         <span className="text-slate-500">{r?.status === 'excused' ? 'excused' : fmtTime(r?.checkedInAt ?? null)}</span>
-                        {r?.offsite && (
-                          <button onClick={() => setStatus(open.sessionId, s.email, 'absent')} title="Reject — mark absent" className="ml-0.5 text-amber-300 hover:text-red-300"><X className="w-3 h-3" /></button>
-                        )}
                       </span>
                     );
                   })}
@@ -291,13 +277,12 @@ export default function AdminAttendance() {
                         <td key={s.sessionId} className="px-2 py-2 text-center">
                           <button
                             onClick={() => setStatus(s.sessionId, st.email, status === 'pending' ? 'present' : NEXT[status])}
-                            title={`${status}${r?.checkedInAt ? ` · ${fmtTime(r.checkedInAt)}` : ''}${r?.offsite ? ' · off-site network' : ''}${r?.source === 'instructor' ? ' · set by instructor' : ''} — click to change`}
+                            title={`${status}${r?.checkedInAt ? ` · ${fmtTime(r.checkedInAt)}` : ''}${r?.source === 'instructor' ? ' · set by instructor' : ''} — click to change`}
                             className={cn('w-8 h-8 rounded-lg text-xs font-bold border transition-colors inline-flex items-center justify-center',
                               status === 'present' && 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
                               status === 'absent' && 'bg-red-500/10 border-red-500/30 text-red-300',
                               status === 'excused' && 'bg-sky-500/15 border-sky-500/40 text-sky-300',
-                              status === 'pending' && 'bg-slate-900 border-slate-700 text-slate-600',
-                              r?.offsite && 'ring-2 ring-amber-400/60')}
+                              status === 'pending' && 'bg-slate-900 border-slate-700 text-slate-600')}
                           >
                             {status === 'present' ? '✓' : status === 'absent' ? '✗' : status === 'excused' ? 'E' : '•'}
                           </button>
@@ -314,7 +299,6 @@ export default function AdminAttendance() {
           <span><span className="text-emerald-300 font-bold">✓</span> Present</span>
           <span><span className="text-red-300 font-bold">✗</span> Absent</span>
           <span><span className="text-sky-300 font-bold">E</span> Excused (not counted)</span>
-          <span><span className="inline-block w-2.5 h-2.5 rounded ring-2 ring-amber-400/60 align-middle mr-1" />Off-site network</span>
           <span className="ml-auto">Click a cell to cycle Present → Absent → Excused</span>
         </div>
       </div>

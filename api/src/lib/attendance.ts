@@ -4,9 +4,9 @@
  * Storage
  *   AttendanceSessions  PK = courseId               RK = sessionId
  *       date (YYYY-MM-DD, America/Chicago), label, code, status ('open'|'closed'),
- *       openedAt, closedAt, openedBy, instructorIp
+ *       openedAt, closedAt, openedBy
  *   AttendanceRecords   PK = `${courseId}:${sessionId}`   RK = email
- *       status ('present'|'absent'|'excused'), checkedInAt, ip, source ('student'|'instructor'), updatedAt
+ *       status ('present'|'absent'|'excused'), checkedInAt, source ('student'|'instructor'), updatedAt
  *   AttendanceRecords   PK = `${courseId}:${sessionId}:fails`  RK = email
  *       count — wrong-code attempts (lockout after MAX_ATTEMPTS)
  *
@@ -14,7 +14,6 @@
  *   A session counts for a student once it is CLOSED (or while open, if the student is
  *   already present/excused). Present = 1 pt, Absent = 0 pt, Excused = not counted.
  */
-import { HttpRequest } from '@azure/functions';
 import { getTableClient } from './db';
 
 export const ATTENDANCE_COURSES = new Set(['sec-os1-f26']);
@@ -33,34 +32,17 @@ export interface AttSession {
   status: 'open' | 'closed';
   openedAt: string;
   closedAt: string | null;
-  instructorIp: string;
 }
 
 export interface AttRecord {
   status: AttStatus;
   checkedInAt: string | null;
-  ip: string;
   source: 'student' | 'instructor';
   updatedAt: string;
 }
 
 export const recordsPk = (courseId: string, sessionId: string) => `${courseId}:${sessionId}`;
 export const failsPk   = (courseId: string, sessionId: string) => `${courseId}:${sessionId}:fails`;
-
-/** Best-effort client IP behind Azure Static Web Apps / Front Door. */
-export function getClientIp(req: HttpRequest): string {
-  const raw =
-    req.headers.get('x-azure-clientip') ||
-    req.headers.get('x-client-ip') ||
-    (req.headers.get('x-forwarded-for') ?? '').split(',')[0] ||
-    '';
-  let ip = raw.trim();
-  const v4port = ip.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/);
-  if (v4port) ip = v4port[1];
-  const v6port = ip.match(/^\[([^\]]+)\](?::\d+)?$/);
-  if (v6port) ip = v6port[1];
-  return ip;
-}
 
 /** Today's date + friendly label in course time (America/Chicago). */
 export function courseToday(): { date: string; label: string } {
@@ -89,7 +71,6 @@ export async function listSessions(courseId: string): Promise<AttSession[]> {
       status: e.status === 'open' ? 'open' : 'closed',
       openedAt: e.openedAt ?? '',
       closedAt: e.closedAt ?? null,
-      instructorIp: e.instructorIp ?? '',
     });
   }
   out.sort((a, b) => (a.openedAt < b.openedAt ? -1 : a.openedAt > b.openedAt ? 1 : 0));
@@ -104,7 +85,6 @@ export async function listRecords(courseId: string, sessionId: string): Promise<
     out[e.rowKey as string] = {
       status: (['present', 'absent', 'excused'].includes(e.status) ? e.status : 'absent') as AttStatus,
       checkedInAt: e.checkedInAt ?? null,
-      ip: e.ip ?? '',
       source: e.source === 'instructor' ? 'instructor' : 'student',
       updatedAt: e.updatedAt ?? '',
     };
