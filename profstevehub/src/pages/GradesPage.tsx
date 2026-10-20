@@ -407,6 +407,7 @@ function GradebookSection({
   function statusLabel(item: GradeItem) {
     if (item.status === 'not_submitted') return <span className="text-slate-600 text-xs italic">Not submitted</span>;
     if (item.status === 'submitted') return <span className="text-amber-400 text-xs flex items-center gap-1"><Clock3 className="w-3 h-3" />Pending grade</span>;
+    if (item.status === 'excused') return <span className="text-sky-400 text-xs italic">Excused — not counted</span>;
     if (item.status === 'graded' && item.points !== null) {
       const p = itemPct(item);
       return (

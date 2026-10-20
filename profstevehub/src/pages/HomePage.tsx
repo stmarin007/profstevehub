@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store';
 import { formatDate, formatTime, isToday, daysUntil } from '../lib';
 import { Calendar, Bell, Clock, AlertTriangle, RefreshCw, ExternalLink } from 'lucide-react';
+import AttendanceCard, { ATTENDANCE_COURSE_IDS } from '../components/AttendanceCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -260,6 +261,9 @@ export default function HomePage() {
           <RefreshCw className={`w-4 h-4 ${(loadingSched || loadingAnn) ? 'animate-spin' : ''}`} />
         </button>
       </div>
+
+      {/* Attendance check-in — students in attendance-enabled courses only (ITSY 1371) */}
+      {!isInstructor && ATTENDANCE_COURSE_IDS.includes(sectionId) && <AttendanceCard courseId={sectionId} />}
 
       {/* Online Now banner — instructor only */}
       {isInstructor && (

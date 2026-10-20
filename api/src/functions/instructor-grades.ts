@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { studentGradesTable, studentCoursesTable, usersTable, assignmentsTable, assignmentSubmissionsTable, quizzesTable, quizSubmissionsTable, rubricsTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { ATTENDANCE_COURSES, loadAttendance, summarize } from '../lib/attendance';
 
 const DEFAULT_RUBRICS: Record<string, { id: string; name: string; weight: number }[]> = {
   'sec-cy1-f26': [
@@ -53,6 +54,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       quizList.push({ quizId: q.rowKey as string, title: (q as any).title ?? '', maxScore: qMax });
     }
 
+    // Attendance data (ITSY 1371 only) — loaded once, summarized per student
+    const attendanceData = ATTENDANCE_COURSES.has(courseId) ? await loadAttendance(courseId) : null;
+
     // Get enrolled students
     const enrolledEmails: string[] = [];
     for await (const entity of studentCoursesTable().listEntities()) {
@@ -75,6 +79,13 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       const grades: Record<string, { points: number; maxPoints: number }> = {};
 
       for (const cat of rubric) {
+
+        // ── Attendance (ITSY 1371 only): aggregate from attendance check-ins ──
+        if (attendanceData && /attendance/i.test(cat.name)) {
+          const a = summarize(attendanceData, email);
+          if (a.counted > 0) grades[cat.id] = { points: a.present, maxPoints: a.counted };
+          continue;
+        }
 
         // ── Quiz / Quizzes: aggregate from QuizSubmissions ────────────────────
         if (/quiz(zes)?/i.test(cat.name)) {

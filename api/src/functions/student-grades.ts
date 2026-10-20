@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { studentGradesTable, rubricsTable, studentCoursesTable, assignmentsTable, assignmentSubmissionsTable, quizzesTable, quizSubmissionsTable, ensureTables } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { ATTENDANCE_COURSES, loadAttendance, summarize } from '../lib/attendance';
 
 interface RubricCategory { id: string; name: string; weight: number; description?: string; }
 
@@ -71,8 +72,30 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       const grades: Record<string, { points: number; maxPoints: number; feedback: string; gradedAt: string; assignmentCount: number }> = {};
       const assignmentGrades: Record<string, { assignmentId: string; title: string; points: number | null; maxPoints: number; status: string }[]> = {};
 
+      // Attendance (ITSY 1371 only) — computed live from AttendanceSessions/Records
+      const attendance = ATTENDANCE_COURSES.has(courseId) ? summarize(await loadAttendance(courseId), email) : null;
+
       for (const cat of rubric) {
         const catAssignments = assignmentsByCat[cat.id] ?? [];
+
+        // ── Attendance category: aggregate from attendance check-ins ─────────
+        if (attendance && /attendance/i.test(cat.name)) {
+          if (attendance.counted > 0 || attendance.excused > 0) {
+            if (attendance.counted > 0) {
+              grades[cat.id] = { points: attendance.present, maxPoints: attendance.counted, feedback: '', gradedAt: '', assignmentCount: attendance.items.length };
+            }
+            assignmentGrades[cat.id] = attendance.items
+              .filter(i => i.status !== 'pending')
+              .map(i => ({
+                assignmentId: i.sessionId,
+                title: `${i.label} — ${i.status === 'present' ? 'Present' : i.status === 'excused' ? 'Excused' : 'Absent'}`,
+                points: i.status === 'excused' ? null : i.status === 'present' ? 1 : 0,
+                maxPoints: i.status === 'excused' ? 0 : 1,
+                status: i.status === 'excused' ? 'excused' : 'graded',
+              }));
+          }
+          continue;
+        }
 
         // ── Quiz / Quizzes category: aggregate from QuizSubmissions ──────────
         if (/quiz(zes)?/i.test(cat.name)) {
