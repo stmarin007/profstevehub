@@ -5,7 +5,8 @@
  *   GET  /api/instructor/attendance?courseId=           → sessions + roster + records + per-student summary
  *   POST /api/instructor/attendance/open                 { courseId, reopenSessionId? }
  *   POST /api/instructor/attendance/close                { courseId, sessionId }
- *   POST /api/instructor/attendance/set                  { courseId, sessionId, email, status }
+ *   POST /api/instructor/attendance/set                  { courseId, sessionId, email, status, note? }
+ *   POST /api/instructor/attendance/wipe                 { courseId, confirm: 'WIPE' }  → deletes ALL sessions + records
  *   POST /api/instructor/attendance/delete-session       { courseId, sessionId }
  * Student
  *   GET  /api/student/attendance?courseId=               → open session (if any) + own history/summary
@@ -77,7 +78,7 @@ app.http('instructor-attendance', {
         return { email, firstName, lastName, username, summary: { present: s.present, absent: s.absent, excused: s.excused, counted: s.counted, pct: s.pct } };
       }));
 
-      const records: Record<string, Record<string, { status: AttStatus; checkedInAt: string | null; source: string }>> = {};
+      const records: Record<string, Record<string, { status: AttStatus; checkedInAt: string | null; source: string; note: string }>> = {};
       for (const s of data.sessions) {
         records[s.sessionId] = {};
         for (const [email, r] of Object.entries(data.records[s.sessionId] ?? {})) {
@@ -85,6 +86,7 @@ app.http('instructor-attendance', {
             status: r.status,
             checkedInAt: r.checkedInAt,
             source: r.source,
+            note: r.note,
           };
         }
       }
@@ -168,20 +170,49 @@ app.http('instructor-attendance-set', {
     try {
       await ensureAttendanceTables();
       if (!await instructorGuard(req)) return bad(403, 'Forbidden');
-      const { courseId = '', sessionId = '', email = '', status = '' } = await req.json().catch(() => ({})) as any;
+      const { courseId = '', sessionId = '', email = '', status = '', note } = await req.json().catch(() => ({})) as any;
       if (!ATTENDANCE_COURSES.has(courseId) || !sessionId || !email) return bad(400, 'courseId, sessionId and email required');
       if (!['present', 'absent', 'excused'].includes(status)) return bad(400, 'Invalid status');
       const pk = recordsPk(courseId, sessionId);
       let checkedInAt: string | null = null;
+      let existingNote = '';
       try {
         const existing = await attendanceRecordsTable().getEntity<any>(pk, email);
         checkedInAt = existing.checkedInAt ?? null;
+        existingNote = existing.note ?? '';
       } catch { /* new */ }
       await attendanceRecordsTable().upsertEntity({
         partitionKey: pk, rowKey: email, status,
-        checkedInAt: checkedInAt ?? '', source: 'instructor', updatedAt: new Date().toISOString(),
+        checkedInAt: checkedInAt ?? '', source: 'instructor',
+        note: typeof note === 'string' ? note.trim().slice(0, 500) : existingNote,
+        updatedAt: new Date().toISOString(),
       }, 'Replace');
       return { status: 200, jsonBody: { ok: true } };
+    } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
+  },
+});
+
+// ── Instructor: wipe ALL attendance for the course ───────────────────────────
+app.http('instructor-attendance-wipe', {
+  methods: ['POST'], authLevel: 'anonymous', route: 'instructor/attendance/wipe',
+  handler: async (req: HttpRequest): Promise<HttpResponseInit> => {
+    try {
+      await ensureAttendanceTables();
+      if (!await instructorGuard(req)) return bad(403, 'Forbidden');
+      const { courseId = '', confirm = '' } = await req.json().catch(() => ({})) as any;
+      if (!ATTENDANCE_COURSES.has(courseId)) return bad(400, 'Attendance is not enabled for this course.');
+      if (confirm !== 'WIPE') return bad(400, 'Confirmation required.');
+      const sessions = await listSessions(courseId);
+      let records = 0;
+      for (const s of sessions) {
+        for (const pk of [recordsPk(courseId, s.sessionId), failsPk(courseId, s.sessionId)]) {
+          const rows: string[] = [];
+          for await (const e of attendanceRecordsTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${pk}'` } })) rows.push(e.rowKey as string);
+          for (const rk of rows) { await attendanceRecordsTable().deleteEntity(pk, rk).catch(() => {}); records++; }
+        }
+        await attendanceSessionsTable().deleteEntity(courseId, s.sessionId).catch(() => {});
+      }
+      return { status: 200, jsonBody: { ok: true, sessionsDeleted: sessions.length, recordsDeleted: records } };
     } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
   },
 });

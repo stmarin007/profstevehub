@@ -6,7 +6,7 @@
  *       date (YYYY-MM-DD, America/Chicago), label, code, status ('open'|'closed'),
  *       openedAt, closedAt, openedBy
  *   AttendanceRecords   PK = `${courseId}:${sessionId}`   RK = email
- *       status ('present'|'absent'|'excused'), checkedInAt, source ('student'|'instructor'), updatedAt
+ *       status ('present'|'absent'|'excused'), checkedInAt, source ('student'|'instructor'), note, updatedAt
  *   AttendanceRecords   PK = `${courseId}:${sessionId}:fails`  RK = email
  *       count — wrong-code attempts (lockout after MAX_ATTEMPTS)
  *
@@ -38,6 +38,7 @@ export interface AttRecord {
   status: AttStatus;
   checkedInAt: string | null;
   source: 'student' | 'instructor';
+  note: string;
   updatedAt: string;
 }
 
@@ -86,6 +87,7 @@ export async function listRecords(courseId: string, sessionId: string): Promise<
       status: (['present', 'absent', 'excused'].includes(e.status) ? e.status : 'absent') as AttStatus,
       checkedInAt: e.checkedInAt ?? null,
       source: e.source === 'instructor' ? 'instructor' : 'student',
+      note: e.note ?? '',
       updatedAt: e.updatedAt ?? '',
     };
   }
