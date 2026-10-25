@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Plus, Trash2, User, RefreshCw } from 'lucide-react';
 import { POINT_CATEGORIES, COURSE_OPTIONS, type PointEvent } from '../../mock-data';
 import { formatDate } from '../../lib';
+import LiveQuestionPanel from './LiveQuestionPanel';
 
 interface ApiEvent {
   id: string;
@@ -128,6 +129,9 @@ export default function PointsManager() {
 
   return (
     <div className="space-y-4">
+      {/* Live participation question (all courses except ITSY 2301) — manual flow below is unchanged */}
+      <LiveQuestionPanel onAwarded={loadEvents} />
+
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>

@@ -4,6 +4,7 @@ import { useAuthStore } from '../store';
 import { formatDate, formatTime, isToday, daysUntil } from '../lib';
 import { Calendar, Bell, Clock, AlertTriangle, RefreshCw, ExternalLink } from 'lucide-react';
 import AttendanceCard, { ATTENDANCE_COURSE_IDS } from '../components/AttendanceCard';
+import LiveQuestionCard, { LIVE_Q_COURSE_IDS } from '../components/LiveQuestionCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -261,6 +262,9 @@ export default function HomePage() {
           <RefreshCw className={`w-4 h-4 ${(loadingSched || loadingAnn) ? 'animate-spin' : ''}`} />
         </button>
       </div>
+
+      {/* Live participation question — students, all courses except ITSY 2301 */}
+      {!isInstructor && LIVE_Q_COURSE_IDS.includes(sectionId) && <LiveQuestionCard courseId={sectionId} />}
 
       {/* Attendance check-in — students in attendance-enabled courses only (ITSY 1371) */}
       {!isInstructor && ATTENDANCE_COURSE_IDS.includes(sectionId) && <AttendanceCard courseId={sectionId} />}
