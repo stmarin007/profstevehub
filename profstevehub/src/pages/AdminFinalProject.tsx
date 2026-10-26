@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Upload, Users, GraduationCap,
   Plus, Pencil, Trash2, Save, CheckCircle2, AlertCircle,
-  RefreshCw, EyeOff, CalendarClock,
+  RefreshCw, EyeOff, CalendarClock, FolderOpen, Download,
 } from 'lucide-react';
 import { cn } from '../lib';
 import { ALL_SECTIONS } from '../mock-data';
@@ -1057,8 +1057,122 @@ function ScheduleSubview({ course }: { course: string }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Main exported panel — owns course + project selectors
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Project Files (e.g. evidence ZIP) ──────────────────────────────────────────
+interface ProjectFile { fileId: string; label: string; fileName: string; size: number; description: string; uploadedAt: string; }
+const CHUNK = 3 * 1024 * 1024; // 3 MB raw per request
+const fmtBytes = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+function FilesSubview({ course }: { course: string }) {
+  const [files, setFiles] = useState<ProjectFile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [file, setFile] = useState<File | null>(null);
+  const [label, setLabel] = useState('');
+  const [description, setDescription] = useState('');
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/instructor/final-project/files?courseId=${course}`, { credentials: 'include' });
+      if (r.ok) setFiles((await r.json()).files ?? []);
+    } finally { setLoading(false); }
+  }, [course]);
+  useEffect(() => { load(); }, [load]);
+
+  async function upload() {
+    if (!file) return;
+    setError(''); setSuccess(''); setProgress(0);
+    const uploadId = crypto.randomUUID();
+    const total = Math.max(1, Math.ceil(file.size / CHUNK));
+    try {
+      for (let i = 0; i < total; i++) {
+        const blob = file.slice(i * CHUNK, Math.min(file.size, (i + 1) * CHUNK));
+        const data = await new Promise<string>((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve((fr.result as string).split(',')[1] ?? '');
+          fr.onerror = () => reject(new Error('Could not read file'));
+          fr.readAsDataURL(blob);
+        });
+        const r = await fetch('/api/instructor/final-project/files/chunk', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ courseId: course, uploadId, index: i, data }),
+        });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Chunk ${i + 1} failed`);
+        setProgress(Math.round(((i + 1) / total) * 100));
+      }
+      const r = await fetch('/api/instructor/final-project/files/commit', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: course, uploadId, totalChunks: total, fileName: file.name, contentType: file.type || 'application/octet-stream', size: file.size, label: label || file.name, description }),
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Upload failed');
+      setSuccess(`${file.name} uploaded — students can download it from the Final Project page.`);
+      setFile(null); setLabel(''); setDescription('');
+      await load();
+    } catch (e: any) { setError(e?.message ?? 'Upload failed'); }
+    finally { setProgress(null); }
+  }
+
+  async function remove(f: ProjectFile) {
+    if (!confirm(`Remove "${f.label}"? Students will no longer be able to download it.`)) return;
+    const r = await fetch('/api/instructor/final-project/files/delete', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseId: course, fileId: f.fileId }),
+    });
+    if (!r.ok) setError((await r.json().catch(() => ({}))).error ?? 'Delete failed');
+    await load();
+  }
+
+  return (
+    <div className="space-y-4">
+      {error && <ErrorBox msg={error} />}
+      {success && <SuccessBox msg={success} />}
+
+      <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-3">
+        <p className="text-sm font-semibold text-slate-200">Upload a file for students</p>
+        <p className="text-xs text-slate-400">Files are private: only students enrolled in this course (and you) can download them. Large files (ZIPs) are fine.</p>
+        <input type="file" onChange={e => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !label) setLabel(f.name.replace(/\.[^.]+$/, '')); }}
+          className="block w-full text-xs text-slate-300 file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-semibold hover:file:bg-indigo-500" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input value={label} onChange={e => setLabel(e.target.value)} placeholder="Display name (e.g. Evidence Handover Package)"
+            className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Short description (optional)"
+            className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        {progress !== null && (
+          <div className="space-y-1">
+            <div className="h-2 bg-slate-700 rounded-full overflow-hidden"><div className="h-full bg-indigo-500 transition-all" style={{ width: `${progress}%` }} /></div>
+            <p className="text-xs text-slate-400">Uploading… {progress}%</p>
+          </div>
+        )}
+        <button onClick={upload} disabled={!file || progress !== null}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-sm font-semibold">
+          <Upload className="w-4 h-4" /> {file ? `Upload ${file.name} (${fmtBytes(file.size)})` : 'Choose a file first'}
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        {loading ? <p className="text-xs text-slate-500">Loading…</p>
+          : files.length === 0 ? <p className="text-xs text-slate-500">No files uploaded yet.</p>
+          : files.map(f => (
+            <div key={f.fileId} className="flex items-center gap-3 p-3 rounded-xl bg-slate-900/60 border border-slate-700/50">
+              <FolderOpen className="w-5 h-5 text-indigo-300 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-100 truncate">{f.label}</p>
+                <p className="text-xs text-slate-500 truncate">{f.fileName} · {fmtBytes(f.size)} · uploaded {new Date(f.uploadedAt).toLocaleString()}</p>
+              </div>
+              <a href={`/api/student/final-project/file?courseId=${course}&fileId=${f.fileId}`} className="p-2 text-slate-400 hover:text-slate-100" title="Download"><Download className="w-4 h-4" /></a>
+              <button onClick={() => remove(f)} className="p-2 text-slate-500 hover:text-red-400" title="Remove"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminFinalProject({ course: initialCourse }: { course: string }) {
-  type SubView = 'import' | 'groups' | 'grading' | 'schedule';
+  type SubView = 'import' | 'groups' | 'grading' | 'schedule' | 'files';
   const [subView, setSubView] = useState<SubView>('import');
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -1077,6 +1191,7 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
     { id: 'groups',  label: 'Groups',             icon: Users },
     { id: 'grading', label: 'Grading',            icon: GraduationCap },
     { id: 'schedule', label: 'Presentation Schedule', icon: CalendarClock },
+    { id: 'files',    label: 'Project Files',         icon: FolderOpen },
   ];
 
   // Fetch available projects whenever course changes
@@ -1199,7 +1314,7 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
           </div>
 
           {/* Groups/Grading require a project to be selected */}
-          {(subView === 'groups' || subView === 'grading' || subView === 'schedule') && !selectedProject && (
+          {(subView === 'groups' || subView === 'grading' || subView === 'schedule' || subView === 'files') && !selectedProject && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
               <AlertCircle className="w-4 h-4 shrink-0" />
               Select a Final Project above before managing groups or grading.
@@ -1234,6 +1349,9 @@ export default function AdminFinalProject({ course: initialCourse }: { course: s
           )}
           {subView === 'grading' && selectedProject && (
             <GradingSubview course={selectedCourse} key={`${selectedCourse}-${selectedProject}-${refreshKey}`} />
+          )}
+          {subView === 'files' && selectedProject && (
+            <FilesSubview course={selectedCourse} key={`files-${selectedCourse}-${selectedProject}-${refreshKey}`} />
           )}
           {subView === 'schedule' && selectedProject && (
             <ScheduleSubview course={selectedCourse} key={`${selectedCourse}-${selectedProject}-${refreshKey}`} />

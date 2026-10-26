@@ -1,4 +1,5 @@
 // Entry point — registers all Azure Functions
+import './lib/archive'; // read-only guard for archived courses (must load first)
 import './functions/auth-login';
 import './functions/auth-activate';
 import './functions/auth-me';
@@ -97,3 +98,4 @@ import './functions/instructor-upload-topology-direct';
 import './functions/final-project-presentation-slots';
 import './functions/attendance';
 import './functions/live-questions';
+import './functions/final-project-files';

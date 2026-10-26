@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Briefcase, RefreshCw, Users, BookOpen, FileText, Network,
   PresentationIcon, ClipboardList, Shield, Bot, GraduationCap,
-  ChevronDown, ChevronUp, CheckCircle2, Clock3, AlertCircle,
+  ChevronDown, ChevronUp, CheckCircle2, Clock3, AlertCircle, Download, FolderOpen, LayoutList,
 } from 'lucide-react';
 import { useAuthStore } from '../store';
 import PresentationSlotCard from '../components/PresentationSlotCard';
@@ -15,7 +15,15 @@ interface ContentSection {
   visibility: string;
   body?: string;
   items?: string[];
+  /** Custom-tab layout only: which tab this section belongs to */
+  tab?: string;
+  ordered?: boolean;
+  table?: { columns: string[]; rows: string[][] };
+  callout?: string;
 }
+
+interface CustomTab { key: string; label: string; }
+interface Attachment { fileId: string; label: string; fileName: string; size: number; description: string; }
 
 interface RubricCriterion {
   key: string;
@@ -24,6 +32,8 @@ interface RubricCriterion {
   description?: string;
   fullCredit?: string;
   performanceBands?: { label: string; description: string; points?: number }[];
+  group?: string;
+  scope?: '' | 'shared' | 'individual';
 }
 
 interface Group {
@@ -50,6 +60,8 @@ interface ProjectData {
   studentContent?: ContentSection[];
   rubric?: { totalPoints: number; criteria: RubricCriterion[] };
   groupRules?: { minimumStudents: number; maximumStudents: number };
+  tabs?: CustomTab[];
+  attachments?: Attachment[];
   group?: Group | null;
   evaluation?: Evaluation | null;
 }
@@ -88,17 +100,62 @@ function SectionCard({ title, children }: { title: string; children: React.React
 
 // ── Render content section from imported JSON ──────────────────────────────────
 function ContentBlock({ section }: { section: ContentSection }) {
+  const ListTag = section.ordered ? 'ol' : 'ul';
   return (
     <div className="space-y-2">
-      {section.body && <p className="text-sm text-slate-300 leading-relaxed">{section.body}</p>}
+      {section.body && section.body.split(/\n\s*\n/).map((para, i) => (
+        <p key={i} className="text-sm text-slate-300 leading-relaxed">{para}</p>
+      ))}
       {section.items && section.items.length > 0 && (
-        <ul className="list-disc list-outside pl-5 space-y-1">
+        <ListTag className={`${section.ordered ? 'list-decimal' : 'list-disc'} list-outside pl-5 space-y-1`}>
           {section.items.map((item, i) => (
             <li key={i} className="text-sm text-slate-300 leading-relaxed">{item}</li>
           ))}
-        </ul>
+        </ListTag>
+      )}
+      {section.table && section.table.rows.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border border-slate-700/50">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-900/60">
+              <tr>{section.table.columns.map((c, i) => <th key={i} className="text-left font-semibold text-slate-300 px-3 py-2">{c}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-slate-700/40">
+              {section.table.rows.map((r, i) => (
+                <tr key={i}>{r.map((cell, j) => <td key={j} className="px-3 py-2 text-slate-300 align-top">{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {section.callout && (
+        <div className="flex items-start gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2.5">
+          <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" /><span>{section.callout}</span>
+        </div>
       )}
     </div>
+  );
+}
+
+const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
+
+function FilesCard({ files, courseId }: { files: Attachment[]; courseId: string }) {
+  if (files.length === 0) return null;
+  return (
+    <SectionCard title="Project Files">
+      <div className="space-y-2">
+        {files.map(f => (
+          <a key={f.fileId} href={`/api/student/final-project/file?courseId=${encodeURIComponent(courseId)}&fileId=${encodeURIComponent(f.fileId)}`}
+            className="flex items-center gap-3 p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 hover:border-indigo-500/50 transition-colors">
+            <div className="w-9 h-9 rounded-lg bg-indigo-500/15 flex items-center justify-center shrink-0"><FolderOpen className="w-4 h-4 text-indigo-300" /></div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-100 truncate">{f.label}</p>
+              <p className="text-xs text-slate-500 truncate">{f.fileName} · {fmtSize(f.size)}{f.description ? ` · ${f.description}` : ''}</p>
+            </div>
+            <Download className="w-4 h-4 text-indigo-300 shrink-0" />
+          </a>
+        ))}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -191,7 +248,21 @@ export default function FinalProjectPage() {
     { id: 'grade',         label: 'Grade & Feedback',      icon: GraduationCap },
   ];
 
-  const tabs = [...FIXED_TABS, ...ADDITIONAL_TABS];
+  // Custom per-course layout (CYBR 4310, ITSY 1371…) when the imported template declares tabs.
+  // Templates without tabs (ITSY 2301) keep the original fixed layout below, unchanged.
+  const customTabs = data.tabs ?? [];
+  const isCustom = customTabs.length > 0;
+  const attachments = data.attachments ?? [];
+  const tabs = isCustom
+    ? [
+        ...FIXED_TABS,
+        ...customTabs.map(t => ({ id: `c:${t.key}`, label: t.label, icon: LayoutList })),
+        ...(attachments.length > 0 ? [{ id: 'files', label: 'Project Files', icon: FolderOpen }] : []),
+        { id: 'rubric', label: 'Rubric', icon: Shield },
+        { id: 'grade',  label: 'Grade & Feedback', icon: GraduationCap },
+      ]
+    : [...FIXED_TABS, ...ADDITIONAL_TABS];
+  const sectionsForTab = (tabKey: string) => (data.studentContent ?? []).filter(s => s.tab === tabKey);
 
   // Group student content sections by tab
   const contentByTab: Record<string, ContentSection[]> = {
@@ -294,6 +365,7 @@ export default function FinalProjectPage() {
                 </dl>
               </SectionCard>
             )}
+            {isCustom && <FilesCard files={attachments} courseId={courseId} />}
             {/* Overview content section */}
             {(data.studentContent ?? []).filter(s => s.key === 'overview').map(s => (
               <SectionCard key={s.key} title={s.title}>
@@ -325,6 +397,25 @@ export default function FinalProjectPage() {
                 <p className="text-xs text-slate-500">All project content is available below while you wait.</p>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Custom tabs (per-course layout) */}
+        {isCustom && activeTab.startsWith('c:') && (
+          <div className="space-y-4">
+            {sectionsForTab(activeTab.slice(2)).length === 0
+              ? <p className="text-sm text-slate-400">No content in this section yet.</p>
+              : sectionsForTab(activeTab.slice(2)).map(s => (
+                <SectionCard key={s.key} title={s.title}>
+                  <ContentBlock section={s} />
+                </SectionCard>
+              ))}
+          </div>
+        )}
+
+        {isCustom && activeTab === 'files' && (
+          <div className="space-y-4">
+            <FilesCard files={attachments} courseId={courseId} />
           </div>
         )}
 
@@ -407,10 +498,20 @@ export default function FinalProjectPage() {
                 {data.rubric?.totalPoints ?? 100} points total
               </span>
             </div>
-            {(data.rubric?.criteria ?? []).map(c => (
-              <div key={c.key} className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-2">
+            {(data.rubric?.criteria ?? []).map((c, idx, all) => (
+              <div key={c.key} className="space-y-2">
+              {c.group && c.group !== all[idx - 1]?.group && (
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-2">
+                  {c.group} · {all.filter(x => x.group === c.group).reduce((s, x) => s + x.points, 0)} pts
+                </h3>
+              )}
+              <div className="rounded-xl bg-slate-800/60 border border-slate-700/40 p-4 space-y-2">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="text-sm font-semibold text-slate-200">{c.name}</span>
+                  <span className="text-sm font-semibold text-slate-200 flex items-center gap-2 flex-wrap">
+                    {c.name}
+                    {c.scope === 'individual' && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Individual score</span>}
+                    {c.scope === 'shared' && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">Team score</span>}
+                  </span>
                   <span className="text-xs font-bold text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20 shrink-0">
                     {c.points} pts
                   </span>
@@ -436,6 +537,12 @@ export default function FinalProjectPage() {
                   </div>
                 )}
               </div>
+              </div>
+            ))}
+            {isCustom && sectionsForTab('rubric').map(s => (
+              <SectionCard key={s.key} title={s.title}>
+                <ContentBlock section={s} />
+              </SectionCard>
             ))}
           </div>
         )}

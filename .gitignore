@@ -60,3 +60,6 @@ desktop.ini
 # API build artifacts
 api/node_modules
 api/dist
+
+# Final project import files + evidence packages (private course material)
+final-projects/

@@ -1,7 +1,10 @@
 import { useAuthStore } from '../store';
 import { cn } from '../lib';
 import { MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_OS, MOCK_SECTION_TEST } from '../mock-data';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid, Lock } from 'lucide-react';
+
+/** Ended courses — read-only on the server (keep in sync with api/src/lib/archive.ts). */
+export const ARCHIVED_COURSE_IDS = ['sec-ns1-f26'];
 
 const SECTIONS = [MOCK_SECTION, MOCK_SECTION_NS, MOCK_SECTION_OS, MOCK_SECTION_TEST];
 
@@ -48,11 +51,17 @@ export default function InstructorCourseTabs() {
               !isActive && 'bg-slate-800/50 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600',
             )}
           >
+            {ARCHIVED_COURSE_IDS.includes(s.sectionId) && <Lock className="inline w-3 h-3 mr-1 -mt-0.5" aria-label="Archived" />}
             {s.courseCode}
             <span className="hidden sm:inline ml-1.5 font-normal opacity-70">— {s.title}</span>
           </button>
         );
       })}
+      {ARCHIVED_COURSE_IDS.includes(instructorView) && (
+        <span className="w-full sm:w-auto sm:ml-auto flex items-center gap-1.5 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-1.5">
+          <Lock className="w-3.5 h-3.5" /> Archived — read only. Viewing, exports and deletions still work; changes are blocked.
+        </span>
+      )}
     </div>
   );
 }

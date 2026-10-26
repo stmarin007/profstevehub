@@ -48,8 +48,16 @@ app.http('instructor-final-project-import-commit', {
         action = 'updated';
       } catch { /* first import */ }
 
+      // Preserve uploaded project files across re-imports
+      let existingAttachmentsJson = '[]';
+      try {
+        const prev = await finalProjectConfigsTable().getEntity<any>(courseId, template.key);
+        existingAttachmentsJson = prev.attachmentsJson ?? '[]';
+      } catch { /* none */ }
+
       // Upsert course-scoped config (preserves FinalProjectGroups and FinalProjectEvaluations)
       await finalProjectConfigsTable().upsertEntity({
+        attachmentsJson: existingAttachmentsJson,
         partitionKey: courseId,
         rowKey: template.key,
         courseId,
@@ -76,6 +84,8 @@ app.http('instructor-final-project-import-commit', {
         studentContentJson: JSON.stringify(template.studentContent ?? []),
         rubricJson: JSON.stringify(template.rubric ?? {}),
         groupRulesJson: JSON.stringify(template.groupRules ?? {}),
+        // Optional custom tabs (per-course layout). Empty → legacy fixed layout.
+        tabsJson: JSON.stringify(Array.isArray(template.tabs) ? template.tabs : []),
         instructorOnlyJson: JSON.stringify(template.instructorOnly ?? {}),
         importKey,
         schemaVersion: String(templateJson.schemaVersion ?? ''),

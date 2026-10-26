@@ -67,6 +67,17 @@ app.http('instructor-final-project-import-validate', {
         }
       }
 
+      // Optional custom tabs: every section's "tab" must point at a declared tab
+      if (Array.isArray(template.tabs) && template.tabs.length > 0) {
+        const tabKeys = new Set((template.tabs as any[]).map((t: any) => t?.key));
+        const builtIn = new Set(['overview', 'rubric']);
+        for (const s of (template.studentContent ?? []) as any[]) {
+          const t = s?.tab ?? (s?.key === 'overview' ? 'overview' : undefined);
+          if (!t) warnings.push(`Section '${s?.key ?? '?'}' has no "tab" and will not be shown`);
+          else if (!tabKeys.has(t) && !builtIn.has(t)) errors.push(`Section '${s?.key ?? '?'}' points to unknown tab '${t}'`);
+        }
+      }
+
       if (errors.length > 0) return { status: 400, jsonBody: { valid: false, errors, warnings } };
 
       const preview = {
@@ -80,6 +91,7 @@ app.http('instructor-final-project-import-validate', {
         criteriaCount: (rubric.criteria as any[]).length,
         criteria: (rubric.criteria as any[]).map((c: any) => ({ name: c.name, points: c.points })),
         contentSections: ((template.studentContent ?? []) as any[]).map((s: any) => s.title ?? s.key),
+        tabs: Array.isArray(template.tabs) ? (template.tabs as any[]).map((t: any) => t.label ?? t.key) : [],
         groupRules: template.groupRules ?? {},
         submissionLocation: template.submissionLocation ?? 'Canvas',
       };

@@ -101,6 +101,8 @@ app.http('student-final-project', {
           description: c.description ?? '',
           fullCredit: c.fullCredit ?? '',
           performanceBands: c.performanceBands ?? [],
+          group: c.group ?? '',
+          scope: c.scope ?? '',
         })),
       };
 
@@ -117,6 +119,15 @@ app.http('student-final-project', {
           studentContent: JSON.parse((template as any).studentContentJson ?? '[]'),
           rubric: rubricForStudent,
           groupRules: JSON.parse((template as any).groupRulesJson ?? '{}'),
+          tabs: JSON.parse((template as any).tabsJson ?? '[]'),
+          // Project files: metadata only — downloads go through /api/student/final-project/file
+          attachments: (() => {
+            try {
+              return (JSON.parse((config as any)?.attachmentsJson ?? '[]') as any[]).map(a => ({
+                fileId: a.fileId, label: a.label, fileName: a.fileName, size: a.size, description: a.description ?? '',
+              }));
+            } catch { return []; }
+          })(),
           // instructorOnly is NEVER included here
           group: myGroup ? {
             groupId: myGroup.rowKey,
