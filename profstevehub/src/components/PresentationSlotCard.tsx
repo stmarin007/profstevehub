@@ -6,13 +6,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, AlertCircle, Lock, RefreshCw, Users } from 'lucide-react';
 
-interface Slot { slotId: string; label: string; endLabel: string; taken: boolean; mine: boolean; }
+interface Slot { slotId: string; label: string; endLabel: string; day?: string; taken: boolean; mine: boolean; }
 interface SlotsData {
   enabled: boolean;
   dateLabel?: string;
   durationMinutes?: number;
   group?: { groupId: string; name: string } | null;
-  mySlot?: { slotId: string; label: string; endLabel: string; claimedByName: string; claimedAt: string; assignedByInstructor: boolean } | null;
+  mySlot?: { slotId: string; label: string; endLabel: string; day?: string; claimedByName: string; claimedAt: string; assignedByInstructor: boolean } | null;
   slots?: Slot[];
 }
 
@@ -113,6 +113,7 @@ export default function PresentationSlotCard({ courseId }: { courseId: string })
           <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wide">
             <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Slot reserved
           </div>
+          {data.mySlot.day && <p className="text-sm font-semibold text-emerald-200">{data.mySlot.day}</p>}
           <p className="text-2xl font-bold text-slate-100 font-mono">
             {data.mySlot.label} <span className="text-slate-500 text-lg">–</span> {data.mySlot.endLabel}
           </p>
@@ -159,6 +160,7 @@ export default function PresentationSlotCard({ courseId }: { courseId: string })
                         : 'border-slate-600/60 bg-slate-900/40 hover:border-indigo-400/60 hover:bg-slate-800'
                   }`}
                 >
+                  {s.day && <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">{s.day}</span>}
                   <span className={`block text-sm font-semibold font-mono ${s.taken ? 'text-slate-500 line-through' : 'text-slate-100'}`}>
                     {s.label}
                   </span>
@@ -173,7 +175,7 @@ export default function PresentationSlotCard({ courseId }: { courseId: string })
           {selectedSlot && (
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-slate-900/60 border border-indigo-500/30">
               <p className="text-sm text-slate-200 flex-1">
-                Reserve <strong className="font-mono">{selectedSlot.label} – {selectedSlot.endLabel}</strong> for{' '}
+                Reserve <strong className="font-mono">{selectedSlot.day ? `${selectedSlot.day} · ` : ''}{selectedSlot.label} – {selectedSlot.endLabel}</strong> for{' '}
                 <strong>{data.group.name}</strong>?
               </p>
               <div className="flex gap-2">

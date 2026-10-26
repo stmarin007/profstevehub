@@ -869,7 +869,7 @@ function GradingSubview({ course }: { course: string }) {
 // 4. Presentation Schedule subview (additive)
 // ─────────────────────────────────────────────────────────────────────────────
 interface AdminSlot {
-  slotId: string; label: string; endLabel: string; taken: boolean;
+  slotId: string; label: string; endLabel: string; day?: string; taken: boolean;
   groupId: string | null; groupName: string | null;
   claimedByName: string | null; claimedByEmail: string | null; claimedAt: string | null;
   assignedByInstructor: boolean;
@@ -997,6 +997,7 @@ function ScheduleSubview({ course }: { course: string }) {
             )}
           >
             <div className="sm:w-36 shrink-0">
+              {s.day && <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-300">{s.day}</p>}
               <p className="text-sm font-bold font-mono text-slate-100">{s.label}</p>
               <p className="text-[11px] text-slate-500">until {s.endLabel}</p>
             </div>

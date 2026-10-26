@@ -25,7 +25,7 @@ import { getSessionUser } from '../lib/auth';
 
 // ── Schedule configuration ────────────────────────────────────────────────────
 // Only courses listed here have presentation booking. Others return { enabled: false }.
-interface SlotDef { slotId: string; label: string; endLabel: string; }
+interface SlotDef { slotId: string; label: string; endLabel: string; day?: string; }
 interface Schedule { dateLabel: string; durationMinutes: number; slots: SlotDef[]; }
 
 function fmt(totalMinutes: number): string {
@@ -35,22 +35,37 @@ function fmt(totalMinutes: number): string {
   return `${h12}:${String(m).padStart(2, '0')} ${h24 >= 12 ? 'PM' : 'AM'}`;
 }
 
-function buildSchedule(dateLabel: string, startMinutes: number, duration: number, count: number): Schedule {
+function buildSchedule(dateLabel: string, startMinutes: number, duration: number, count: number, day?: string, firstIndex = 1): Schedule {
   const slots: SlotDef[] = [];
   for (let i = 0; i < count; i++) {
     const start = startMinutes + i * duration;
     slots.push({
-      slotId: `slot-${String(i + 1).padStart(2, '0')}`,
+      slotId: `slot-${String(firstIndex + i).padStart(2, '0')}`,
       label: fmt(start),
       endLabel: fmt(start + duration),
+      ...(day ? { day } : {}),
     });
   }
+  return { dateLabel, durationMinutes: duration, slots };
+}
+
+/** Multi-day schedule: each day keeps its own label; slot IDs continue across days. */
+function buildMultiDay(dateLabel: string, duration: number, days: { day: string; startMinutes: number; count: number }[]): Schedule {
+  const slots: SlotDef[] = [];
+  for (const d of days) slots.push(...buildSchedule(dateLabel, d.startMinutes, duration, d.count, d.day, slots.length + 1).slots);
   return { dateLabel, durationMinutes: duration, slots };
 }
 
 const SCHEDULES: Record<string, Schedule> = {
   // ITSY 2301 — Thursday Oct 15, 6:00 PM → 8:40 PM (last slot), 20 min each = 9 slots
   'sec-ns1-f26': buildSchedule('Thursday, October 15, 2026', 18 * 60, 20, 9),
+  // CYBR 4310 — Saturday Dec 12, 30 min each: 1:00, 1:30, 2:00, 2:30 PM (4 groups)
+  'sec-cy1-f26': buildSchedule('Saturday, December 12, 2026', 13 * 60, 30, 4),
+  // ITSY 1371 — Tue Dec 8 + Thu Dec 10, 30 min each from 6:00 PM (6:00 … 8:30 PM) on both days
+  'sec-os1-f26': buildMultiDay('Tuesday, December 8 & Thursday, December 10, 2026 · IT306', 30, [
+    { day: 'Tue, Dec 8',  startMinutes: 18 * 60, count: 6 },
+    { day: 'Thu, Dec 10', startMinutes: 18 * 60, count: 6 },
+  ]),
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -149,14 +164,14 @@ app.http('student-final-project-slots-get', {
         const mine = !!(row && group && row.groupId === group.rowKey);
         if (mine) {
           mySlot = {
-            slotId: s.slotId, label: s.label, endLabel: s.endLabel,
+            slotId: s.slotId, label: s.label, endLabel: s.endLabel, day: s.day ?? '',
             claimedByName: row.claimedByName ?? '',
             claimedAt: row.claimedAt ?? '',
             assignedByInstructor: row.assignedByInstructor === true,
           };
         }
         // Other groups' identities are NOT exposed to students — only "taken"
-        return { slotId: s.slotId, label: s.label, endLabel: s.endLabel, taken: !!row, mine };
+        return { slotId: s.slotId, label: s.label, endLabel: s.endLabel, day: s.day ?? '', taken: !!row, mine };
       });
 
       return {
@@ -235,7 +250,7 @@ app.http('instructor-final-project-slots-get', {
       const slots = schedule.slots.map(s => {
         const row = slotRows.get(s.slotId);
         return {
-          slotId: s.slotId, label: s.label, endLabel: s.endLabel,
+          slotId: s.slotId, label: s.label, endLabel: s.endLabel, day: s.day ?? '',
           taken: !!row,
           groupId: row?.groupId ?? null,
           groupName: row?.groupName ?? null,
