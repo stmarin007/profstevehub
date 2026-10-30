@@ -63,3 +63,6 @@ api/dist
 
 # Final project import files + evidence packages (private course material)
 final-projects/
+
+# Lab pod import files (contain lab credentials — private)
+lab-pods/

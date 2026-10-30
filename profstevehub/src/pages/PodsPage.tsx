@@ -14,9 +14,11 @@ interface Network {
   zone: string; subnet: string; gateway?: string; shared?: boolean;
   dhcp?: { start: string; end: string; router: string; dns: string[]; domain: string; };
 }
+interface SystemService { label: string; value: string; kind?: 'url' | 'command' | 'onion' | 'text'; note?: string; }
 interface SharedSystem {
   key: string; displayName: string; type: string;
   address: string; zone: string; credentials: Credentials;
+  services?: SystemService[]; description?: string;
 }
 interface FtdvInterface { id: string; role: string; address: string | null; prefix: number | null; }
 
@@ -34,6 +36,10 @@ interface Assignment {
   sharedSystems: SharedSystem[];
   ftdvInterfaces: FtdvInterface[];
   ftdvVpn: { publicHost: string; publicPort: number } | null;
+  /** Optional template notes (e.g. team collaboration rules) */
+  studentNotes?: string[];
+  /** Optional: username prefilled in the .rdp file */
+  rdpUsername?: string;
 }
 
 type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout';
@@ -54,6 +60,12 @@ const ROLE_COLORS: Record<string, string> = {
   'dmz-server-manager':         'bg-purple-500/20 text-purple-300 border-purple-500/40',
   'user-connectivity-tester-1': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
   'user-connectivity-tester-2': 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+  // ITSY 1371 OSINT roles
+  'investigation-lead':   'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+  'collection-analyst':   'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  'verification-analyst': 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+  'connections-analyst':  'bg-purple-500/20 text-purple-300 border-purple-500/40',
+  'reporting-analyst':    'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
 };
 
 // ─── Small helpers ─────────────────────────────────────────────────────────────
@@ -527,7 +539,7 @@ function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: stri
   h1('Student Information');
   body(`Name: ${studentName}`);
   body(`Course: ${courseCode} — ${courseTitle}`);
-  body(`Pod: ${a.podName}   Domain: ${a.domain}`);
+  body(a.domain ? `Pod: ${a.podName}   Domain: ${a.domain}` : `Pod: ${a.podName}`);
   body(`Role: ${a.roleName}`);
   body(`Assigned VM: ${a.vmDisplayName}`);
   gap();
@@ -548,9 +560,14 @@ function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: stri
 
   checkPage(); h1('Shared Systems');
   a.sharedSystems.forEach(sys => {
+    checkPage();
     h2(sys.displayName);
-    body(`Zone: ${sys.zone}   IP: ${sys.address}`);
-    body(`Username: ${sys.credentials.username}   Password: ${sys.credentials.password}`);
+    body(sys.zone ? `Zone: ${sys.zone}   IP: ${sys.address}` : `IP: ${sys.address}`);
+    if (sys.credentials) body(`Username: ${sys.credentials.username}   Password: ${sys.credentials.password}`);
+    (sys.services ?? []).forEach(svc => {
+      const line = `${svc.label}: ${svc.value || 'Pending'}`;
+      (doc.splitTextToSize(line, W - 3) as string[]).forEach(l => { checkPage(); body(l, 3); });
+    });
     gap(2);
   });
 
@@ -558,16 +575,23 @@ function generateHandoutPdf(a: Assignment, courseCode: string, courseTitle: stri
   autoTable(doc, {
     startY: y,
     margin: { left: margin, right: margin },
-    head: [['Zone', 'Subnet', 'Gateway', 'DHCP Range', 'DNS / Domain']],
-    body: a.networks
-      .filter(n => !n.shared)
-      .map(n => [
-        n.zone,
-        n.subnet,
-        n.gateway ?? '—',
-        n.dhcp ? `${n.dhcp.start} – ${n.dhcp.end}` : '—',
-        n.dhcp ? `${n.dhcp.dns[0] ?? '—'} / ${n.dhcp.domain}` : '—',
-      ]),
+    ...(a.networks.some(n => !n.shared && n.dhcp)
+      ? {
+          head: [['Zone', 'Subnet', 'Gateway', 'DHCP Range', 'DNS / Domain']],
+          body: a.networks
+            .filter(n => !n.shared)
+            .map(n => [
+              n.zone,
+              n.subnet,
+              n.gateway ?? '—',
+              n.dhcp ? `${n.dhcp.start} – ${n.dhcp.end}` : '—',
+              n.dhcp ? `${n.dhcp.dns[0] ?? '—'} / ${n.dhcp.domain}` : '—',
+            ]),
+        }
+      : {
+          head: [['Network', 'Subnet', 'Gateway']],
+          body: a.networks.filter(n => !n.shared).map(n => [n.zone, n.subnet, n.gateway ?? '—']),
+        }),
     styles: { fontSize: 9, cellPadding: 2 },
     headStyles: { fillColor: [30, 58, 138], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
@@ -654,7 +678,7 @@ function OverviewTab({ a, courseCode, courseId }: { a: Assignment; courseCode: s
                 {a.podStatus}
               </span>
             </div>
-            <p className="text-sm text-slate-400">{courseCode} · {a.domain}</p>
+            <p className="text-sm text-slate-400">{courseCode}{a.domain ? ` · ${a.domain}` : ''}</p>
           </div>
           <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${roleCls}`}>
             {a.roleName}
@@ -713,7 +737,7 @@ function OverviewTab({ a, courseCode, courseId }: { a: Assignment; courseCode: s
 
 function MyVmTab({ a }: { a: Assignment }) {
   const rdpAddr = `${a.rdpHost}:${a.rdpPort}`;
-  const rdpContent = `full address:s:${a.rdpHost}:${a.rdpPort}\nprompt for credentials:i:1\n`;
+  const rdpContent = `full address:s:${a.rdpHost}:${a.rdpPort}\n${a.rdpUsername ? `username:s:${a.rdpUsername}\n` : ''}prompt for credentials:i:1\n`;
 
   const handleRdpDownload = () => {
     const blob = new Blob([rdpContent], { type: 'text/plain' });
@@ -1081,6 +1105,18 @@ function MyRoleTab({ a, courseId }: { a: Assignment; courseId: string }) {
         </p>
       </div>
 
+      {(a.studentNotes ?? []).length > 0 && (
+        <SectionCard title="How Your Team Works">
+          <ul className="space-y-2">
+            {(a.studentNotes ?? []).map((n, i) => (
+              <li key={i} className="flex gap-2 text-sm text-slate-300 leading-relaxed">
+                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />{n}
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+
       {/* Firewall Manager: FTDv Setup appears directly below role info.
           Canonical role key is 'firewall-manager'; display name is 'Firewall Manager'. */}
       {a.roleKey === 'firewall-manager' && <FtdvSetupTab a={a} courseId={courseId} />}
@@ -1182,6 +1218,24 @@ function SharedSystemsTab({ a }: { a: Assignment }) {
             <div className="flex justify-between py-1.5 border-b border-slate-700/30"><span className="text-xs text-slate-400">IP Address</span><code className="text-sm font-mono text-cyan-300">{sys.address}</code></div>
             {sys.zone && <div className="flex justify-between py-1.5"><span className="text-xs text-slate-400">Zone</span><span className="text-sm text-slate-200">{sys.zone}</span></div>}
           </div>
+          {sys.description && <p className="text-xs text-slate-400 mb-4 leading-relaxed">{sys.description}</p>}
+          {(sys.services ?? []).length > 0 && (
+            <div className="space-y-2 mb-4">
+              <h4 className="text-xs font-medium text-slate-400">Access</h4>
+              {(sys.services ?? []).map((svc, i) => (
+                <div key={i} className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-300">{svc.label}</span>
+                    {svc.value && <CopyBtn value={svc.value} label={`Copy ${svc.label}`} />}
+                  </div>
+                  {svc.value
+                    ? <code className={`block mt-1 text-sm font-mono break-all ${svc.kind === 'onion' ? 'text-purple-300' : 'text-cyan-300'}`}>{svc.value}</code>
+                    : <p className="mt-1 text-xs text-amber-300">Pending — your instructor will share it.</p>}
+                  {svc.note && <p className="mt-1 text-[11px] text-slate-500">{svc.note}</p>}
+                </div>
+              ))}
+            </div>
+          )}
           {sys.credentials && (
             <>
               <h4 className="text-xs font-medium text-slate-400 mb-2">Credentials</h4>
@@ -1237,13 +1291,15 @@ function NetworkDetailsTab({ a }: { a: Assignment }) {
           </div>
         </SectionCard>
       ))}
-      <SectionCard title="Pod Domain">
-        <div className="flex items-center gap-3">
-          <Globe className="w-5 h-5 text-slate-400" />
-          <code className="text-lg font-mono text-cyan-300">{a.domain}</code>
-          <CopyBtn value={a.domain} />
-        </div>
-      </SectionCard>
+      {a.domain && (
+        <SectionCard title="Pod Domain">
+          <div className="flex items-center gap-3">
+            <Globe className="w-5 h-5 text-slate-400" />
+            <code className="text-lg font-mono text-cyan-300">{a.domain}</code>
+            <CopyBtn value={a.domain} />
+          </div>
+        </SectionCard>
+      )}
     </div>
   );
 }
@@ -1293,7 +1349,17 @@ function HandoutTab({ a, activeSection, user }: { a: Assignment; activeSection: 
         </p>
         <div className="text-xs text-slate-500 space-y-1 mb-5">
           <p className="font-medium text-slate-400 mb-2">Includes:</p>
-          {['Your name, course, and pod', 'Assigned VM and RDP connection details', 'Your credentials (username & password)', 'Your role and responsibilities', 'Shared systems (Windows Server, Ubuntu DMZ)', 'Network addressing and DHCP details', 'Firewall interface gateways', 'Group roster', 'Lab boundary statement'].map(item => (
+          {[
+            'Your name, course, and pod',
+            'Assigned VM and RDP connection details',
+            'Your credentials (username & password)',
+            'Your role and responsibilities',
+            ...(a.sharedSystems.length > 0 ? [`Shared systems (${a.sharedSystems.map(s => s.displayName).join(', ')})`] : []),
+            a.networks.some(n => n.dhcp) ? 'Network addressing and DHCP details' : 'Network addressing',
+            ...(a.ftdvInterfaces.length > 0 ? ['Firewall interface gateways'] : []),
+            'Group roster',
+            'Lab boundary statement',
+          ].map(item => (
             <p key={item} className="flex items-center gap-2"><Check className="w-3 h-3 text-emerald-400" />{item}</p>
           ))}
         </div>

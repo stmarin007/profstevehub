@@ -40,6 +40,14 @@ app.http('instructor-labs-import-commit', {
       const template = templateJson.template;
       const pods: any[] = template.pods ?? [];
 
+      // Guard: a template key already owned by ANOTHER course must never be overwritten
+      try {
+        const existingTpl = await labTemplatesTable().getEntity<any>('templates', template.key);
+        if (existingTpl?.courseId && existingTpl.courseId !== courseId) {
+          return { status: 409, jsonBody: { error: `Template key '${template.key}' already belongs to another course (${existingTpl.courseId}). Use a unique template.key for this course.` } };
+        }
+      } catch { /* new template key — fine */ }
+
       // Write LabTemplates entity (upsert — supports re-import)
       await labTemplatesTable().upsertEntity({
         partitionKey: 'templates',
@@ -52,6 +60,10 @@ app.http('instructor-labs-import-commit', {
         rolesJson: JSON.stringify(template.roles ?? []),
         credentialProfilesJson: JSON.stringify(template.credentialProfiles ?? {}),
         assignmentRulesJson: JSON.stringify(template.assignmentRules ?? {}),
+        // Optional student-facing notes (e.g. team collaboration rules) shown on My Role
+        studentNotesJson: JSON.stringify(Array.isArray(template.studentNotes) ? template.studentNotes : []),
+        // Optional: prefill the jump VM username in downloaded .rdp files
+        rdpPrefillUsername: String(template.rdpPrefillUsername === true),
         importedAt: new Date().toISOString(),
       }, 'Replace');
 

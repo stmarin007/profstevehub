@@ -107,6 +107,9 @@ app.http('student-lab-assignment', {
             address: d.address ?? '',
             zone: d.zone ?? '',
             credentials: creds,
+            // Optional per-system services (website URL, SSH command, onion address…)
+            services: Array.isArray(d.services) ? d.services : [],
+            description: d.description ?? '',
           });
         }
       }
@@ -181,6 +184,8 @@ app.http('student-lab-assignment', {
             sharedSystems,
             ftdvInterfaces,
             ftdvVpn,
+            studentNotes: (() => { try { return JSON.parse((template as any).studentNotesJson ?? '[]'); } catch { return []; } })(),
+            rdpUsername: (template as any).rdpPrefillUsername === 'true' ? (credentials?.username ?? '') : '',
           },
         },
       };

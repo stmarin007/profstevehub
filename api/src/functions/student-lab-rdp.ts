@@ -30,8 +30,9 @@ app.http('student-lab-rdp', {
       if (!assignment) return { status: 404, jsonBody: { error: 'No assignment found' } };
 
       // Get template (to validate templateKey exists)
+      let template: any;
       try {
-        await labTemplatesTable().getEntity('templates', assignment.templateKey as string);
+        template = await labTemplatesTable().getEntity('templates', assignment.templateKey as string);
       } catch {
         return { status: 404, jsonBody: { error: 'Template not found' } };
       }
@@ -66,8 +67,18 @@ app.http('student-lab-rdp', {
         return { status: 404, jsonBody: { error: 'No RDP host configured for this device' } };
       }
 
+      // Optional username prefill (template opt-in) — password is still typed by the student
+      let prefillUser = '';
+      if (template?.rdpPrefillUsername === 'true') {
+        try {
+          const profiles = JSON.parse(template.credentialProfilesJson ?? '{}');
+          prefillUser = profiles[assignedDevice.credentialsProfile]?.username ?? '';
+        } catch { /* none */ }
+      }
+
       const rdpContent = [
         `full address:s:${rdpHost}:${rdpPort}`,
+        ...(prefillUser ? [`username:s:${prefillUser}`] : []),
         `prompt for credentials:i:1`,
         `compression:i:1`,
         `session bpp:i:32`,
