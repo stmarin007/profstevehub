@@ -2330,13 +2330,15 @@ function LabPodsTab() {
         fetch(`/api/instructor/labs/assignments-v2?courseId=${course}`, { credentials: 'include' }),
         fetch(`/api/instructor/labs/templates?courseId=${course}`, { credentials: 'include' }),
       ]);
-      if (podsRes.ok) { const d = await podsRes.json(); setPods(d.pods ?? []); }
-      if (studRes.ok) { const d = await studRes.json(); setStudents(d.students ?? []); }
+      // Always replace state for the selected course — a course with no lab template
+      // returns 404 for pods, and must NOT keep showing the previous course's pods.
+      if (podsRes.ok) { const d = await podsRes.json(); setPods(d.pods ?? []); } else setPods([]);
+      if (studRes.ok) { const d = await studRes.json(); setStudents(d.students ?? []); } else setStudents([]);
       if (tplRes.ok) {
         const d = await tplRes.json();
         const tpl = d.templates?.[0] ?? null;
         setTemplate(tpl);
-      }
+      } else setTemplate(null);
     } finally { setLoading(false); }
   }
 
