@@ -10,6 +10,7 @@ import HomePage from './pages/HomePage';
 import SchedulePage from './pages/SchedulePage';
 import LearnPage from './pages/LearnPage';
 import LabsPage from './pages/LabsPage';
+import LabGuidePage from './pages/LabGuidePage';
 import AssignmentsPage from './pages/AssignmentsPage';
 import ResourcesPage from './pages/ResourcesPage';
 import HelpPage from './pages/HelpPage';
@@ -123,6 +124,7 @@ export default function App() {
         <Route path="/schedule"     element={<ProtectedRoute><SchedulePage /></ProtectedRoute>} />
         <Route path="/learn"        element={<ProtectedRoute><LearnPage /></ProtectedRoute>} />
         <Route path="/labs"         element={<ProtectedRoute><LabsPage /></ProtectedRoute>} />
+        <Route path="/labs/guide/:guideId" element={<ProtectedRoute><LabGuidePage /></ProtectedRoute>} />
         <Route path="/assignments"  element={<ProtectedRoute><AssignmentsPage /></ProtectedRoute>} />
         <Route path="/resources"    element={<ProtectedRoute><ResourcesPage /></ProtectedRoute>} />
         <Route path="/extra-points" element={<ProtectedRoute><ExtraPointsPage /></ProtectedRoute>} />

@@ -9,8 +9,9 @@ import AnnouncementEditor from '../components/admin/AnnouncementEditor';
 
 import AdminFinalProject from './AdminFinalProject';
 import AdminAttendance from './AdminAttendance';
+import AdminLabGuides from './AdminLabGuides';
 
-type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments' | 'resources' | 'learn-cards' | 'communications' | 'lab-pods' | 'final-project' | 'attendance';
+type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments' | 'resources' | 'learn-cards' | 'communications' | 'lab-pods' | 'final-project' | 'attendance' | 'lab-guides';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview',        label: 'Overview' },
   { id: 'codes',           label: 'Enrollment Codes' },
@@ -27,6 +28,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'learn-cards',     label: 'Learn Cards' },
   { id: 'communications',  label: 'Communications' },
   { id: 'lab-pods',        label: 'Lab Pods' },
+  { id: 'lab-guides',      label: 'Lab Guides' },
   { id: 'final-project',   label: 'Final Project' },
 ];
 
@@ -3747,6 +3749,7 @@ export default function AdminPage() {
       {activeTab === 'lab-pods'       && <LabPodsTab />}
       {activeTab === 'final-project'   && <AdminFinalProject course={activeCourse} />}
       {activeTab === 'attendance'      && <AdminAttendance />}
+      {activeTab === 'lab-guides'      && <AdminLabGuides />}
     </div>
   );
 }

@@ -99,3 +99,4 @@ import './functions/final-project-presentation-slots';
 import './functions/attendance';
 import './functions/live-questions';
 import './functions/final-project-files';
+import './functions/lab-guides';

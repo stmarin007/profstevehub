@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FlaskConical, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store';
+import LabGuidesList, { LAB_GUIDE_COURSE_IDS } from '../components/LabGuidesList';
 
 interface LabAssignment {
   id: string;
@@ -84,6 +85,9 @@ export default function LabsPage() {
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
+
+      {/* Lab Guides — CYBR 4310 only (additive; renders nothing when there are none) */}
+      {LAB_GUIDE_COURSE_IDS.includes(courseId) && <LabGuidesList courseId={courseId} />}
 
       {/* Content */}
       {loading ? (
