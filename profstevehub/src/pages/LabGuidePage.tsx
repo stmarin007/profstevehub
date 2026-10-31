@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, Circle, ChevronLeft, ChevronRight, RefreshCw, Target, AlertCircle, RotateCcw } from 'lucide-react';
 import { useAuthStore } from '../store';
 import { GUIDE_SCOPE, sanitizeGuideHtml, type GuideSection } from '../lib/labGuide';
 
 /**
- * Lab Guide viewer (ADDITIVE) — CYBR 4310 for now.
+ * Lab Guide viewer (ADDITIVE) — all active courses.
  * One tab per module, the guide's own scoped styling, copy buttons on code blocks,
  * a manual TARGET_IP / KALI_VM_IP helper, and "Mark module complete". No grading.
  */
@@ -46,10 +46,14 @@ function enhanceCodeBlocks(root: HTMLElement) {
 
 export default function LabGuidePage() {
   const { guideId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, activeSection, instructorView } = useAuthStore();
   const isInstructor = user?.role === 'instructor';
-  const courseId = isInstructor ? (instructorView && instructorView !== 'all' ? instructorView : 'sec-cy1-f26') : (activeSection?.sectionId ?? '');
+  // Instructors preview via ?course= (from Admin → Lab Guides); students always use their active course
+  const courseId = isInstructor
+    ? (searchParams.get('course') || (instructorView && instructorView !== 'all' ? instructorView : 'sec-cy1-f26'))
+    : (activeSection?.sectionId ?? '');
 
   const [data, setData] = useState<GuideData | null>(null);
   const [error, setError] = useState('');

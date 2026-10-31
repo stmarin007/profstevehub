@@ -86,7 +86,7 @@ export default function LabsPage() {
         </button>
       </div>
 
-      {/* Lab Guides — CYBR 4310 only (additive; renders nothing when there are none) */}
+      {/* Lab Guides — per course (additive; renders nothing when there are none) */}
       {LAB_GUIDE_COURSE_IDS.includes(courseId) && <LabGuidesList courseId={courseId} />}
 
       {/* Content */}

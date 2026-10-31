@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { BookOpen, ChevronRight, CheckCircle2 } from 'lucide-react';
 
 /** Courses with Lab Guides (keep in sync with api/src/functions/lab-guides.ts). */
-export const LAB_GUIDE_COURSE_IDS = ['sec-cy1-f26'];
+export const LAB_GUIDE_COURSE_IDS = ['sec-cy1-f26', 'sec-os1-f26', 'sec-test-f26']; // NOT ITSY 2301 (archived)
 
 interface GuideCard { guideId: string; title: string; subtitle: string; moduleCount: number; completedCount: number; }
 
-/** Lab Guides cards shown at the top of the Labs page (CYBR 4310 only). Renders nothing if there are none. */
+/** Lab Guides cards shown at the top of the Labs page. Renders nothing if the course has none. */
 export default function LabGuidesList({ courseId }: { courseId: string }) {
   const navigate = useNavigate();
   const [guides, setGuides] = useState<GuideCard[]>([]);

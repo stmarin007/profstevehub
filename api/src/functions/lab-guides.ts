@@ -1,6 +1,6 @@
 /**
  * Lab Guides (ADDITIVE, read-only learning guides — no grading).
- * Enabled only for courses in LAB_GUIDE_COURSES (CYBR 4310 for now).
+ * Enabled for all active courses in LAB_GUIDE_COURSES (archived ITSY 2301 excluded).
  * Completely separate from Assignments and Lab Pods — touches neither.
  *
  * Storage
@@ -29,7 +29,7 @@ import { BlobServiceClient } from '@azure/storage-blob';
 import { ensureTables, getTableClient, studentCoursesTable, usersTable } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 
-export const LAB_GUIDE_COURSES = new Set(['sec-cy1-f26']);
+export const LAB_GUIDE_COURSES = new Set(['sec-cy1-f26', 'sec-os1-f26', 'sec-test-f26']); // NOT sec-ns1-f26 (archived)
 const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
 
 const guidesTable   = () => getTableClient('LabGuides');

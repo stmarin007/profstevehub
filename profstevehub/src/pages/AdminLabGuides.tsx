@@ -2,15 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Upload, Eye, EyeOff, Trash2, RefreshCw, Users, ExternalLink, CheckCircle2, AlertCircle, FileCode } from 'lucide-react';
 import { parseLabGuide, type ParsedGuide } from '../lib/labGuide';
+import { useAuthStore } from '../store';
 
 /**
- * Admin → Lab Guides (ADDITIVE). CYBR 4310 only for now.
+ * Admin → Lab Guides (ADDITIVE). Pick a course, then upload/manage that course's guides.
  * Upload an HTML student guide → preview the detected modules → save & publish.
  * Separate from Assignments and Lab Pods. No grading — progress only.
  */
 
-const COURSE_ID = 'sec-cy1-f26';
-const COURSE_LABEL = 'CYBR 4310 — Penetration Testing';
+/** Active courses only — ITSY 2301 has ended and is archived. Keep in sync with LAB_GUIDE_COURSES (API). */
+const COURSES = [
+  { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
+  { id: 'sec-os1-f26', label: 'ITSY 1371 — OSINT and Introductory Security Analysis' },
+  { id: 'sec-test-f26', label: 'TEST 101 — Sandbox / Testing' },
+];
 
 interface GuideRow { guideId: string; title: string; subtitle: string; published: boolean; moduleCount: number; modules: { id: string; label: string; num: string }[]; updatedAt: string; }
 interface ProgressRow { email: string; firstName: string; lastName: string; completed: string[]; updatedAt: string; }
@@ -24,6 +29,9 @@ async function post(url: string, body: object) {
 
 export default function AdminLabGuides() {
   const navigate = useNavigate();
+  const { instructorView } = useAuthStore();
+  const [course, setCourse] = useState<string>(COURSES.some(c => c.id === instructorView) ? instructorView : COURSES[0].id);
+  const courseLabel = COURSES.find(c => c.id === course)?.label ?? course;
   const [guides, setGuides] = useState<GuideRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -45,11 +53,12 @@ export default function AdminLabGuides() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`/api/instructor/lab-guides?courseId=${COURSE_ID}`, { credentials: 'include' });
+      const r = await fetch(`/api/instructor/lab-guides?courseId=${course}`, { credentials: 'include' });
       if (r.ok) setGuides((await r.json()).guides ?? []);
     } finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  }, [course]);
+  // Switching course: clear any pending upload/progress view, then load that course's guides
+  useEffect(() => { setParsed(null); setReplaceId(null); setProgressFor(null); setGuides([]); setError(''); setSuccess(''); load(); }, [load]);
 
   async function onFile(file: File | null, forGuide: GuideRow | null = null) {
     setError(''); setSuccess(''); setParsed(null);
@@ -70,7 +79,7 @@ export default function AdminLabGuides() {
     setSaving(true); setError('');
     try {
       await post('/api/instructor/lab-guides/save', {
-        courseId: COURSE_ID, guideId: replaceId ?? undefined, title, subtitle, published: publish,
+        courseId: course, guideId: replaceId ?? undefined, title, subtitle, published: publish,
         content: { css: parsed.css, sections: parsed.sections },
       });
       setSuccess(replaceId ? 'Guide updated. Student progress was kept.' : 'Guide saved.');
@@ -81,17 +90,17 @@ export default function AdminLabGuides() {
   }
 
   async function togglePublish(g: GuideRow) {
-    try { await post('/api/instructor/lab-guides/update', { courseId: COURSE_ID, guideId: g.guideId, published: !g.published }); await load(); }
+    try { await post('/api/instructor/lab-guides/update', { courseId: course, guideId: g.guideId, published: !g.published }); await load(); }
     catch (e: any) { setError(e.message); }
   }
   async function remove(g: GuideRow) {
     if (!confirm(`Delete "${g.title}" and all student progress for it? This cannot be undone.`)) return;
-    try { await post('/api/instructor/lab-guides/delete', { courseId: COURSE_ID, guideId: g.guideId }); if (progressFor?.guideId === g.guideId) setProgressFor(null); await load(); }
+    try { await post('/api/instructor/lab-guides/delete', { courseId: course, guideId: g.guideId }); if (progressFor?.guideId === g.guideId) setProgressFor(null); await load(); }
     catch (e: any) { setError(e.message); }
   }
   async function openProgress(g: GuideRow) {
     setProgressFor(g); setProgress([]);
-    const r = await fetch(`/api/instructor/lab-guides/progress?courseId=${COURSE_ID}&guideId=${g.guideId}`, { credentials: 'include' });
+    const r = await fetch(`/api/instructor/lab-guides/progress?courseId=${course}&guideId=${g.guideId}`, { credentials: 'include' });
     if (r.ok) setProgress((await r.json()).students ?? []);
   }
 
@@ -99,7 +108,21 @@ export default function AdminLabGuides() {
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2"><BookOpen className="w-5 h-5 text-sky-400" />Lab Guides</h2>
-        <p className="text-sm text-slate-400">{COURSE_LABEL} · step-by-step guides students read in the Labs menu. Not graded — students can mark modules complete.</p>
+        <p className="text-sm text-slate-400">Step-by-step guides students read in their course's Labs menu. Not graded — students can mark modules complete.</p>
+      </div>
+
+      {/* Course picker */}
+      <div className="rounded-2xl border border-slate-700 bg-slate-800 p-4 space-y-2">
+        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Course</p>
+        <div className="flex flex-wrap gap-2">
+          {COURSES.map(c => (
+            <button key={c.id} onClick={() => setCourse(c.id)} disabled={saving}
+              className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${course === c.id ? 'bg-sky-600 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-400 hover:text-slate-200'}`}>
+              {c.label.split(' — ')[0]}<span className="hidden sm:inline font-normal opacity-70"> — {c.label.split(' — ')[1]}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-slate-500">Guides you upload here appear only in <strong className="text-slate-300">{courseLabel}</strong>. ITSY 2301 is archived and not listed.</p>
       </div>
 
       {error && <div className="flex items-start gap-2 text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-2.5"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</div>}
@@ -107,8 +130,8 @@ export default function AdminLabGuides() {
 
       {/* Upload */}
       <div className="rounded-2xl border border-slate-700 bg-slate-800 p-5 space-y-4">
-        <p className="text-sm font-semibold text-slate-200">{replaceId ? 'Replace guide content' : 'Upload a new guide (.html)'}</p>
-        <input type="file" accept=".html,.htm,text/html" onChange={e => onFile(e.target.files?.[0] ?? null)}
+        <p className="text-sm font-semibold text-slate-200">{replaceId ? 'Replace guide content' : `Upload a new guide for ${courseLabel.split(' — ')[0]} (.html)`}</p>
+        <input key={course} type="file" accept=".html,.htm,text/html" onChange={e => onFile(e.target.files?.[0] ?? null)}
           className="block w-full text-xs text-slate-300 file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500" />
 
         {parsed && (
@@ -157,7 +180,7 @@ export default function AdminLabGuides() {
                 <p className="text-xs text-slate-500">{g.moduleCount} tabs · updated {g.updatedAt ? new Date(g.updatedAt).toLocaleString() : '—'}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => navigate(`/labs/guide/${g.guideId}`)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs"><ExternalLink className="w-3.5 h-3.5" />Preview</button>
+                <button onClick={() => navigate(`/labs/guide/${g.guideId}?course=${course}`)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs"><ExternalLink className="w-3.5 h-3.5" />Preview</button>
                 <button onClick={() => openProgress(g)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs"><Users className="w-3.5 h-3.5" />Progress</button>
                 <button onClick={() => togglePublish(g)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs">{g.published ? <><EyeOff className="w-3.5 h-3.5" />Hide</> : <><Eye className="w-3.5 h-3.5" />Show</>}</button>
                 <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs cursor-pointer">
