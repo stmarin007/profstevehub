@@ -106,7 +106,7 @@ function PatchImportCard({ activeTemplateKey }: { activeTemplateKey: string }) {
     try {
       const text = await file.text();
       const json = JSON.parse(text);
-      if (!json.templateKey) { setPatchError('patch JSON missing "templateKey"'); return; }
+      if (!json.templateKey && !json.courseId) { setPatchError('patch JSON missing "templateKey" (or "courseId")'); return; }
       if (!Array.isArray(json.ops) || json.ops.length === 0) { setPatchError('patch JSON missing "ops" array'); return; }
       setPatchJson(json);
       setPatchFileName(file.name);
@@ -2598,6 +2598,10 @@ function LabPodsTab() {
                                 {p.topologyStatus === 'ready' ? <span className="text-xs text-indigo-400">📷 Topology</span> : <span className="text-xs text-slate-500">No topology</span>}
                               </div>
                               <div className="text-xs text-slate-500 mt-1">{p.domain} · {assignedCount}/{totalSlots} students assigned</div>
+                              {/* Student-reported cloud instance (e.g. CYBR 4310 EC2) */}
+                              {(p as any).cloudInstance && ((p as any).cloudInstance.publicIp || (p as any).cloudInstance.privateIp) && (
+                                <div className="mt-1 text-xs text-slate-400">☁️ EC2: public <code className="text-slate-300 font-mono">{(p as any).cloudInstance.publicIp || '—'}</code> · private <code className="text-slate-300 font-mono">{(p as any).cloudInstance.privateIp || '—'}</code></div>
+                              )}
                               {/* FTDv quick-reference — professor view */}
                               {mgmtIp && (
                                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">

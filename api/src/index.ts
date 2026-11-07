@@ -100,3 +100,4 @@ import './functions/attendance';
 import './functions/live-questions';
 import './functions/final-project-files';
 import './functions/lab-guides';
+import './functions/student-lab-cloud-instance';

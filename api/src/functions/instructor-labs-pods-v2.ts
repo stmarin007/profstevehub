@@ -6,6 +6,7 @@ import {
   labAssignmentsV2Table,
 } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { ensureCloudTables, cloudInstancesTable } from '../lib/labCloud';
 
 app.http('instructor-labs-pods-v2', {
   methods: ['GET'],
@@ -70,6 +71,16 @@ app.http('instructor-labs-pods-v2', {
           assignmentCount: assignmentCounts[p.rowKey as string] ?? 0,
         });
       }
+
+      // Optional: student-reported cloud instance IPs (e.g. CYBR 4310 EC2)
+      try {
+        await ensureCloudTables();
+        const inst: Record<string, any> = {};
+        for await (const c of cloudInstancesTable().listEntities<any>({ queryOptions: { filter: `PartitionKey eq '${templateKey}'` } })) {
+          inst[c.rowKey as string] = { publicIp: c.publicIp ?? '', privateIp: c.privateIp ?? '', updatedByName: c.updatedByName ?? '', updatedAt: c.updatedAt ?? '' };
+        }
+        for (const p of pods) p.cloudInstance = inst[p.podKey] ?? null;
+      } catch { /* optional */ }
 
       pods.sort((a, b) => a.name.localeCompare(b.name));
       return { status: 200, jsonBody: { templateKey, pods } };

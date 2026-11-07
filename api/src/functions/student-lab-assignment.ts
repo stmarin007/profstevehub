@@ -7,6 +7,7 @@ import {
   usersTable,
 } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { ensureCloudTables, getCloudAccess, getCloudInstance } from '../lib/labCloud';
 
 app.http('student-lab-assignment', {
   methods: ['GET'],
@@ -153,6 +154,15 @@ app.http('student-lab-assignment', {
         credentials = credProfiles[assignedDevice.credentialsProfile];
       }
 
+      // 13b. Optional per-pod cloud access (e.g. CYBR 4310 AWS) — null for pods without it
+      let cloudAccess: any = null;
+      let cloudInstance: any = null;
+      try {
+        await ensureCloudTables();
+        cloudAccess = await getCloudAccess(assignment.templateKey as string, pod.rowKey as string);
+        if (cloudAccess) cloudInstance = await getCloudInstance(assignment.templateKey as string, pod.rowKey as string);
+      } catch { /* never block the page */ }
+
       // 14. RDP info from assigned device
       const rdpHost = assignedDevice?.access?.publicHost ?? '';
       const rdpPort = assignedDevice?.access?.publicPort ?? null;
@@ -186,6 +196,8 @@ app.http('student-lab-assignment', {
             ftdvVpn,
             studentNotes: (() => { try { return JSON.parse((template as any).studentNotesJson ?? '[]'); } catch { return []; } })(),
             rdpUsername: (template as any).rdpPrefillUsername === 'true' ? (credentials?.username ?? '') : '',
+            cloudAccess,
+            cloudInstance,
           },
         },
       };

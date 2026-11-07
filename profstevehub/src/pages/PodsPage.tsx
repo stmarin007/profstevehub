@@ -3,7 +3,7 @@ import { useAuthStore } from '../store';
 import {
   Server, Monitor, Shield, Network, Users, FileText, Copy, Check,
   Eye, EyeOff, Download, ExternalLink, ZoomIn, ZoomOut, X,
-  ChevronRight, Wifi, Globe, AlertCircle, Loader2, RefreshCw, Cpu,
+  ChevronRight, Wifi, Globe, AlertCircle, Loader2, RefreshCw, Cpu, Cloud, Save,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -40,9 +40,19 @@ interface Assignment {
   studentNotes?: string[];
   /** Optional: username prefilled in the .rdp file */
   rdpUsername?: string;
+  /** Optional per-pod cloud access (e.g. CYBR 4310 AWS). Absent → no Cloud tab. */
+  cloudAccess?: CloudAccess | null;
+  cloudInstance?: { publicIp: string; privateIp: string; updatedByName: string; updatedAt: string } | null;
+}
+interface CloudAccess {
+  provider?: string;
+  region?: { name?: string; code?: string };
+  console?: { url?: string; username?: string; password?: string };
+  subnet?: { name?: string; cidr?: string };
+  instance?: { name?: string; type?: string; note?: string };
 }
 
-type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout';
+type Tab = 'overview' | 'my-vm' | 'my-role' | 'topology' | 'shared' | 'network' | 'group' | 'handout' | 'cloud';
 const TABS: { id: Tab; label: string; icon: typeof Server }[] = [
   { id: 'overview',  label: 'Overview',        icon: Server   },
   { id: 'my-vm',     label: 'My VM',            icon: Monitor  },
@@ -1326,6 +1336,103 @@ function GroupTab({ a }: { a: Assignment }) {
   );
 }
 
+function CloudTab({ a, courseId, onSaved }: { a: Assignment; courseId: string; onSaved: () => void }) {
+  const c = a.cloudAccess!;
+  const provider = c.provider || 'Cloud';
+  const [pub, setPub] = useState(a.cloudInstance?.publicIp ?? '');
+  const [priv, setPriv] = useState(a.cloudInstance?.privateIp ?? '');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function save() {
+    setSaving(true); setMsg(null);
+    try {
+      const r = await fetch('/api/student/lab-cloud-instance', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId, publicIp: pub.trim(), privateIp: priv.trim() }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setMsg({ ok: false, text: d.error ?? 'Could not save.' });
+      else { setMsg({ ok: true, text: 'Saved — your whole pod can see these addresses.' }); onSaved(); }
+    } finally { setSaving(false); }
+  }
+
+  const Row = ({ label, value }: { label: string; value: string }) => (
+    <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-700/40 last:border-0">
+      <span className="text-xs text-slate-400 shrink-0">{label}</span>
+      <span className="flex items-center gap-2 min-w-0"><code className="text-sm font-mono text-cyan-300 truncate">{value}</code><CopyBtn value={value} /></span>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-3 p-4 rounded-2xl border border-orange-500/30 bg-gradient-to-br from-orange-900/20 via-slate-800 to-slate-800">
+        <Cloud className="w-7 h-7 text-orange-300" />
+        <div>
+          <p className="text-sm font-semibold text-slate-100">{provider} access for {a.podName}</p>
+          <p className="text-xs text-slate-400">Your pod's own {provider} account. Everyone in {a.podName} shares this login — use only your pod's resources.</p>
+        </div>
+      </div>
+
+      {c.console && (
+        <SectionCard title={`${provider} Console Sign-in`}>
+          {c.console.url && (
+            <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-700/40">
+              <span className="text-xs text-slate-400 shrink-0">Sign-in URL</span>
+              <span className="flex items-center gap-2 min-w-0">
+                <a href={c.console.url} target="_blank" rel="noopener noreferrer" className="text-sm font-mono text-blue-300 hover:text-blue-200 underline truncate">{c.console.url}</a>
+                <CopyBtn value={c.console.url} />
+              </span>
+            </div>
+          )}
+          {c.console.username && <CredentialRow label="Username" value={c.console.username} />}
+          {c.console.password && <CredentialRow label="Password" value={c.console.password} masked />}
+          {c.region?.code && (
+            <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
+              <Globe className="w-3.5 h-3.5" /> Region: <strong className="text-slate-200">{c.region.name ?? c.region.code}</strong>
+              <code className="text-cyan-300">{c.region.code}</code><CopyBtn value={c.region.code} />
+            </div>
+          )}
+        </SectionCard>
+      )}
+
+      {c.subnet && (
+        <SectionCard title="Your Pod's Subnet">
+          {c.subnet.name && <Row label="Subnet name" value={c.subnet.name} />}
+          {c.subnet.cidr && <Row label="IPv4 CIDR" value={c.subnet.cidr} />}
+        </SectionCard>
+      )}
+
+      {c.instance && (
+        <SectionCard title={`${c.instance.type?.includes('Ubuntu') ? 'Ubuntu ' : ''}EC2 Instance (you create this)`}>
+          {c.instance.name && <Row label="Instance name" value={c.instance.name} />}
+          {c.instance.type && <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-700/40"><span className="text-xs text-slate-400">Image</span><span className="text-sm text-slate-200">{c.instance.type}</span></div>}
+          {c.subnet?.name && <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-700/40"><span className="text-xs text-slate-400">Launch in subnet</span><span className="text-sm text-slate-200">{c.subnet.name}</span></div>}
+          {c.region?.code && <div className="flex items-center justify-between gap-3 py-2"><span className="text-xs text-slate-400">Region</span><span className="text-sm text-slate-200">{c.region.name ?? ''} ({c.region.code})</span></div>}
+          {c.instance.note && <p className="mt-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2.5">{c.instance.note}</p>}
+
+          <div className="mt-4 pt-4 border-t border-slate-700/50 space-y-3">
+            <p className="text-xs font-semibold text-slate-300">Once your instance is running, record its addresses for your pod:</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-[11px] text-slate-400">Public IPv4
+                <input value={pub} onChange={e => setPub(e.target.value)} placeholder="e.g. 18.217.10.25" className="mt-1 w-full bg-slate-900 border border-slate-600 focus:border-orange-400 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 outline-none" />
+              </label>
+              <label className="text-[11px] text-slate-400">Private IPv4
+                <input value={priv} onChange={e => setPriv(e.target.value)} placeholder="e.g. 10.120.1.25" className="mt-1 w-full bg-slate-900 border border-slate-600 focus:border-orange-400 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 outline-none" />
+              </label>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <button onClick={save} disabled={saving} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white text-sm font-semibold"><Save className="w-4 h-4" />{saving ? 'Saving…' : 'Save addresses'}</button>
+              {a.cloudInstance?.updatedAt && <span className="text-[11px] text-slate-500">Last saved by {a.cloudInstance.updatedByName} · {new Date(a.cloudInstance.updatedAt).toLocaleString()}</span>}
+            </div>
+            {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+          </div>
+        </SectionCard>
+      )}
+    </div>
+  );
+}
+
 function HandoutTab({ a, activeSection, user }: { a: Assignment; activeSection: any; user: any }) {
   const [generating, setGenerating] = useState(false);
 
@@ -1458,7 +1565,10 @@ export default function PodsPage() {
       {/* Tab navigation — horizontal scrollable */}
       <div className="overflow-x-auto -mx-4 px-4">
         <div className="flex gap-1 min-w-max">
-          {TABS.map(tab => {
+          {[
+            ...TABS,
+            ...(a.cloudAccess ? [{ id: 'cloud' as Tab, label: a.cloudAccess.provider || 'Cloud', icon: Cloud }] : []),
+          ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -1481,6 +1591,7 @@ export default function PodsPage() {
         {activeTab === 'network'   && <NetworkDetailsTab a={a} />}
         {activeTab === 'group'     && <GroupTab a={a} />}
         {activeTab === 'handout'   && <HandoutTab a={a} activeSection={activeSection} user={user} />}
+        {activeTab === 'cloud' && a.cloudAccess && <CloudTab a={a} courseId={courseId} onSaved={load} />}
       </div>
     </div>
   );

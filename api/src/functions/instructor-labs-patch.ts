@@ -7,6 +7,7 @@ import {
 } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
 import { v4 as uuidv4 } from 'uuid';
+import { cloudAccessTable, ensureCloudTables } from '../lib/labCloud';
 
 /**
  * POST /api/instructor/labs/patch
@@ -42,6 +43,11 @@ import { v4 as uuidv4 } from 'uuid';
  *   delete-credential-profile   — remove a named credential profile
  *   update-device-credential-profile — for all pods, update devices matching `deviceType` to use `toProfile`
  *   update-device-field         — for all pods, set `field` = `value` on devices matching `deviceType`
+ *   set-pod-cloud-access        — per pod cloud info (AWS console login, subnet, EC2 instance spec):
+ *        { "type": "set-pod-cloud-access", "pods": [ { "podKey": "pod01", "access": { … } } ] }
+ *        Stored in LabPodCloudAccess (separate table) — survives re-imports, touches nothing else.
+ *
+ * Instead of "templateKey", a patch may give "courseId" — the course's lab template is resolved automatically.
  */
 app.http('instructor-labs-patch', {
   methods: ['POST'],
@@ -59,8 +65,16 @@ app.http('instructor-labs-patch', {
         return { status: 400, jsonBody: { error: 'Invalid JSON body' } };
       }
 
-      const { templateKey, ops, patchKey, description } = patch;
-      if (!templateKey) return { status: 400, jsonBody: { error: 'templateKey required' } };
+      const { ops, patchKey, description } = patch;
+      let templateKey: string = patch.templateKey ?? '';
+      // Optional: resolve the template from a courseId
+      if (!templateKey && typeof patch.courseId === 'string' && patch.courseId) {
+        for await (const t of labTemplatesTable().listEntities({ queryOptions: { filter: `PartitionKey eq 'templates'` } })) {
+          if ((t as any).courseId === patch.courseId) { templateKey = t.rowKey as string; break; }
+        }
+        if (!templateKey) return { status: 404, jsonBody: { error: `No lab template found for course '${patch.courseId}'` } };
+      }
+      if (!templateKey) return { status: 400, jsonBody: { error: 'templateKey (or courseId) required' } };
       if (!Array.isArray(ops) || ops.length === 0) return { status: 400, jsonBody: { error: 'ops array required and must not be empty' } };
 
       const dryRun = req.query.get('dryRun') === 'true';
@@ -87,6 +101,7 @@ app.http('instructor-labs-patch', {
       // ── Apply ops — track what changed ─────────────────────────────────────
       const report: { op: string; detail: string }[] = [];
       const podChanges: Map<string, any[]> = new Map(); // podKey → updated devices array
+      const cloudWrites: Map<string, any> = new Map();  // podKey → cloud access object
 
       for (const op of ops) {
         switch (op.type) {
@@ -194,6 +209,19 @@ app.http('instructor-labs-patch', {
             break;
           }
 
+          case 'set-pod-cloud-access': {
+            const items: any[] = Array.isArray(op.pods) ? op.pods : [];
+            if (items.length === 0) { report.push({ op: op.type, detail: 'SKIP: "pods" array is empty' }); break; }
+            for (const item of items) {
+              const key = String(item?.podKey ?? '');
+              if (!podRows.some((p: any) => p.rowKey === key)) { report.push({ op: op.type, detail: `SKIP: pod "${key}" not found in template "${templateKey}"` }); continue; }
+              if (!item.access || typeof item.access !== 'object') { report.push({ op: op.type, detail: `SKIP: pod "${key}" has no access object` }); continue; }
+              cloudWrites.set(key, item.access);
+              report.push({ op: op.type, detail: `pod="${key}" cloud access set (user="${item.access?.console?.username ?? ''}", subnet=${item.access?.subnet?.cidr ?? '—'}) [password REDACTED]${dryRun ? ' (dry-run)' : ''}` });
+            }
+            break;
+          }
+
           default:
             report.push({ op: op.type, detail: `UNKNOWN op type — skipped` });
         }
@@ -217,6 +245,14 @@ app.http('instructor-labs-patch', {
           }, 'Merge');
         }
 
+        // Per-pod cloud access (separate table)
+        if (cloudWrites.size > 0) {
+          await ensureCloudTables();
+          for (const [podKey, access] of cloudWrites.entries()) {
+            await cloudAccessTable().upsertEntity({ partitionKey: templateKey, rowKey: podKey, accessJson: JSON.stringify(access), updatedAt: new Date().toISOString() }, 'Replace');
+          }
+        }
+
         // Write audit record
         await labImportRunsTable().createEntity({
           partitionKey: 'imports',
@@ -227,7 +263,7 @@ app.http('instructor-labs-patch', {
           courseId: templateRow.courseId ?? '',
           runAt: new Date().toISOString(),
           byEmail: user.email,
-          reportJson: JSON.stringify({ ops: ops.length, podsPatched: podChanges.size, report }),
+          reportJson: JSON.stringify({ ops: ops.length, podsPatched: podChanges.size + cloudWrites.size, report }),
         });
       }
 
@@ -237,7 +273,7 @@ app.http('instructor-labs-patch', {
           success: true,
           dryRun,
           templateKey,
-          podsPatched: podChanges.size,
+          podsPatched: new Set([...podChanges.keys(), ...cloudWrites.keys()]).size,
           credentialProfilesUpdated: Object.keys(credProfiles),
           report,
         },
