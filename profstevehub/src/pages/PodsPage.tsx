@@ -1566,8 +1566,10 @@ export default function PodsPage() {
       <div className="overflow-x-auto -mx-4 px-4">
         <div className="flex gap-1 min-w-max">
           {[
-            ...TABS,
+            // Cloud tab (e.g. AWS) sits right after Overview, only for pods that have it
+            TABS[0],
             ...(a.cloudAccess ? [{ id: 'cloud' as Tab, label: a.cloudAccess.provider || 'Cloud', icon: Cloud }] : []),
+            ...TABS.slice(1),
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
