@@ -212,9 +212,19 @@ app.http('instructor-labs-patch', {
           case 'set-pod-cloud-access': {
             const items: any[] = Array.isArray(op.pods) ? op.pods : [];
             if (items.length === 0) { report.push({ op: op.type, detail: 'SKIP: "pods" array is empty' }); break; }
+            // Pod number of a pod row = the last number in its key (or name), e.g. "cybr4310-pod-07" → 7
+            const podNum = (p: any): number | null => {
+              const m = String(p.rowKey).match(/(\d+)(?!.*\d)/) ?? String(p.name ?? '').match(/(\d+)(?!.*\d)/);
+              return m ? Number(m[1]) : null;
+            };
             for (const item of items) {
-              const key = String(item?.podKey ?? '');
-              if (!podRows.some((p: any) => p.rowKey === key)) { report.push({ op: op.type, detail: `SKIP: pod "${key}" not found in template "${templateKey}"` }); continue; }
+              let key = String(item?.podKey ?? '');
+              if (!podRows.some((p: any) => p.rowKey === key) && item?.podNumber != null) {
+                const matches = podRows.filter((p: any) => podNum(p) === Number(item.podNumber));
+                if (matches.length === 1) key = matches[0].rowKey as string;
+                else if (matches.length > 1) { report.push({ op: op.type, detail: `SKIP: pod number ${item.podNumber} matches ${matches.length} pods (${matches.map((m: any) => m.rowKey).join(', ')}) — use podKey` }); continue; }
+              }
+              if (!podRows.some((p: any) => p.rowKey === key)) { report.push({ op: op.type, detail: `SKIP: pod ${item?.podNumber != null ? `number ${item.podNumber}` : `"${key}"`} not found in template "${templateKey}" (pods: ${podRows.map((p: any) => p.rowKey).join(', ')})` }); continue; }
               if (!item.access || typeof item.access !== 'object') { report.push({ op: op.type, detail: `SKIP: pod "${key}" has no access object` }); continue; }
               cloudWrites.set(key, item.access);
               report.push({ op: op.type, detail: `pod="${key}" cloud access set (user="${item.access?.console?.username ?? ''}", subnet=${item.access?.subnet?.cidr ?? '—'}) [password REDACTED]${dryRun ? ' (dry-run)' : ''}` });
