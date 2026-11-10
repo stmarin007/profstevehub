@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, Circle, ChevronLeft, ChevronRight, RefreshCw, Target, AlertCircle, RotateCcw } from 'lucide-react';
 import { useAuthStore } from '../store';
-import { GUIDE_SCOPE, sanitizeGuideHtml, type GuideSection } from '../lib/labGuide';
+import { GUIDE_SCOPE, sanitizeGuideHtml, wrapGuideTokens, detectGuideTokens, type GuideSection } from '../lib/labGuide';
 
 /**
  * Lab Guide viewer (ADDITIVE) — all active courses.
@@ -87,7 +87,9 @@ export default function LabGuidePage() {
   const sections = data?.sections ?? [];
   const idx = Math.max(0, sections.findIndex(s => s.id === active));
   const section = sections[idx];
-  const safeHtml = useMemo(() => (section ? sanitizeGuideHtml(section.html) : ''), [section]);
+  const safeHtml = useMemo(() => (section ? wrapGuideTokens(sanitizeGuideHtml(section.html)) : ''), [section]);
+  // Which placeholders this guide uses → decides what the IP Helper shows (e.g. no Kali box for ITSY 1371)
+  const tokens = useMemo(() => detectGuideTokens(sections), [sections]);
 
   // After each render of a module: code-block headers, token fill-in, in-guide anchor links
   useEffect(() => {
@@ -95,8 +97,10 @@ export default function LabGuidePage() {
     if (!root) return;
     enhanceCodeBlocks(root);
     root.querySelectorAll<HTMLElement>('[data-token]').forEach(el => {
-      const key = el.getAttribute('data-token') as 'TARGET_IP' | 'KALI_VM_IP';
-      el.textContent = applied[key]?.trim() || key;
+      const key = el.getAttribute('data-token') ?? '';
+      // POD_SERVER (older ITSY 1371 guides) uses the same value as TARGET_IP
+      const value = key === 'KALI_VM_IP' ? applied.KALI_VM_IP : (key === 'TARGET_IP' || key === 'POD_SERVER') ? applied.TARGET_IP : '';
+      el.textContent = value?.trim() || key;
     });
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest('a[href^="#"]') as HTMLAnchorElement | null;
@@ -177,27 +181,36 @@ export default function LabGuidePage() {
         </div>
       </div>
 
-      {/* IP helper (manual entry, saved on this device) */}
+      {/* IP helper (manual entry, saved on this device) — adapts to the placeholders this guide uses;
+          hidden entirely when the guide has none */}
+      {(tokens.target || tokens.kali) && (
       <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4 flex flex-col lg:flex-row lg:items-end gap-3">
         <div className="flex items-start gap-2 lg:w-64">
           <Target className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-slate-300"><strong className="text-slate-100">IP Helper:</strong> enter your assigned addresses to fill in every <code className="text-sky-300">TARGET_IP</code> and <code className="text-sky-300">KALI_VM_IP</code> in this guide.</p>
+          {tokens.kali ? (
+            <p className="text-xs text-slate-300"><strong className="text-slate-100">IP Helper:</strong> enter your assigned addresses to fill in every <code className="text-sky-300">TARGET_IP</code> and <code className="text-sky-300">KALI_VM_IP</code> in this guide.</p>
+          ) : (
+            <p className="text-xs text-slate-300"><strong className="text-slate-100">IP Helper:</strong> enter your assigned address to fill in every <code className="text-sky-300">TARGET_IP</code> in this guide.</p>
+          )}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1">
+        <div className={`grid grid-cols-1 ${tokens.kali ? 'sm:grid-cols-2' : ''} gap-2 flex-1`}>
           <label className="text-[11px] text-slate-400">Ubuntu target IP
             <input value={targetIp} onChange={e => setTargetIp(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') applyIps(); }} placeholder="e.g. 10.0.0.25"
               className="mt-1 w-full bg-slate-900 border border-slate-600 focus:border-sky-400 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 outline-none" />
           </label>
+          {tokens.kali && (
           <label className="text-[11px] text-slate-400">Kali VM IP
             <input value={kaliIp} onChange={e => setKaliIp(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') applyIps(); }} placeholder="e.g. 10.0.0.15"
               className="mt-1 w-full bg-slate-900 border border-slate-600 focus:border-sky-400 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 outline-none" />
           </label>
+          )}
         </div>
         <div className="flex gap-2">
           <button onClick={applyIps} className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold">Apply</button>
           <button onClick={resetIps} className="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm" title="Reset"><RotateCcw className="w-4 h-4" /></button>
         </div>
       </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4">
         {/* Module list — horizontal on mobile, sidebar on desktop */}

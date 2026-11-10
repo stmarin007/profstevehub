@@ -13,7 +13,8 @@
  */
 
 export const GUIDE_SCOPE = 'lab-guide-scope';
-export const GUIDE_TOKENS = ['TARGET_IP', 'KALI_VM_IP'] as const;
+/** POD_SERVER = legacy name used by older ITSY 1371 guides; it is filled with the TARGET_IP value. */
+export const GUIDE_TOKENS = ['TARGET_IP', 'KALI_VM_IP', 'POD_SERVER'] as const;
 
 export interface GuideSection { id: string; label: string; group: string; num: string; html: string; }
 export interface ParsedGuide { title: string; subtitle: string; css: string; sections: GuideSection[]; }
@@ -84,8 +85,11 @@ function wrapTokens(root: Element, doc: Document) {
   for (const t of texts) {
     const parent = t.parentElement;
     if (!parent || parent.closest('[data-token]')) continue;
-    const ipToken = parent.classList.contains('ip-token') && t.textContent?.trim() === 'TARGET_IP';
-    if (ipToken) { parent.setAttribute('data-token', 'TARGET_IP'); continue; }
+    const trimmed = t.textContent?.trim() ?? '';
+    if (parent.classList.contains('ip-token') && (GUIDE_TOKENS as readonly string[]).includes(trimmed)) {
+      parent.setAttribute('data-token', trimmed);
+      continue;
+    }
     const text = t.textContent ?? '';
     if (!tokenRe.test(text)) continue;
     tokenRe.lastIndex = 0;
@@ -103,6 +107,23 @@ function wrapTokens(root: Element, doc: Document) {
     if (last < text.length) frag.appendChild(doc.createTextNode(text.slice(last)));
     t.replaceWith(frag);
   }
+}
+
+/**
+ * Viewer-side: wraps any plain-text placeholders that a stored guide doesn't already mark
+ * (e.g. POD_SERVER in guides uploaded before it was supported). Already-wrapped tokens are left alone.
+ */
+export function wrapGuideTokens(html: string): string {
+  const doc = new DOMParser().parseFromString(`<!doctype html><body><div id="__root">${html}</div></body>`, 'text/html');
+  const root = doc.getElementById('__root')!;
+  wrapTokens(root, doc);
+  return root.innerHTML;
+}
+
+/** Which placeholders a guide actually uses (checked across ALL sections). */
+export function detectGuideTokens(sections: { html: string }[]): { target: boolean; kali: boolean } {
+  const all = sections.map(s => s.html).join('\n');
+  return { target: /\b(TARGET_IP|POD_SERVER)\b/.test(all), kali: /\bKALI_VM_IP\b/.test(all) };
 }
 
 // ── CSS scoping (uses the browser's own CSS parser) ─────────────────────────
