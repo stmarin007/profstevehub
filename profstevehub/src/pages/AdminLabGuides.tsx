@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Upload, Eye, EyeOff, Trash2, RefreshCw, Users, ExternalLink, CheckCircle2, AlertCircle, FileCode } from 'lucide-react';
+import { BookOpen, Upload, Eye, EyeOff, Trash2, RefreshCw, Users, ExternalLink, CheckCircle2, AlertCircle, FileCode, GraduationCap, X } from 'lucide-react';
 import { parseLabGuide, type ParsedGuide } from '../lib/labGuide';
 import { useAuthStore } from '../store';
+import { ALL_SECTIONS } from '../mock-data';
+import { labGuidesEnabled } from '../components/LabGuidesList';
 
 /**
  * Admin → Lab Guides (ADDITIVE). Pick a course, then upload/manage that course's guides.
@@ -10,14 +12,12 @@ import { useAuthStore } from '../store';
  * Separate from Assignments and Lab Pods. No grading — progress only.
  */
 
-/** Active courses only — ITSY 2301 has ended and is archived. Keep in sync with LAB_GUIDE_COURSES (API). */
-const COURSES = [
-  { id: 'sec-cy1-f26', label: 'CYBR 4310 — Penetration Testing' },
-  { id: 'sec-os1-f26', label: 'ITSY 1371 — OSINT and Introductory Security Analysis' },
-  { id: 'sec-test-f26', label: 'TEST 101 — Sandbox / Testing' },
-];
+/** Every course except archived ones (new courses appear automatically). */
+const COURSES = ALL_SECTIONS
+  .filter(s => labGuidesEnabled(s.sectionId))
+  .map(s => ({ id: s.sectionId, label: `${s.courseCode} — ${s.title}` }));
 
-interface GuideRow { guideId: string; title: string; subtitle: string; published: boolean; moduleCount: number; modules: { id: string; label: string; num: string }[]; updatedAt: string; }
+interface GuideRow { guideId: string; title: string; subtitle: string; published: boolean; moduleCount: number; modules: { id: string; label: string; num: string }[]; updatedAt: string; hasInstructorVersion?: boolean; instructorUpdatedAt?: string; instructorModuleCount?: number; }
 interface ProgressRow { email: string; firstName: string; lastName: string; completed: string[]; updatedAt: string; }
 
 async function post(url: string, body: object) {
@@ -89,6 +89,28 @@ export default function AdminLabGuides() {
     finally { setSaving(false); }
   }
 
+  // ── Instructor version (instructor-only file attached to a guide) ─────────
+  const [instrBusy, setInstrBusy] = useState<string | null>(null);
+  async function uploadInstructor(g: GuideRow, file: File | null) {
+    if (!file) return;
+    setError(''); setSuccess('');
+    try {
+      const p = parseLabGuide(await file.text());
+      if (p.sections.length === 0) { setError('No modules were found in this instructor file.'); return; }
+      if (!confirm(`Upload "${file.name}" as the INSTRUCTOR version of "${g.title}"?\n\n${p.sections.length} tabs detected. Students will never see this file.`)) return;
+      setInstrBusy(g.guideId);
+      await post('/api/instructor/lab-guides/save-instructor', { courseId: course, guideId: g.guideId, content: { css: p.css, sections: p.sections } });
+      setSuccess(`Instructor version saved for "${g.title}". Open it from the Labs page (instructor view).`);
+      await load();
+    } catch (e: any) { setError(e?.message ?? 'Upload failed'); }
+    finally { setInstrBusy(null); }
+  }
+  async function removeInstructor(g: GuideRow) {
+    if (!confirm(`Remove the instructor version of "${g.title}"? The student guide is not affected.`)) return;
+    try { await post('/api/instructor/lab-guides/delete-instructor', { courseId: course, guideId: g.guideId }); await load(); }
+    catch (e: any) { setError(e.message); }
+  }
+
   async function togglePublish(g: GuideRow) {
     try { await post('/api/instructor/lab-guides/update', { courseId: course, guideId: g.guideId, published: !g.published }); await load(); }
     catch (e: any) { setError(e.message); }
@@ -122,7 +144,7 @@ export default function AdminLabGuides() {
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-slate-500">Guides you upload here appear only in <strong className="text-slate-300">{courseLabel}</strong>. ITSY 2301 is archived and not listed.</p>
+        <p className="text-[11px] text-slate-500">Guides you upload here appear only in <strong className="text-slate-300">{courseLabel}</strong>. Instructor versions are only visible to you (Labs page → instructor view). Archived courses are not listed.</p>
       </div>
 
       {error && <div className="flex items-start gap-2 text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-2.5"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</div>}
@@ -178,6 +200,12 @@ export default function AdminLabGuides() {
                   <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${g.published ? 'text-emerald-300 border-emerald-500/40 bg-emerald-500/10' : 'text-slate-400 border-slate-600'}`}>{g.published ? 'Visible' : 'Hidden'}</span>
                 </div>
                 <p className="text-xs text-slate-500">{g.moduleCount} tabs · updated {g.updatedAt ? new Date(g.updatedAt).toLocaleString() : '—'}</p>
+                <p className="text-xs mt-0.5 flex items-center gap-1.5">
+                  <GraduationCap className="w-3.5 h-3.5 text-purple-300" />
+                  {g.hasInstructorVersion
+                    ? <span className="text-purple-300">Instructor version · {g.instructorModuleCount} tabs · updated {g.instructorUpdatedAt ? new Date(g.instructorUpdatedAt).toLocaleString() : '—'}</span>
+                    : <span className="text-slate-500">No instructor version</span>}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => navigate(`/labs/guide/${g.guideId}?course=${course}`)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs"><ExternalLink className="w-3.5 h-3.5" />Preview</button>
@@ -187,7 +215,17 @@ export default function AdminLabGuides() {
                   <Upload className="w-3.5 h-3.5" />Replace HTML
                   <input type="file" accept=".html,.htm,text/html" className="hidden" onChange={e => onFile(e.target.files?.[0] ?? null, g)} />
                 </label>
-                <button onClick={() => remove(g)} className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                <label className={`flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white text-xs font-semibold cursor-pointer ${instrBusy === g.guideId ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <GraduationCap className="w-3.5 h-3.5" />{instrBusy === g.guideId ? 'Uploading…' : g.hasInstructorVersion ? 'Replace instructor version' : 'Upload instructor version'}
+                  <input type="file" accept=".html,.htm,text/html" className="hidden" onChange={e => { const f = e.target.files?.[0] ?? null; e.target.value = ''; uploadInstructor(g, f); }} />
+                </label>
+                {g.hasInstructorVersion && (
+                  <>
+                    <button onClick={() => navigate(`/labs/guide/${g.guideId}?course=${course}&version=instructor`)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-purple-200 text-xs"><ExternalLink className="w-3.5 h-3.5" />Preview instructor</button>
+                    <button onClick={() => removeInstructor(g)} className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10" title="Remove instructor version"><X className="w-4 h-4" /></button>
+                  </>
+                )}
+                <button onClick={() => remove(g)} className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10" title="Delete guide"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
           ))}

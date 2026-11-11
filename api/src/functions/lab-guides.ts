@@ -1,6 +1,8 @@
 /**
  * Lab Guides (ADDITIVE, read-only learning guides — no grading).
- * Enabled for all active courses in LAB_GUIDE_COURSES (archived ITSY 2301 excluded).
+ * Enabled for EVERY course (current and future) except archived ones (see lib/archive.ts).
+ * Each guide may also have an INSTRUCTOR version — stored separately and only ever served
+ * through instructor-only endpoints (never through the student endpoints).
  * Completely separate from Assignments and Lab Pods — touches neither.
  *
  * Storage
@@ -18,6 +20,9 @@
  *   POST /api/instructor/lab-guides/update   { courseId, guideId, title?, subtitle?, published? }
  *   POST /api/instructor/lab-guides/delete   { courseId, guideId }
  *   GET  /api/instructor/lab-guides/progress?courseId=&guideId=
+ *   POST /api/instructor/lab-guides/save-instructor    { courseId, guideId, content:{css,sections} }
+ *   POST /api/instructor/lab-guides/delete-instructor  { courseId, guideId }
+ *   GET  /api/instructor/lab-guides/instructor-content?courseId=&guideId=
  * Student (instructors may preview)
  *   GET  /api/student/lab-guides?courseId=
  *   GET  /api/student/lab-guides/content?courseId=&guideId=
@@ -28,8 +33,11 @@ import { randomUUID } from 'crypto';
 import { BlobServiceClient } from '@azure/storage-blob';
 import { ensureTables, getTableClient, studentCoursesTable, usersTable } from '../lib/db';
 import { getSessionUser } from '../lib/auth';
+import { ARCHIVED_COURSES } from '../lib/archive';
 
-export const LAB_GUIDE_COURSES = new Set(['sec-cy1-f26', 'sec-os1-f26', 'sec-test-f26']); // NOT sec-ns1-f26 (archived)
+/** Any well-formed course id that is not archived (so new courses work automatically). */
+const COURSE_ID_RE = /^sec-[a-z0-9-]{2,40}$/;
+export const guidesEnabled = (courseId: string) => COURSE_ID_RE.test(courseId) && !ARCHIVED_COURSES[courseId];
 const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
 
 const guidesTable   = () => getTableClient('LabGuides');
@@ -72,12 +80,13 @@ app.http('instructor-lab-guides', {
       await ensureGuideStorage();
       if (!await instructor(req)) return bad(403, 'Forbidden');
       const courseId = req.query.get('courseId') ?? '';
-      if (!LAB_GUIDE_COURSES.has(courseId)) return { status: 200, jsonBody: { enabled: false, guides: [] } };
+      if (!guidesEnabled(courseId)) return { status: 200, jsonBody: { enabled: false, guides: [] } };
       const guides: any[] = [];
       for await (const g of guidesTable().listEntities<any>({ queryOptions: { filter: `PartitionKey eq '${courseId}'` } })) {
         guides.push({
           guideId: g.rowKey, title: g.title ?? '', subtitle: g.subtitle ?? '', published: g.published === 'true',
           moduleCount: Number(g.moduleCount ?? 0), modules: parseJson(g.modulesJson, []), createdAt: g.createdAt ?? '', updatedAt: g.updatedAt ?? '',
+          hasInstructorVersion: !!g.instructorBlobName, instructorUpdatedAt: g.instructorUpdatedAt ?? '', instructorModuleCount: Number(g.instructorModuleCount ?? 0),
         });
       }
       guides.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -96,7 +105,7 @@ app.http('instructor-lab-guides-save', {
       if (!user) return bad(403, 'Forbidden');
       const b = await req.json().catch(() => ({})) as any;
       const courseId = String(b.courseId ?? '');
-      if (!LAB_GUIDE_COURSES.has(courseId)) return bad(400, 'Lab guides are not enabled for this course.');
+      if (!guidesEnabled(courseId)) return bad(400, 'Lab guides are not enabled for this course.');
       const sections = Array.isArray(b.content?.sections) ? b.content.sections : [];
       if (sections.length === 0) return bad(400, 'The guide has no sections.');
       const guideId = b.guideId && SAFE_ID.test(b.guideId) ? String(b.guideId) : randomUUID();
@@ -110,12 +119,18 @@ app.http('instructor-lab-guides-save', {
       const modules = sections.map((s: any) => ({ id: String(s.id), label: String(s.label ?? ''), group: String(s.group ?? ''), num: String(s.num ?? '') }));
       const now = new Date().toISOString();
       let createdAt = now;
-      try { createdAt = (await guidesTable().getEntity<any>(courseId, guideId)).createdAt ?? now; } catch { /* new */ }
+      let keepInstructor: any = {};
+      try {
+        const prev = await guidesTable().getEntity<any>(courseId, guideId);
+        createdAt = prev.createdAt ?? now;
+        if (prev.instructorBlobName) keepInstructor = { instructorBlobName: prev.instructorBlobName, instructorUpdatedAt: prev.instructorUpdatedAt ?? '', instructorModuleCount: prev.instructorModuleCount ?? 0 };
+      } catch { /* new */ }
       await guidesTable().upsertEntity({
         partitionKey: courseId, rowKey: guideId,
         title: String(b.title ?? 'Lab Guide').slice(0, 200), subtitle: String(b.subtitle ?? '').slice(0, 300),
         published: String(b.published === true), moduleCount: modules.length, modulesJson: JSON.stringify(modules),
         blobName, createdAt, updatedAt: now, createdBy: user.email,
+        ...keepInstructor,
       }, 'Replace');
       return { status: 200, jsonBody: { ok: true, guideId } };
     } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
@@ -131,7 +146,7 @@ app.http('instructor-lab-guides-update', {
       if (!await instructor(req)) return bad(403, 'Forbidden');
       const b = await req.json().catch(() => ({})) as any;
       const courseId = String(b.courseId ?? ''), guideId = String(b.guideId ?? '');
-      if (!LAB_GUIDE_COURSES.has(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
       const patch: any = { partitionKey: courseId, rowKey: guideId, updatedAt: new Date().toISOString() };
       if (typeof b.title === 'string') patch.title = b.title.slice(0, 200);
       if (typeof b.subtitle === 'string') patch.subtitle = b.subtitle.slice(0, 300);
@@ -150,10 +165,11 @@ app.http('instructor-lab-guides-delete', {
       await ensureGuideStorage();
       if (!await instructor(req)) return bad(403, 'Forbidden');
       const { courseId = '', guideId = '' } = await req.json().catch(() => ({})) as any;
-      if (!LAB_GUIDE_COURSES.has(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
       try {
         const g = await guidesTable().getEntity<any>(courseId, guideId);
         if (g.blobName) await container().getBlockBlobClient(g.blobName).deleteIfExists();
+        if (g.instructorBlobName) await container().getBlockBlobClient(g.instructorBlobName).deleteIfExists();
       } catch { /* already gone */ }
       const rows: string[] = [];
       for await (const p of progressTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${ppk(courseId, guideId)}'` } })) rows.push(p.rowKey as string);
@@ -172,7 +188,7 @@ app.http('instructor-lab-guides-progress', {
       await ensureGuideStorage();
       if (!await instructor(req)) return bad(403, 'Forbidden');
       const courseId = req.query.get('courseId') ?? '', guideId = req.query.get('guideId') ?? '';
-      if (!LAB_GUIDE_COURSES.has(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
       const done: Record<string, { completed: string[]; updatedAt: string }> = {};
       for await (const p of progressTable().listEntities<any>({ queryOptions: { filter: `PartitionKey eq '${ppk(courseId, guideId)}'` } })) {
         done[p.rowKey as string] = { completed: parseJson(p.completedJson, []), updatedAt: p.updatedAt ?? '' };
@@ -191,6 +207,72 @@ app.http('instructor-lab-guides-progress', {
   },
 });
 
+// ── Instructor version: upload / replace ─────────────────────────────────────
+app.http('instructor-lab-guides-save-instructor', {
+  methods: ['POST'], authLevel: 'anonymous', route: 'instructor/lab-guides/save-instructor',
+  handler: async (req) => {
+    try {
+      await ensureGuideStorage();
+      if (!await instructor(req)) return bad(403, 'Forbidden');
+      const b = await req.json().catch(() => ({})) as any;
+      const courseId = String(b.courseId ?? ''), guideId = String(b.guideId ?? '');
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
+      try { await guidesTable().getEntity(courseId, guideId); } catch { return bad(404, 'Guide not found'); }
+      const sections = Array.isArray(b.content?.sections) ? b.content.sections : [];
+      if (sections.length === 0) return bad(400, 'The instructor guide has no sections.');
+      const content = JSON.stringify({ css: String(b.content?.css ?? ''), sections });
+      if (Buffer.byteLength(content) > MAX_CONTENT_BYTES) return bad(400, 'Guide is too large (max 4 MB).');
+      const instructorBlobName = `${courseId}/${guideId}.instructor.json`;
+      await container().getBlockBlobClient(instructorBlobName).upload(content, Buffer.byteLength(content), { blobHTTPHeaders: { blobContentType: 'application/json' } });
+      await guidesTable().updateEntity({
+        partitionKey: courseId, rowKey: guideId, instructorBlobName,
+        instructorUpdatedAt: new Date().toISOString(), instructorModuleCount: sections.length,
+      }, 'Merge');
+      return { status: 200, jsonBody: { ok: true } };
+    } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
+  },
+});
+
+// ── Instructor version: remove ───────────────────────────────────────────────
+app.http('instructor-lab-guides-delete-instructor', {
+  methods: ['POST'], authLevel: 'anonymous', route: 'instructor/lab-guides/delete-instructor',
+  handler: async (req) => {
+    try {
+      await ensureGuideStorage();
+      if (!await instructor(req)) return bad(403, 'Forbidden');
+      const { courseId = '', guideId = '' } = await req.json().catch(() => ({})) as any;
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(400, 'Invalid request');
+      let g: any;
+      try { g = await guidesTable().getEntity<any>(courseId, guideId); } catch { return bad(404, 'Guide not found'); }
+      if (g.instructorBlobName) await container().getBlockBlobClient(g.instructorBlobName).deleteIfExists().catch(() => {});
+      await guidesTable().updateEntity({ partitionKey: courseId, rowKey: guideId, instructorBlobName: '', instructorUpdatedAt: '', instructorModuleCount: 0 }, 'Merge');
+      return { status: 200, jsonBody: { ok: true } };
+    } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
+  },
+});
+
+// ── Instructor version: content (INSTRUCTORS ONLY) ───────────────────────────
+app.http('instructor-lab-guides-instructor-content', {
+  methods: ['GET'], authLevel: 'anonymous', route: 'instructor/lab-guides/instructor-content',
+  handler: async (req) => {
+    try {
+      await ensureGuideStorage();
+      if (!await instructor(req)) return bad(403, 'Forbidden');
+      const courseId = req.query.get('courseId') ?? '', guideId = req.query.get('guideId') ?? '';
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(404, 'Not found');
+      let g: any;
+      try { g = await guidesTable().getEntity<any>(courseId, guideId); } catch { return bad(404, 'Guide not found'); }
+      if (!g.instructorBlobName) return bad(404, 'No instructor version has been uploaded for this guide.');
+      const content = await readContent(g.instructorBlobName);
+      return {
+        status: 200,
+        headers: { 'Cache-Control': 'no-store' },
+        jsonBody: { guideId, title: g.title ?? '', subtitle: g.subtitle ?? '', css: content.css ?? '', sections: content.sections ?? [], completed: [], instructorVersion: true },
+      };
+    } catch (e: any) { return bad(500, e?.message ?? 'Server error'); }
+  },
+});
+
 // ── Student: list published guides + my progress ────────────────────────────
 app.http('student-lab-guides', {
   methods: ['GET'], authLevel: 'anonymous', route: 'student/lab-guides',
@@ -198,7 +280,7 @@ app.http('student-lab-guides', {
     try {
       await ensureGuideStorage();
       const courseId = req.query.get('courseId') ?? '';
-      if (!LAB_GUIDE_COURSES.has(courseId)) return { status: 200, jsonBody: { enabled: false, guides: [] } };
+      if (!guidesEnabled(courseId)) return { status: 200, jsonBody: { enabled: false, guides: [] } };
       const user = await canRead(req, courseId);
       if (!user) return { status: 200, jsonBody: { enabled: false, guides: [] } };
       const guides: any[] = [];
@@ -224,7 +306,7 @@ app.http('student-lab-guides-content', {
     try {
       await ensureGuideStorage();
       const courseId = req.query.get('courseId') ?? '', guideId = req.query.get('guideId') ?? '';
-      if (!LAB_GUIDE_COURSES.has(courseId) || !SAFE_ID.test(guideId)) return bad(404, 'Not found');
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId)) return bad(404, 'Not found');
       const user = await canRead(req, courseId);
       if (!user) return bad(403, 'Not enrolled in this course');
       let g: any;
@@ -249,7 +331,7 @@ app.http('student-lab-guides-progress', {
     try {
       await ensureGuideStorage();
       const { courseId = '', guideId = '', sectionId = '', done } = await req.json().catch(() => ({})) as any;
-      if (!LAB_GUIDE_COURSES.has(courseId) || !SAFE_ID.test(guideId) || typeof sectionId !== 'string' || !sectionId || sectionId.length > 80) return bad(400, 'Invalid request');
+      if (!guidesEnabled(courseId) || !SAFE_ID.test(guideId) || typeof sectionId !== 'string' || !sectionId || sectionId.length > 80) return bad(400, 'Invalid request');
       const user = await canRead(req, courseId);
       if (!user) return bad(403, 'Not enrolled in this course');
       let g: any;

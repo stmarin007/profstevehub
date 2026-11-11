@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { ARCHIVED_COURSE_IDS } from './InstructorCourseTabs';
 
-/** Courses with Lab Guides (keep in sync with api/src/functions/lab-guides.ts). */
-export const LAB_GUIDE_COURSE_IDS = ['sec-cy1-f26', 'sec-os1-f26', 'sec-test-f26']; // NOT ITSY 2301 (archived)
+/** Lab Guides are available in every course (current and future) except archived ones. */
+export const labGuidesEnabled = (courseId: string) => !!courseId && !ARCHIVED_COURSE_IDS.includes(courseId);
 
 interface GuideCard { guideId: string; title: string; subtitle: string; moduleCount: number; completedCount: number; }
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { FlaskConical, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store';
-import LabGuidesList, { LAB_GUIDE_COURSE_IDS } from '../components/LabGuidesList';
+import LabGuidesList, { labGuidesEnabled } from '../components/LabGuidesList';
+import InstructorLabGuides from '../components/InstructorLabGuides';
 
 interface LabAssignment {
   id: string;
@@ -58,6 +59,8 @@ export default function LabsPage() {
           <FlaskConical className="w-6 h-6 text-emerald-400" />
           <h1 className="text-2xl font-bold text-slate-100">Labs</h1>
         </div>
+        {/* Instructor-only: lab guides with Student view + Instructor version */}
+        <InstructorLabGuides />
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-8 text-center space-y-4">
           <FlaskConical className="w-12 h-12 text-emerald-400/50 mx-auto" />
           <p className="text-slate-300 font-medium">Manage labs through the Assignments tab</p>
@@ -87,7 +90,7 @@ export default function LabsPage() {
       </div>
 
       {/* Lab Guides — per course (additive; renders nothing when there are none) */}
-      {LAB_GUIDE_COURSE_IDS.includes(courseId) && <LabGuidesList courseId={courseId} />}
+      {labGuidesEnabled(courseId) && <LabGuidesList courseId={courseId} />}
 
       {/* Content */}
       {loading ? (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CheckCircle2, Circle, ChevronLeft, ChevronRight, RefreshCw, Target, AlertCircle, RotateCcw } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, Circle, ChevronLeft, ChevronRight, RefreshCw, Target, AlertCircle, RotateCcw, GraduationCap } from 'lucide-react';
 import { useAuthStore } from '../store';
 import { GUIDE_SCOPE, sanitizeGuideHtml, wrapGuideTokens, detectGuideTokens, type GuideSection } from '../lib/labGuide';
 
@@ -54,6 +54,8 @@ export default function LabGuidePage() {
   const courseId = isInstructor
     ? (searchParams.get('course') || (instructorView && instructorView !== 'all' ? instructorView : 'sec-cy1-f26'))
     : (activeSection?.sectionId ?? '');
+  // Instructor version: instructors only, loaded from an instructor-only endpoint, no progress tracking
+  const instructorMode = isInstructor && searchParams.get('version') === 'instructor';
 
   const [data, setData] = useState<GuideData | null>(null);
   const [error, setError] = useState('');
@@ -74,15 +76,16 @@ export default function LabGuidePage() {
     if (!courseId || !guideId) return;
     setLoading(true); setError('');
     try {
-      const r = await fetch(`/api/student/lab-guides/content?courseId=${encodeURIComponent(courseId)}&guideId=${encodeURIComponent(guideId)}`, { credentials: 'include' });
+      const base = instructorMode ? '/api/instructor/lab-guides/instructor-content' : '/api/student/lab-guides/content';
+      const r = await fetch(`${base}?courseId=${encodeURIComponent(courseId)}&guideId=${encodeURIComponent(guideId)}`, { credentials: 'include' });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
       setData(d); setCompleted(d.completed ?? []);
       setActive(prev => prev || (d.sections?.[0]?.id ?? ''));
     } catch (e: any) { setError(e?.message ?? 'Failed to load guide'); }
     finally { setLoading(false); }
-  }, [courseId, guideId]);
-  useEffect(() => { load(); }, [load]);
+  }, [courseId, guideId, instructorMode]);
+  useEffect(() => { setActive(''); load(); }, [load]);
 
   const sections = data?.sections ?? [];
   const idx = Math.max(0, sections.findIndex(s => s.id === active));
@@ -172,13 +175,15 @@ export default function LabGuidePage() {
       <div className="flex items-start gap-3 flex-wrap">
         <button onClick={() => navigate('/labs')} className="p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800" aria-label="Back to Labs"><ArrowLeft className="w-5 h-5" /></button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2"><BookOpen className="w-5 h-5 text-sky-400 shrink-0" /><span className="truncate">{data.title}</span></h1>
+          <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2 flex-wrap"><BookOpen className="w-5 h-5 text-sky-400 shrink-0" /><span className="truncate">{data.title}</span>
+            {instructorMode && <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-500/50"><GraduationCap className="w-3.5 h-3.5" />Instructor version</span>}
+          </h1>
           {data.subtitle && <p className="text-xs text-slate-400 mt-0.5">{data.subtitle}</p>}
         </div>
-        <div className="min-w-[160px]">
+        {!instructorMode && <div className="min-w-[160px]">
           <div className="flex justify-between text-[11px] text-slate-400 mb-1"><span>Progress</span><span>{pct}%</span></div>
           <div className="h-2 bg-slate-800 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all" style={{ width: `${pct}%` }} /></div>
-        </div>
+        </div>}
       </div>
 
       {/* IP helper (manual entry, saved on this device) — adapts to the placeholders this guide uses;
@@ -225,7 +230,7 @@ export default function LabGuidePage() {
                   return (
                     <button key={s.id} onClick={() => go(sections.indexOf(s))}
                       className={`shrink-0 lg:w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs transition-colors ${on ? 'bg-sky-500/15 text-sky-200 border border-sky-500/40' : 'text-slate-300 hover:bg-slate-700/60 border border-transparent'}`}>
-                      {done ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <Circle className="w-4 h-4 text-slate-600 shrink-0" />}
+                      {instructorMode ? null : done ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <Circle className="w-4 h-4 text-slate-600 shrink-0" />}
                       {s.num && <span className="font-mono text-[10px] text-slate-500">{s.num}</span>}
                       <span className="whitespace-nowrap lg:whitespace-normal">{s.label}</span>
                     </button>
@@ -245,10 +250,10 @@ export default function LabGuidePage() {
 
           {/* Complete + prev/next */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <button onClick={toggleDone} disabled={saving}
+            {!instructorMode && <button onClick={toggleDone} disabled={saving}
               className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition-colors ${isDone ? 'bg-emerald-600/20 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-600/30' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}`}>
               <CheckCircle2 className="w-4 h-4" /> {isDone ? 'Completed — click to undo' : 'Mark module complete'}
-            </button>
+            </button>}
             <div className="flex gap-2 sm:ml-auto">
               <button onClick={() => go(idx - 1)} disabled={idx === 0} className="flex items-center gap-1 px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-sm disabled:opacity-30"><ChevronLeft className="w-4 h-4" />Previous</button>
               <button onClick={() => go(idx + 1)} disabled={idx >= sections.length - 1} className="flex items-center gap-1 px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-sm disabled:opacity-30">Next<ChevronRight className="w-4 h-4" /></button>
