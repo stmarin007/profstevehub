@@ -101,3 +101,4 @@ import './functions/live-questions';
 import './functions/final-project-files';
 import './functions/lab-guides';
 import './functions/student-lab-cloud-instance';
+import './functions/pizza';

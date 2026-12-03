@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import SearchModal from './SearchModal';
 import AdminFAB from './AdminFAB';
 import InstructorCourseTabs from './InstructorCourseTabs';
+import PizzaPopup from './PizzaPopup';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -26,6 +27,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       <Sidebar onSearchOpen={() => setSearchOpen(true)} />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <AdminFAB />
+      {/* End-of-course pizza pop-up — students only, renders nothing unless the instructor opened it */}
+      <PizzaPopup />
 
       {/* Main content — pt-14 on mobile offsets the fixed top header */}
       <main className="md:ml-16 pt-14 md:pt-0 min-h-screen">

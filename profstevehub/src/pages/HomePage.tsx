@@ -5,6 +5,7 @@ import { formatDate, formatTime, isToday, daysUntil } from '../lib';
 import { Calendar, Bell, Clock, AlertTriangle, RefreshCw, ExternalLink } from 'lucide-react';
 import AttendanceCard, { ATTENDANCE_COURSE_IDS } from '../components/AttendanceCard';
 import LiveQuestionCard, { LIVE_Q_COURSE_IDS } from '../components/LiveQuestionCard';
+import PizzaCard from '../components/PizzaCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -262,6 +263,9 @@ export default function HomePage() {
           <RefreshCw className={`w-4 h-4 ${(loadingSched || loadingAnn) ? 'animate-spin' : ''}`} />
         </button>
       </div>
+
+      {/* End-of-course pizza RSVP — students; renders nothing unless the instructor opened it */}
+      {!isInstructor && sectionId && <PizzaCard courseId={sectionId} />}
 
       {/* Live participation question — students, all courses except ITSY 2301 */}
       {!isInstructor && LIVE_Q_COURSE_IDS.includes(sectionId) && <LiveQuestionCard courseId={sectionId} />}
