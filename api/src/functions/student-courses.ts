@@ -20,6 +20,8 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       courseId: c.rowKey,
       courseName: c.courseName,
       enrolledAt: c.enrolledAt,
+      status: (c as any).status === 'dropped' ? 'dropped' : 'active',
+      droppedAt: (c as any).droppedAt ?? '',
     })),
   };
 }

@@ -31,6 +31,9 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
           courseId: e.rowKey,
           courseName: e.courseName,
           enrolledAt: e.enrolledAt,
+          status: (e as any).status === 'dropped' ? 'dropped' : 'active',
+          droppedAt: (e as any).droppedAt ?? '',
+          lastAttendanceDate: (e as any).lastAttendanceDate ?? '',
         };
       } catch { return null; }
     })

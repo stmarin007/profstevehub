@@ -59,8 +59,13 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     // Get enrolled students
     const enrolledEmails: string[] = [];
+    const droppedInfo: Record<string, { droppedAt: string; lastAttendanceDate: string }> = {};
     for await (const entity of studentCoursesTable().listEntities()) {
-      if ((entity.rowKey as string) === courseId) enrolledEmails.push(entity.partitionKey as string);
+      if ((entity.rowKey as string) !== courseId) continue;
+      enrolledEmails.push(entity.partitionKey as string);
+      if ((entity as any).status === 'dropped') {
+        droppedInfo[entity.partitionKey as string] = { droppedAt: (entity as any).droppedAt ?? '', lastAttendanceDate: (entity as any).lastAttendanceDate ?? '' };
+      }
     }
 
     // Build student map
@@ -134,7 +139,11 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
       if (studentMap[email]) studentMap[email].grades = grades;
     }
 
-    return { status: 200, jsonBody: { students: Object.values(studentMap) } };
+    // Dropped students are returned separately and never mixed into the class list/averages
+    const all = Object.values(studentMap);
+    const students = all.filter(s => !droppedInfo[s.email]);
+    const droppedStudents = all.filter(s => droppedInfo[s.email]).map(s => ({ ...s, ...droppedInfo[s.email] }));
+    return { status: 200, jsonBody: { students, droppedStudents } };
   } catch (e: any) {
     console.error('[instructor-grades] fatal:', e);
     return { status: 500, jsonBody: { error: e?.message } };

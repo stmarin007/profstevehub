@@ -79,6 +79,7 @@ app.http('instructor-labs-assignments-v2', {
       for await (const sc of studentCoursesTable().listEntities({
         queryOptions: { filter: `RowKey eq '${courseId}'` },
       })) {
+        if ((sc as any).status === 'dropped') continue; // dropped students are excluded
         const email = sc.partitionKey as string;
         if (seenEmails.has(email)) continue;
         seenEmails.add(email);

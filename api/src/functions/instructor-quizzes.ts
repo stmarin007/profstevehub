@@ -13,7 +13,8 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
 
     // Count enrolled students
     let enrolledCount = 0;
-    for await (const _ of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+    for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+      if ((sc as any).status === 'dropped') continue; // dropped students are not counted
       enrolledCount++;
     }
 

@@ -85,7 +85,7 @@ function publicEvent(ev: PizzaEvent) {
 
 async function instructor(req: HttpRequest) { const u = await getSessionUser(req); return u?.role === 'instructor' ? u : null; }
 async function enrolled(email: string, courseId: string) {
-  try { await studentCoursesTable().getEntity(email, courseId); return true; } catch { return false; }
+  try { const e = await studentCoursesTable().getEntity<any>(email, courseId); return e?.status !== 'dropped'; } catch { return false; }
 }
 const parseList = (s: unknown): string[] => { try { const v = JSON.parse(String(s ?? '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
 
@@ -107,6 +107,7 @@ app.http('instructor-pizza', {
       }
       const people: any[] = [];
       for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+        if ((sc as any).status === 'dropped') continue; // dropped students are excluded from the headcount
         const email = sc.partitionKey as string;
         let firstName = email, lastName = '', role = 'student';
         try { const u = await usersTable().getEntity<any>('users', email); firstName = u.firstName ?? email; lastName = u.lastName ?? ''; role = u.role ?? 'student'; } catch { /* keep */ }

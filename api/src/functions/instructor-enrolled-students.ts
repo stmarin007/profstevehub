@@ -16,6 +16,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     for await (const sc of studentCoursesTable().listEntities({
       queryOptions: { filter: `RowKey eq '${courseId}'` },
     })) {
+      if ((sc as any).status === 'dropped') continue; // dropped students are excluded
       const email = sc.partitionKey as string;
       let firstName = email, lastName = '';
       try {

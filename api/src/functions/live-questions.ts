@@ -79,7 +79,7 @@ async function listResponses(courseId: string, questionId: string): Promise<Resp
   return out;
 }
 async function isEnrolled(email: string, courseId: string) {
-  try { await studentCoursesTable().getEntity(email, courseId); return true; } catch { return false; }
+  try { const e = await studentCoursesTable().getEntity<any>(email, courseId); return e?.status !== 'dropped'; } catch { return false; }
 }
 async function instructor(req: HttpRequest) {
   const u = await getSessionUser(req);

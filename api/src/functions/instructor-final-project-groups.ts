@@ -80,7 +80,7 @@ app.http('instructor-final-project-groups-post', {
       const enrolledEmails = new Set<string>();
       for await (const sc of studentCoursesTable().listEntities({
         queryOptions: { filter: `RowKey eq '${courseId}'` },
-      })) { enrolledEmails.add(sc.partitionKey as string); }
+      })) { if ((sc as any).status !== 'dropped') enrolledEmails.add(sc.partitionKey as string); }
 
       const notEnrolled = members.filter(e => !enrolledEmails.has(e));
       if (notEnrolled.length > 0)
@@ -146,7 +146,7 @@ app.http('instructor-final-project-groups-patch', {
         const enrolledEmails = new Set<string>();
         for await (const sc of studentCoursesTable().listEntities({
           queryOptions: { filter: `RowKey eq '${courseId}'` },
-        })) { enrolledEmails.add(sc.partitionKey as string); }
+        })) { if ((sc as any).status !== 'dropped') enrolledEmails.add(sc.partitionKey as string); }
 
         const notEnrolled = members.filter(e => !enrolledEmails.has(e));
         if (notEnrolled.length > 0)

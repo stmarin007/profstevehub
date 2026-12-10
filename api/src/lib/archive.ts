@@ -3,7 +3,8 @@
  *
  * Registers an Azure Functions pre-invocation hook that wraps every HTTP handler. For
  * instructor/student WRITE requests (POST/PUT/PATCH) that target an archived course, the
- * request is rejected with 423 before the original handler runs. Nothing else changes:
+ * request is rejected with 423 before the original handler runs. The same guard also blocks
+ * student writes from students marked DROPPED in that course (read-only access). Nothing else changes:
  *   • GET requests (viewing, exports) are always allowed.
  *   • Deletions are allowed (DELETE method, or routes containing "delete"/"wipe"), per instructor request.
  *   • Auth, password, heartbeat, ToS and message-dismiss routes are never blocked.
@@ -12,7 +13,8 @@
  * body.quizId / body.assignmentId / body.templateKey for endpoints that don't send a courseId.
  */
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
-import { getTableClient } from './db';
+import { getTableClient, studentCoursesTable } from './db';
+import { getSessionUser } from './auth';
 
 export const ARCHIVED_COURSES: Record<string, string> = {
   'sec-ns1-f26': 'ITSY 2301 — Firewalls and Network Security',
@@ -68,6 +70,22 @@ app.hook.preInvocation((hookCtx) => {
             jsonBody: { error: `${ARCHIVED_COURSES[courseId]} has ended and is archived (read-only). Viewing and exports are still available.` },
           };
           return res;
+        }
+        // Dropped students keep read-only access: block any student write for that course
+        if (courseId && path.startsWith('/api/student/')) {
+          try {
+            const user = await getSessionUser(req);
+            if (user && user.role !== 'instructor') {
+              const enr: any = await studentCoursesTable().getEntity(user.email, courseId).catch(() => null);
+              if (enr?.status === 'dropped') {
+                const res: HttpResponseInit = {
+                  status: 423,
+                  jsonBody: { error: 'You have been marked as dropped from this course. You can still view it, but you can no longer submit or respond.' },
+                };
+                return res;
+              }
+            }
+          } catch { /* never block on lookup failure */ }
         }
       }
     }

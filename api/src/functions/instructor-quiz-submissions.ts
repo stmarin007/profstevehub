@@ -30,7 +30,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const enrolledEmails: string[] = [];
     if (courseId) {
       for await (const e of studentCoursesTable().listEntities()) {
-        if ((e.rowKey as string) === courseId) enrolledEmails.push(e.partitionKey as string);
+        if ((e.rowKey as string) === courseId && (e as any).status !== 'dropped') enrolledEmails.push(e.partitionKey as string);
       }
     }
 

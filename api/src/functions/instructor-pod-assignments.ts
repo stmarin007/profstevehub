@@ -22,6 +22,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     // Build student name lookup from enrolled students
     const studentNames: Record<string, { firstName: string; lastName: string }> = {};
     for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+      if ((sc as any).status === 'dropped') continue; // dropped students are excluded
       const email = sc.partitionKey as string;
       try {
         const u = await usersTable().getEntity<{ firstName: string; lastName: string }>('users', email);
@@ -52,6 +53,7 @@ async function handler(req: HttpRequest, _ctx: InvocationContext): Promise<HttpR
     const assignedEmails = new Set(assignments.map(a => a.email));
     const unassigned: any[] = [];
     for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+      if ((sc as any).status === 'dropped') continue; // dropped students are excluded
       const email = sc.partitionKey as string;
       if (!assignedEmails.has(email)) {
         unassigned.push({

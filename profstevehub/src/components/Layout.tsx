@@ -5,6 +5,7 @@ import SearchModal from './SearchModal';
 import AdminFAB from './AdminFAB';
 import InstructorCourseTabs from './InstructorCourseTabs';
 import PizzaPopup from './PizzaPopup';
+import DroppedBanner from './DroppedBanner';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -35,6 +36,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="w-full px-3 md:px-6 py-4 md:py-6">
           {/* Hide VIEWING bar on /admin — each section has its own inner course tabs */}
           {pathname !== '/admin' && <InstructorCourseTabs />}
+          {/* Students marked dropped in the active course see a read-only notice */}
+          <DroppedBanner />
           {children}
         </div>
       </main>

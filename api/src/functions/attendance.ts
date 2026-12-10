@@ -46,13 +46,14 @@ async function instructorGuard(req: HttpRequest) {
 async function enrolledEmails(courseId: string): Promise<string[]> {
   const out: string[] = [];
   for await (const e of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+    if ((e as any).status === 'dropped') continue; // dropped students leave the roster/report
     out.push(e.partitionKey as string);
   }
   return out;
 }
 
 async function isEnrolled(email: string, courseId: string): Promise<boolean> {
-  try { await studentCoursesTable().getEntity(email, courseId); return true; } catch { return false; }
+  try { const e = await studentCoursesTable().getEntity<any>(email, courseId); return e?.status !== 'dropped'; } catch { return false; }
 }
 
 // ── Instructor: report / live view ───────────────────────────────────────────

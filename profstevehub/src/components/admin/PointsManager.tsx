@@ -64,7 +64,8 @@ export default function PointsManager() {
     label: '', points: 3, note: '',
   });
 
-  const studentsInSection = allStudents.filter((s) => s.courseId === selectedSection);
+  // Dropped students are excluded from awarding (including "award to all")
+  const studentsInSection = allStudents.filter((s) => s.courseId === selectedSection && (s as any).status !== 'dropped');
 
   // ── Filtered display ─────────────────────────────────────────────────────────
   const displayEvents = filterSection === 'all'

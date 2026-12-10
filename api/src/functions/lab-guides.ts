@@ -195,6 +195,7 @@ app.http('instructor-lab-guides-progress', {
       }
       const students: any[] = [];
       for await (const sc of studentCoursesTable().listEntities({ queryOptions: { filter: `RowKey eq '${courseId}'` } })) {
+        if ((sc as any).status === 'dropped') continue; // dropped students are excluded from progress
         const email = sc.partitionKey as string;
         let firstName = email, lastName = '', role = 'student';
         try { const u = await usersTable().getEntity<any>('users', email); firstName = u.firstName ?? email; lastName = u.lastName ?? ''; role = u.role ?? 'student'; } catch { /* keep */ }

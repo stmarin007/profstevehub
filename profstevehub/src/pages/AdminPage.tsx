@@ -11,6 +11,7 @@ import AdminFinalProject from './AdminFinalProject';
 import AdminAttendance from './AdminAttendance';
 import AdminLabGuides from './AdminLabGuides';
 import AdminPizza from './AdminPizza';
+import { ARCHIVED_COURSE_IDS } from '../components/InstructorCourseTabs';
 
 type Tab = 'overview' | 'codes' | 'students' | 'schedule' | 'extra-points' | 'announcements' | 'content' | 'audit' | 'grades' | 'quizzes' | 'assignments' | 'resources' | 'learn-cards' | 'communications' | 'lab-pods' | 'final-project' | 'attendance' | 'lab-guides' | 'pizza';
 const TABS: { id: Tab; label: string }[] = [
@@ -60,6 +61,10 @@ interface Student {
   courseId: string;
   courseName: string;
   enrolledAt: string;
+  /** 'dropped' = excluded from rosters/averages, read-only for the student */
+  status?: 'active' | 'dropped';
+  droppedAt?: string;
+  lastAttendanceDate?: string;
 }
 
 interface GroupedStudent {
@@ -597,6 +602,7 @@ function StudentsTab() {
     for (const s of students) {
       // Apply course filter
       if (filter !== 'all' && s.courseId !== filter) continue;
+      if (s.status === 'dropped') continue; // listed in the "Dropped" section instead
       if (!map.has(s.email)) {
         map.set(s.email, {
           email: s.email, username: s.username,
@@ -613,6 +619,65 @@ function StudentsTab() {
       `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`)
     );
   }, [students, filter]);
+
+  // ── Dropped / remove ────────────────────────────────────────────────────
+  const droppedRows = useMemo(() => students
+    .filter(s => s.status === 'dropped' && (filter === 'all' || s.courseId === filter))
+    .sort((a, b) => `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`)), [students, filter]);
+  const [dropFor, setDropFor] = useState<{ email: string; name: string; courseId: string; courseLabel: string } | null>(null);
+  const [dropDate, setDropDate] = useState('');
+  const [dropHint, setDropHint] = useState('');
+  const [enrBusy, setEnrBusy] = useState(false);
+  const [enrMsg, setEnrMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const isArchived = (courseId: string) => ARCHIVED_COURSE_IDS.includes(courseId);
+  const courseShort = (s: { courseName?: string; courseId: string }) => s.courseName?.split('—')[0]?.trim() || s.courseId;
+
+  async function openDrop(email: string, name: string, courseId: string, courseLabel: string) {
+    setDropFor({ email, name, courseId, courseLabel }); setDropDate(''); setDropHint('Looking up the last day of attendance…'); setEnrMsg(null);
+    try {
+      const r = await fetch(`/api/instructor/students/last-attendance?courseId=${encodeURIComponent(courseId)}&email=${encodeURIComponent(email)}`);
+      const d = await r.json().catch(() => ({}));
+      if (d.date) { setDropDate(d.date); setDropHint('Filled in from Attendance (last day marked present). You can change it.'); }
+      else if (d.hasAttendance) setDropHint('No "present" attendance found for this student. Enter a date or leave it blank.');
+      else setDropHint('This course doesn\u2019t use attendance. Enter the last day attended if you know it, or leave it blank.');
+    } catch { setDropHint('Enter the last day attended, or leave it blank.'); }
+  }
+  async function confirmDrop() {
+    if (!dropFor) return;
+    setEnrBusy(true);
+    try {
+      const r = await fetch('/api/instructor/students/set-status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: dropFor.courseId, email: dropFor.email, status: 'dropped', lastAttendanceDate: dropDate }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setEnrMsg({ ok: false, text: d.error ?? 'Could not mark as dropped.' }); return; }
+      setEnrMsg({ ok: true, text: `${dropFor.name} marked as dropped from ${dropFor.courseLabel}. They're now excluded from rosters, counts and averages.` });
+      setDropFor(null); await load();
+    } finally { setEnrBusy(false); }
+  }
+  async function reactivate(s: Student) {
+    if (!confirm(`Reactivate ${s.firstName} ${s.lastName} in ${courseShort(s)}? They'll return to every roster and calculation.`)) return;
+    setEnrBusy(true);
+    try {
+      const r = await fetch('/api/instructor/students/set-status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: s.courseId, email: s.email, status: 'active' }) });
+      const d = await r.json().catch(() => ({}));
+      setEnrMsg(r.ok ? { ok: true, text: `${s.firstName} ${s.lastName} reactivated in ${courseShort(s)}.` } : { ok: false, text: d.error ?? 'Could not reactivate.' });
+      await load();
+    } finally { setEnrBusy(false); }
+  }
+  async function removeFromCourse(email: string, name: string, courseId: string, courseLabel: string) {
+    const typed = window.prompt(`PERMANENTLY remove ${name} from ${courseLabel}?\n\nThis deletes their enrollment and ALL their data in this course (grades, submissions, quiz answers, points, attendance, lab pod, group membership, RSVPs). If they're not in any other course, their login account is deleted too. This cannot be undone.\n\nType REMOVE to confirm.`);
+    if (typed !== 'REMOVE') return;
+    setEnrBusy(true);
+    try {
+      const r = await fetch('/api/instructor/students/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId, email, confirm: 'REMOVE' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setEnrMsg({ ok: false, text: d.error ?? 'Could not remove the student.' });
+      else setEnrMsg({ ok: true, text: `${name} removed from ${courseLabel}.${d.accountDeleted ? ' They had no other courses, so their login account was deleted.' : ` They remain enrolled in ${d.otherCourses} other course(s).`}` });
+      await load();
+    } finally { setEnrBusy(false); }
+  }
 
   async function resetPassword(email: string) {
     setResetting(email);
@@ -668,11 +733,41 @@ function StudentsTab() {
         </button>
       </div>
 
+      {enrMsg && (
+        <div className={`text-sm rounded-xl px-4 py-2.5 border ${enrMsg.ok ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30' : 'text-red-300 bg-red-500/10 border-red-500/30'}`}>{enrMsg.text}</div>
+      )}
+
+      {/* Mark-as-dropped dialog */}
+      {dropFor && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => !enrBusy && setDropFor(null)}>
+          <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4" onClick={e => e.stopPropagation()}>
+            <div>
+              <p className="text-xs uppercase tracking-wider text-amber-300 font-semibold">Mark as dropped · {dropFor.courseLabel}</p>
+              <h3 className="text-lg font-bold text-slate-100">{dropFor.name}</h3>
+            </div>
+            <label className="block text-xs text-slate-400">Last day of attendance
+              <input type="date" value={dropDate} onChange={e => setDropDate(e.target.value)}
+                className="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100 [color-scheme:dark]" />
+              <span className="block mt-1 text-[11px] text-slate-500">{dropHint}</span>
+            </label>
+            <ul className="text-xs text-slate-400 space-y-1 list-disc pl-4">
+              <li>Excluded from rosters, counts, averages, attendance, groups, lab pods and headcounts.</li>
+              <li>They can still log in and <strong className="text-slate-300">view</strong> this course (read-only) but can't submit or respond.</li>
+              <li>Nothing is deleted. You can reactivate them any time.</li>
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setDropFor(null)} disabled={enrBusy} className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm">Cancel</button>
+              <button onClick={confirmDrop} disabled={enrBusy} className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-sm font-semibold">{enrBusy ? 'Saving…' : 'Mark as dropped'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center py-12 text-slate-500">
           <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Loading…
         </div>
-      ) : grouped.length === 0 ? (
+      ) : grouped.length === 0 && droppedRows.length === 0 ? (
         <div className="rounded-xl bg-slate-800 border border-slate-700 p-12 text-center">
           <Users className="w-8 h-8 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-400 text-sm">No students enrolled yet.</p>
@@ -692,13 +787,25 @@ function StudentsTab() {
 
                   {/* Course pills */}
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {s.courses.map((c) => (
-                      <span key={c.courseId}
-                        className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">
-                        {c.courseName?.split('—')[0]?.trim() ?? c.courseId}
-                        <span className="text-slate-500">· {new Date(c.enrolledAt).toLocaleDateString()}</span>
-                      </span>
-                    ))}
+                    {s.courses.map((c) => {
+                      const label = c.courseName?.split('—')[0]?.trim() ?? c.courseId;
+                      const name = `${s.firstName} ${s.lastName}`;
+                      return (
+                        <span key={c.courseId}
+                          className="inline-flex items-center gap-1 text-xs pl-2 pr-1 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">
+                          {label}
+                          <span className="text-slate-500">· {new Date(c.enrolledAt).toLocaleDateString()}</span>
+                          {!isArchived(c.courseId) && (
+                            <>
+                              <button onClick={() => openDrop(s.email, name, c.courseId, label)} disabled={enrBusy}
+                                className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 hover:bg-amber-500/30" title={`Mark ${name} as dropped from ${label}`}>Dropped</button>
+                              <button onClick={() => removeFromCourse(s.email, name, c.courseId, label)} disabled={enrBusy}
+                                className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/15 text-red-300 hover:bg-red-500/30" title={`Remove ${name} from ${label}`}>Remove</button>
+                            </>
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -738,6 +845,35 @@ function StudentsTab() {
           ))}
         </div>
       )}
+
+      {/* Dropped students — excluded from every roster and calculation */}
+      {!loading && droppedRows.length > 0 && (
+        <div className="rounded-xl border border-slate-700/70 bg-slate-900/40 overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-700/70 flex items-center gap-2">
+            <p className="text-sm font-semibold text-slate-300">Dropped ({droppedRows.length})</p>
+            <span className="text-xs text-slate-500">· excluded from rosters, counts and averages · read-only access</span>
+          </div>
+          <div className="divide-y divide-slate-800">
+            {droppedRows.map(s => (
+              <div key={`${s.email}-${s.courseId}`} className="px-4 py-2.5 flex items-center gap-3 flex-wrap opacity-80">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-slate-300">{s.firstName} {s.lastName} <span className="text-xs text-slate-500 font-mono">· {s.username}</span></p>
+                  <p className="text-xs text-slate-500">
+                    {courseShort(s)} · dropped {s.droppedAt ? new Date(s.droppedAt).toLocaleDateString() : '—'}
+                    {' · '}last attended {s.lastAttendanceDate ? new Date(`${s.lastAttendanceDate}T12:00:00`).toLocaleDateString() : '—'}
+                  </p>
+                </div>
+                {!isArchived(s.courseId) && (
+                  <div className="flex gap-2">
+                    <button onClick={() => reactivate(s)} disabled={enrBusy} className="text-xs px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200">Reactivate</button>
+                    <button onClick={() => removeFromCourse(s.email, `${s.firstName} ${s.lastName}`, s.courseId, courseShort(s))} disabled={enrBusy} className="text-xs px-3 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 text-red-300">Remove</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -770,6 +906,7 @@ function GradesTab() {
   const [savingGrade, setSavingGrade] = useState<string | null>(null);
   const [savedMsg, setSavedMsg]       = useState('');
   const [gradesError, setGradesError] = useState('');
+  const [droppedGradeRows, setDroppedGradeRows] = useState<{ email: string; firstName: string; lastName: string; droppedAt: string; lastAttendanceDate: string }[]>([]);
 
   async function loadAll(courseId: string) {
     setLoading(true);
@@ -799,6 +936,7 @@ function GradesTab() {
           ),
         }));
         setStudents(rows);
+        setDroppedGradeRows(gData.droppedStudents ?? []);
       } else {
         const errText = await gRes.text().catch(() => '');
         setGradesError(`Grades API returned ${gRes.status}: ${errText}`);
@@ -1251,6 +1389,20 @@ function GradesTab() {
             )}
           </div>
         </>
+      )}
+
+      {/* Dropped students — not part of the gradebook calculations above */}
+      {droppedGradeRows.length > 0 && (
+        <div className="rounded-xl border border-slate-700/70 bg-slate-900/40 px-4 py-3">
+          <p className="text-sm font-semibold text-slate-300">Dropped ({droppedGradeRows.length}) <span className="text-xs font-normal text-slate-500">· excluded from the class list and averages</span></p>
+          <ul className="mt-2 space-y-1">
+            {droppedGradeRows.map(d => (
+              <li key={d.email} className="text-xs text-slate-400">
+                {d.firstName} {d.lastName} · dropped {d.droppedAt ? new Date(d.droppedAt).toLocaleDateString() : '—'} · last attended {d.lastAttendanceDate ? new Date(`${d.lastAttendanceDate}T12:00:00`).toLocaleDateString() : '—'}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
@@ -3001,7 +3153,7 @@ function OverviewTab() {
       fetch('/api/instructor/codes').then(r => r.ok ? r.json() : []),
     ]).then(([students, codes]: [Student[], Code[]]) => {
       const activeCodes = codes.filter(c => !c.used && new Date(c.expiresAt) > new Date()).length;
-      setStats({ enrolled: students.length, activeCodes });
+      setStats({ enrolled: students.filter(s => s.status !== 'dropped').length, activeCodes });
     }).catch(() => {});
   }, []);
 
